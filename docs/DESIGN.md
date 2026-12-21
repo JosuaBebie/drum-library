@@ -1,0 +1,229 @@
+# Drum Library – Design
+
+Stand: 21.12.2026 · mit Josua abgestimmt · gebaut wird nach den ETH-Prüfungen
+
+## Wozu
+
+Ein eigenes Notenheft für Drums. Beats und Fills sollen schnell zu finden und direkt zu spielen sein: blättern,
+Groove sehen, spielen. Heute schreibt Josua kurze Beats in Aered. Das lohnt sich nur für ganze Songs, und Aered
+exportiert nur ganze A4-Seiten.
+
+**Aufteilung:**
+- **Ganze Songs:** weiter in Aered schreiben, als PDF in die Library legen.
+- **Beats und Fills (beliebig viele Takte):** im eigenen Editor dieser App.
+
+## Ziele
+
+- **Ordner = Kapitel.** Beliebig tief verschachtelt, z. B. `Hihat-Beats/`, `Fills/16tel/`.
+- **Ordner öffnen = Seite im Notenheft.** Alle Beats des Ordners stehen gerendert untereinander, ohne dass man
+  eine Datei öffnet. Song-PDFs liegen im selben Ordner, mit Vorschau der ersten Seite.
+- **Einheitliches Notenbild:**
+  - immer 4 Takte pro Zeile; bei 6 Takten stehen 4 in der ersten und 2 in der zweiten Zeile,
+  - **Abstände streng proportional zur Zeit**: Eine Viertel ist überall gleich breit, eine Achtel genau halb so
+    breit. So bekommt man ein Gefühl für die Pausen.
+- **Editor wie Aered.** Knöpfe für die Notenlänge zeigen je das Notensymbol, der aktive Knopf ist ausgegraut.
+  Hovern zeigt eine Vorschau der Note, ein Klick setzt sie fest.
+- **Eigener Notation Key als Grid wie in Aered.** Jede Zeile ist ein Instrument; man legt fest, auf welcher Linie
+  es steht, welchen Notenkopf es hat und welches Zusatzzeichen (offen, halb offen). Der Key ist erweiterbar.
+- **Ein Haupt-Key für die ganze Library.** Jeder Beat speichert seine eigene Kopie des Keys. Ändert sich später
+  der Haupt-Key, sieht ein alter Beat genau gleich aus wie vorher.
+  - Weicht die Kopie eines Beats vom Haupt-Key ab, zeigt der Editor einen kleinen Hinweis.
+  - Ein Klick auf „Haupt-Key übernehmen“ passt den Beat an. Vorher erscheint eine Vorschau.
+- **Online ansehen, lokal schreiben.** Die Ansicht läuft auf GitHub Pages (öffentlich, gratis) und ist auf iPad
+  und Handy nutzbar. Geschrieben wird nur am Mac: Die App speichert direkt in den Projektordner, ein Push
+  veröffentlicht.
+
+## Nicht-Ziele
+
+- Kein Abspielen, kein Metronom, kein Tempo.
+- Keine ganzen Songs im eigenen Editor. Dafür ist Aered da.
+- Kein Schreiben im Browser über GitHub Pages (kein Zugangsschlüssel im Browser).
+- Kein allgemeines Notenprogramm: nur Schlagzeug, ein Notensystem, Schlagzeugschlüssel.
+- In v1 kein Taktartwechsel innerhalb eines Beats.
+
+## Anti-Ziele (wäre ein Fehlschlag, selbst wenn es technisch läuft)
+
+- Ein alter Beat sieht plötzlich anders aus, weil der Key geändert wurde.
+- Ungleiche Abstände, also Noten, die nach Platzbedarf statt nach Zeit verteilt sind.
+- Beats nur in einem Format, das ausserhalb dieser App niemand mehr lesen kann.
+- Notenschreiben ist mühsamer als in Aered.
+
+## Ansätze (entschieden: A)
+
+| | Ansatz | Vorteil | Nachteil |
+|---|---|---|---|
+| **A ✅** | **Eigener SVG-Zeichner** | Proportionale Abstände, Key-Grid, Hover und Klick in voller Kontrolle; nur Drum-Umfang | Balken, Fähnchen und Pausen selbst lösen |
+| B | VexFlow | Balken und Pausen fertig | Verteilt Noten nach eigenen Regeln, nicht proportional; Key und Hover müssten an der Bibliothek vorbei gebaut werden |
+| C | ABC / abcjs | Am schnellsten ein erstes Bild | Notenköpfe und Positionen pro Instrument kaum steuerbar |
+
+Gewählt wurde A, weil die wichtigsten Wünsche (proportionale Abstände, eigener Key, Hover und Klick) genau das
+sind, was Bibliotheken schlecht können.
+
+## Technik (Claudes Entscheidungen, von Josua bestätigt)
+
+- **Web-App in TypeScript mit Vite.** Für die Oberfläche Svelte: klein, wenig Boilerplate.
+- **Symbole aus der Musikschrift Bravura.** Sie folgt dem SMuFL-Standard und ist frei (SIL OFL). Daraus kommen
+  Notenköpfe, Pausen, Fähnchen und der Schlagzeugschlüssel. Linien, Hälse und Balken zeichnen wir selbst.
+- **Zwei Modi aus demselben Code:**
+  - **Lokal** (`npm run dev`): Ein kleiner Zusatz im Vite-Server liest und schreibt Dateien in `library/`.
+    Editor und Key-Editor sind sichtbar.
+  - **Pages** (`npm run build`): Beim Bauen entsteht ein Inhaltsverzeichnis `library-index.json`. Die Seite ist
+    nur zum Ansehen, der Editor ist ausgeblendet.
+- **Veröffentlichen:** Eine GitHub Action baut bei jedem Push auf `main` und stellt auf Pages bereit.
+- **Später als Mac-App:** Mit Tauri verpackbar. Die Daten sind einfache Dateien, es gibt keine Datenbank und
+  keine Abhängigkeit von GitHub.
+
+## Daten
+
+Alles liegt als Textdatei im Repository und ist ohne App lesbar.
+
+```
+library/
+  key.json                     ← Haupt-Key
+  Hihat-Beats/
+    _ordner.json               ← optional: Reihenfolge, Anzeigename
+    Rock Basic.beat.json
+    Offene Hihat auf 4+.beat.json
+  Fills/
+    16tel/
+      Tom-Runde.beat.json
+  Songs/
+    Seven Nation Army.pdf      ← aus Aered exportiert
+```
+
+**Notation Key** (`key.json`, Kopie in jedem Beat):
+
+```json
+{
+  "format": 1,
+  "instrumente": [
+    { "id": "kick",  "name": "Kick",          "linie": -3, "kopf": "normal", "zeichen": null,    "stimme": "unten" },
+    { "id": "snare", "name": "Snare",         "linie": 1,  "kopf": "normal", "zeichen": null,    "stimme": "oben" },
+    { "id": "hh",    "name": "Closed Hi-hat", "linie": 5,  "kopf": "kreuz",  "zeichen": null,    "stimme": "oben" },
+    { "id": "hho",   "name": "Open Hi-hat",   "linie": 5,  "kopf": "kreuz",  "zeichen": "offen", "stimme": "oben" }
+  ]
+}
+```
+
+- `linie`: Position im System in halben Zeilenabständen, `0` ist die mittlere Linie. Werte über und unter dem
+  System sind erlaubt, dann mit Hilfslinien.
+- `kopf`: `normal`, `kreuz`, `kreis`, `kreuz-kreis`, `dreieck`, `dreieck-leer`, `raute`, `raute-leer`, `schraeg`,
+  `schraeg-leer` (wie die Spalten im Aered-Grid).
+- `zeichen`: `offen` (o), `halboffen` (ø) oder `null`. Erweiterbar.
+- `stimme`: `oben` (Hände, Hals nach oben) oder `unten` (Füsse, Hals nach unten). Das ist nötig für Balken und
+  Pausen. Standard: Kick und Hi-hat-Pedal unten, alles andere oben.
+- `id` bleibt fest, auch wenn der Name geändert wird. Beats verweisen auf die `id`.
+
+**Beat** (`*.beat.json`):
+
+```json
+{
+  "format": 1,
+  "titel": "Rock Basic",
+  "taktart": [4, 4],
+  "takte": 2,
+  "key": { "…": "vollständige Kopie des Keys beim Schreiben" },
+  "noten": [
+    { "instrument": "hh",    "takt": 1, "start": "0/8", "dauer": "1/8" },
+    { "instrument": "kick",  "takt": 1, "start": "0/8", "dauer": "1/4" },
+    { "instrument": "snare", "takt": 1, "start": "2/8", "dauer": "1/8" }
+  ],
+  "notiz": ""
+}
+```
+
+- `start` und `dauer` sind Brüche einer ganzen Note. Damit sind Triolen (`1/12`) exakt und es gibt keine
+  Rundungsfehler.
+- Pausen werden nicht gespeichert. Sie ergeben sich beim Zeichnen aus den Lücken, und zwar pro Stimme.
+- Ein Beat zeigt immer seine eigene `key`-Kopie, nie den Haupt-Key. Das garantiert das Anti-Ziel „alter Beat
+  ändert sich“.
+- **„Haupt-Key übernehmen“:** Die Kopie wird durch den Haupt-Key ersetzt, und Noten werden über ihre `id`
+  zugeordnet. Fehlt eine `id` im Haupt-Key, bleibt das Instrument mit einem Warnhinweis in der Kopie. Es geht
+  nichts verloren.
+- „Weicht ab“ bedeutet: Kopie und Haupt-Key sind inhaltlich nicht gleich (Vergleich nach `id`).
+
+## Notenbild
+
+- Fünf Notenlinien, Schlagzeugschlüssel am Zeilenanfang, Taktart nur in der ersten Zeile.
+- Alle Takte sind gleich breit. 4 Takte füllen die Zeilenbreite, eine angefangene letzte Zeile bleibt links
+  bündig mit derselben Taktbreite.
+- **x-Position einer Note** = Taktanfang + Taktinnenrand + `start × Breite pro ganze Note`. Die Breite pro ganze
+  Note ergibt sich aus der Taktbreite und der Taktart. Für Taktstrich und Rand gibt es einen festen Abstand,
+  der nicht von der Zeit abhängt.
+- Die Breite skaliert mit dem Bildschirm. Auch auf dem Handy bleiben es 4 Takte pro Zeile, nur kleiner.
+- **Hälse:** Stimme oben → Hals nach oben, Stimme unten → Hals nach unten. Gleichzeitige Noten einer Stimme
+  teilen sich einen Hals.
+- **Balken** (Phase 5): Gruppiert wird nach Zählzeit, bei 4/4 pro Viertel, bei 6/8 pro punktierter Viertel. Bis
+  dahin gibt es Fähnchen.
+- **Pausen:** Lücken werden pro Stimme mit den grösstmöglichen Pausen gefüllt, die nicht über eine Zählzeit
+  hinausgehen.
+
+## Editor
+
+```
+ [𝅝][𝅗𝅥][♩][♪][𝅘𝅥𝅯][𝅘𝅥𝅰] [3]        ⚠ Key weicht ab · [Haupt-Key übernehmen]
+ Titel [Rock Basic   ]  Taktart [4/4]  [+ Takt] [− Takt]              [Speichern]
+ ┌──────────┬──────────┬──────────┬──────────┐
+ │ Takt 1   │ Takt 2   │ Takt 3   │ Takt 4   │
+ ├──────────┼──────────┼──────────┴──────────┘
+ │ Takt 5   │ Takt 6   │
+ └──────────┴──────────┘
+```
+
+- **Raster-Knöpfe:** von der ganzen Note bis zur 32tel, dazu ein Triolen-Schalter. Der aktive Knopf ist
+  ausgegraut. Er bestimmt das Einrast-Raster und die Dauer der nächsten Note.
+- **Hover:** Die Mausposition rastet auf Raster-Schritt und Linie ein. Dort erscheint eine halbtransparente Note
+  mit dem Notenkopf des Instruments für diese Linie.
+- **Klick auf eine leere Stelle:** Setzt das erste Instrument des Keys auf dieser Linie.
+- **Klick auf eine bestehende Note:** Wechselt zum nächsten Instrument auf derselben Linie, z. B.
+  Snare → Rimshot → Cross Stick. Nach dem letzten wird die Note gelöscht.
+- **Rechtsklick (oder Alt-Klick):** Löscht die Note sofort.
+- **Überlappung in einer Stimme:** Eine neue Note kürzt die vorherige Note derselben Stimme, sodass sie am neuen
+  Startpunkt endet.
+- **Rückgängig/Wiederholen:** ⌘Z / ⇧⌘Z.
+
+**Key-Editor:** Ein eigenes Grid wie in Aered. Zeilen sind Instrumente, die Spaltengruppen sind Linie, Notenkopf,
+Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeichert wird in
+`library/key.json`.
+
+## Bibliothek-Ansicht
+
+- **Links:** der Ordnerbaum.
+- **Rechts:** die Seite des gewählten Ordners, mit Titel, Unterordnern als Kapitel-Links, allen Beats gerendert
+  untereinander und PDFs als Vorschaubild der ersten Seite (pdf.js). Ein Klick auf ein PDF öffnet es.
+- **Schalter „Unterkapitel einblenden“:** zeigt alles darunter fortlaufend wie ein Buch.
+- **Reihenfolge:** steht in `_ordner.json`, im lokalen Modus per Ziehen änderbar. Nicht aufgeführte Einträge
+  folgen alphabetisch.
+- **Lokal zusätzlich:** neuer Ordner, neuer Beat, umbenennen, verschieben, PDF hineinziehen.
+
+## Präzisierungen nach der Prüfung (Claudes Entscheidungen, von Josua noch zu prüfen)
+
+- **Akkorde:** Gleichzeitige Noten einer Stimme bilden einen Akkord mit einem Hals und *einer* Dauer. Wird eine
+  Note in einen bestehenden Akkord gesetzt, bekommt der ganze Akkord die aktuelle Raster-Dauer. Noten auf
+  benachbarten Linien werden wie üblich seitlich versetzt.
+- **Bedeutung von `dauer`:** die notierte Länge. Was danach bis zur nächsten Note derselben Stimme frei bleibt,
+  wird als Pause gezeichnet.
+- **Punktierte Noten:** Es gibt einen Punkt-Schalter neben dem Triolen-Schalter (z. B. punktierte Achtel =
+  `3/16`). Haltebögen gibt es nicht, im Schlagzeug fast nie nötig. Eine Note, die über eine Zählzeit
+  hinausgeht, wird so gezeichnet, wie sie ist.
+- **Triolen und gerade Noten** dürfen sich im selben Takt mischen; das Raster ist jederzeit umschaltbar.
+  Quintolen und andere Gruppen gibt es nicht in v1. Die Triolenklammer kommt in Phase 5, bis dahin eine „3“
+  über der Gruppe.
+- **Kleine Bildschirme:** 4 Takte pro Zeile bleiben. Unterschreitet die Zeile eine Mindestbreite (ca. 900 px),
+  scrollt sie waagrecht, statt Noten zu überlappen. Das Hauptgerät zum Üben ist das iPad quer.
+- **Key-Kopie in jedem Beat:** Die paar KB pro Beat sind gewollt, es gibt keine Verweise.
+- **„Haupt-Key übernehmen“:** Hat ein Instrument im Haupt-Key eine andere Linie, Notenkopf oder Stimme, ändert
+  sich die Note entsprechend. Genau das zeigt die Vorschau vorher, mit den betroffenen Noten markiert.
+  Instrumente, die es im Haupt-Key nicht mehr gibt, bleiben mit Warnhinweis und lassen sich danach einzeln
+  löschen.
+- **Grösse:** Ausgelegt auf einige hundert Beats und Dutzende PDFs. Beats und PDF-Vorschauen werden erst
+  gezeichnet, wenn sie in Sicht kommen.
+- **Dateien verschieben:** Nichts verweist über einen Pfad auf eine Datei, deshalb gibt es nichts nachzuführen.
+  Überschreiben wird nie stillschweigend gemacht, bei gleichem Namen fragt die App nach.
+
+## Was der Bauende selbst entscheidet
+
+- genaue Masse (Taktinnenrand, Abstände), Farben, Schriftgrössen,
+- Bravura laden: eingebettet oder als Datei,
+- Aufteilung in Komponenten und Tests (der Zeichner wird mit Beispiel-Beats und Bildvergleich getestet),
+- wie Dateinamen bereinigt werden (Umlaute erlaubt, `/` nicht).

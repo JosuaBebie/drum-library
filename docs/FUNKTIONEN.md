@@ -1,0 +1,16 @@
+# Funktionen
+
+Geplant, noch nichts gebaut. Details in [DESIGN.md](DESIGN.md).
+
+| Bereich | Funktion | Beschreibung |
+|---|---|---|
+| Bibliothek | Ordner = Kapitel | Beliebig tief verschachtelt. Ein Ordner ist eine Seite im Notenheft. |
+| Bibliothek | Beats untereinander | Alle Beats eines Ordners erscheinen gerendert, ohne eine Datei zu öffnen. |
+| Bibliothek | Songs als PDF | Ganze Songs aus Aered als PDF, mit Vorschau der ersten Seite. |
+| Notenbild | Proportionale Abstände | Gleiche Notenlänge bedeutet gleiche Breite, für ein Gefühl für die Pausen. |
+| Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, immer 4 pro Zeile. |
+| Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Triolen-Schalter. |
+| Editor | Hover und Klick | Hovern zeigt eine Vorschau, ein Klick setzt die Note, ein weiterer Klick wechselt das Instrument auf derselben Linie. |
+| Key | Notation Key als Grid | Linie, Notenkopf, Zeichen und Stimme pro Instrument, erweiterbar. |
+| Key | Kopie pro Beat | Alte Beats ändern sich nie von selbst. Ein Hinweis erscheint bei Abweichung, „Haupt-Key übernehmen“ mit einem Klick. |
+| Veröffentlichen | GitHub Pages | Ansehen überall, schreiben lokal am Mac, ein Push veröffentlicht. |

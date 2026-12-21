@@ -1,0 +1,32 @@
+# Backlog in Notion = GitHub-Issues (docs/SYNC.md). Sofort bei jeder Änderung an einem Issue, dazu alle 3 Stunden,
+# damit neue Zeilen aus Notion zu Issues werden. Issues, die das Skript selbst anlegt (GITHUB_TOKEN), lösen keinen
+# neuen Lauf aus – keine Schleife.
+name: Notion-Backlog abgleichen
+
+on:
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled, milestoned, demilestoned]
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: notion-backlog
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Abgleichen
+        run: python3 scripts/notion_backlog_sync.py
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_BACKLOG_DB: 43dc60df261c81bfb3f6d179557c8ca6
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
