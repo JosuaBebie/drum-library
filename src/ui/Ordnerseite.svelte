@@ -1,0 +1,160 @@
+<script lang="ts">
+  import { elternpfad, type Eintrag } from '../lib/pfade.ts';
+  import { beatAnlegen, loeschen, ordnerAnlegen, pdfsHinzufuegen, umbenennen, verschieben } from './aktionen.ts';
+  import BeatKarte from './BeatKarte.svelte';
+  import PdfKarte from './PdfKarte.svelte';
+  import { api, finde, link, LOKAL, tue, zustand } from './zustand.svelte.ts';
+
+  let { pfad }: { pfad: string } = $props();
+
+  const selbst = $derived.by(() => { const e = pfad ? finde(pfad) : undefined; return e?.art === 'ordner' ? e : undefined; });
+  const kinder = $derived(pfad ? (selbst?.kinder ?? []) : zustand.baum);
+  const unterordner = $derived(kinder.filter((e) => e.art === 'ordner'));
+  const inhalt = $derived(kinder.filter((e) => e.art !== 'ordner'));
+
+  let alles = $state(localStorage.getItem('unterkapitel') === 'ja');
+  $effect(() => localStorage.setItem('unterkapitel', alles ? 'ja' : 'nein'));
+
+  let gezogen = $state<Eintrag | null>(null);
+  let ueber = $state('');
+  let dateiDrueber = $state(false);
+
+  async function ablegen(ziel: Eintrag) {
+    const quelle = gezogen;
+    gezogen = null; ueber = '';
+    if (!quelle || quelle.pfad === ziel.pfad) return;
+    const namen = kinder.map((k) => k.datei);
+    const nachUnten = namen.indexOf(quelle.datei) < namen.indexOf(ziel.datei);
+    const rest = namen.filter((n) => n !== quelle.datei);
+    rest.splice(rest.indexOf(ziel.datei) + (nachUnten ? 1 : 0), 0, quelle.datei);
+    await tue(() => api.reihenfolge(pfad, rest));
+  }
+  const mitDateien = (e: DragEvent) => LOKAL && !!e.dataTransfer?.types.includes('Files');
+
+  const oeffne = (p: string | null) => { if (p !== null) location.hash = link('ordner', p); };
+</script>
+
+{#snippet ziehbar(e: Eintrag)}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <span class="griff nurlokal" draggable="true" title="Ziehen, um die Reihenfolge zu ändern"
+    ondragstart={(ev) => { gezogen = e; ev.dataTransfer!.effectAllowed = 'move'; ev.dataTransfer!.setData('text/plain', e.name); }}
+    ondragend={() => { gezogen = null; ueber = ''; }}>
+    <svg viewBox="0 0 8 14" width="8" aria-hidden="true"><path d="M1.5 2h0M6.5 2h0M1.5 7h0M6.5 7h0M1.5 12h0M6.5 12h0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+  </span>
+{/snippet}
+
+{#snippet stueck(e: Eintrag, sortierbar: boolean)}
+  <article class={{ ueber: sortierbar && ueber === e.pfad }}
+    ondragover={(ev) => { if (sortierbar && gezogen && gezogen.art !== 'ordner') { ev.preventDefault(); ueber = e.pfad; } }}
+    ondrop={(ev) => { if (sortierbar && gezogen && gezogen.art !== 'ordner') { ev.preventDefault(); void ablegen(e); } }}>
+    <header>
+      {#if LOKAL && sortierbar}{@render ziehbar(e)}{/if}
+      <h2>{e.name}</h2>
+      {#if LOKAL}
+        <div class="werkzeug nurlokal">
+          {#if e.art === 'beat'}<a class="leise" href={link('beat', e.pfad)}>Bearbeiten</a>{/if}
+          <button class="leise" onclick={() => umbenennen(e)}>Umbenennen</button>
+          <button class="leise" onclick={() => verschieben(e)}>Verschieben</button>
+          <button class="leise" onclick={() => loeschen(e)}>Löschen</button>
+        </div>
+      {/if}
+    </header>
+    {#if e.art === 'beat'}<BeatKarte pfad={e.pfad} />{:else}<PdfKarte pfad={e.pfad} name={e.name} />{/if}
+  </article>
+{/snippet}
+
+{#snippet kapitel(e: Eintrag)}
+  <section>
+    <h2 class="kapitel"><a href={link('ordner', e.pfad)}>{e.pfad.slice(pfad ? pfad.length + 1 : 0).split('/').join(' / ')}</a></h2>
+    {#each e.kinder!.filter((k) => k.art !== 'ordner') as k (k.pfad)}{@render stueck(k, false)}{/each}
+    {#each e.kinder!.filter((k) => k.art === 'ordner') as k (k.pfad)}{@render kapitel(k)}{/each}
+  </section>
+{/snippet}
+
+<svelte:head><title>{selbst?.name ?? 'Drum Library'}</title></svelte:head>
+
+{#if pfad && !selbst}
+  <h1>Dieses Kapitel gibt es nicht</h1>
+  <p class="leer">Es wurde umbenannt, verschoben oder gelöscht. <a href={link('ordner', '')}>Zur obersten Ebene</a></p>
+{:else}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class={['seite', { dateiDrueber }]}
+    ondragover={(e) => { if (mitDateien(e)) { e.preventDefault(); dateiDrueber = true; } }}
+    ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dateiDrueber = false; }}
+    ondrop={(e) => { if (mitDateien(e)) { e.preventDefault(); dateiDrueber = false; void pdfsHinzufuegen(pfad, [...e.dataTransfer!.files]); } }}>
+    <header class="titel">
+      <h1>{selbst?.name ?? 'Alle Kapitel'}</h1>
+      {#if LOKAL && selbst}
+        <div class="werkzeug nurlokal">
+          <button class="leise" onclick={async () => oeffne(await umbenennen(selbst))}>Umbenennen</button>
+          <button class="leise" onclick={async () => oeffne(await verschieben(selbst))}>Verschieben</button>
+          <button class="leise" onclick={async () => { if (await loeschen(selbst)) oeffne(elternpfad(pfad)); }}>Löschen</button>
+        </div>
+      {/if}
+    </header>
+
+    {#if LOKAL}
+      <div class="leiste nurlokal">
+        <button class="haupt" onclick={() => beatAnlegen(pfad)}>Neuer Beat</button>
+        <button onclick={() => ordnerAnlegen(pfad)}>Neues Kapitel</button>
+        <label class="knopf">PDF hinzufügen
+          <input type="file" accept="application/pdf,.pdf" multiple onchange={async (e) => {
+            const feld = e.currentTarget;
+            if (feld.files?.length) await pdfsHinzufuegen(pfad, [...feld.files]);
+            feld.value = '';
+          }} />
+        </label>
+      </div>
+    {/if}
+
+    {#if unterordner.length}
+      <div class="unterkapitel">
+        {#if !alles}
+          <ul>
+            {#each unterordner as e (e.pfad)}
+              <li class={{ ueber: ueber === e.pfad }}
+                ondragover={(ev) => { if (gezogen?.art === 'ordner') { ev.preventDefault(); ueber = e.pfad; } }}
+                ondrop={(ev) => { if (gezogen?.art === 'ordner') { ev.preventDefault(); void ablegen(e); } }}>
+                {#if LOKAL}{@render ziehbar(e)}{/if}<a href={link('ordner', e.pfad)}>{e.name}</a>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <label class="schalter"><input type="checkbox" bind:checked={alles} /> Unterkapitel einblenden</label>
+      </div>
+    {/if}
+
+    {#each inhalt as e (e.pfad)}{@render stueck(e, true)}{/each}
+    {#if alles}{#each unterordner as e (e.pfad)}{@render kapitel(e)}{/each}{/if}
+    {#if !kinder.length}
+      <p class="leer">{LOKAL ? 'Hier ist noch nichts. Leg einen Beat an oder zieh ein PDF hierher.' : 'In diesem Kapitel ist noch nichts.'}</p>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .seite { min-height: 70vh; border-radius: 8px; }
+  .dateiDrueber { outline: 3px dashed var(--position); outline-offset: 10px; }
+  .titel, article header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3rem 1rem; }
+  .werkzeug { display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; }
+  .leiste { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.1rem; }
+  .leiste input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
+  .leiste label:focus-within { outline: 3px solid var(--position); outline-offset: 2px; }
+  .unterkapitel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.5rem; margin-top: 1.4rem; }
+  ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; border-radius: 6px; background: var(--blech); }
+  li a { padding: 0.45rem 0.9rem; text-decoration: none; font-weight: 600; }
+  li a:hover { text-decoration: underline; }
+  li .griff { margin: 0 -0.5rem 0 0.7rem; }
+  .schalter { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+  .schalter input { width: 1.1rem; min-height: 0; height: 1.1rem; accent-color: var(--lack); }
+  article { margin-top: 2.2rem; break-inside: avoid; }
+  article header { margin-bottom: 0.4rem; }
+  .griff { align-self: center; color: var(--grau); cursor: grab; }
+  .ueber { box-shadow: 0 0 0 3px var(--position); border-radius: 6px; }
+  section { margin-top: 3.4rem; }
+  .kapitel { font-size: 1.55rem; letter-spacing: -0.015em; }
+  .kapitel a { text-decoration: none; }
+  .kapitel a:hover { text-decoration: underline; }
+  .leer { margin-top: 1.6rem; color: var(--grau); }
+</style>

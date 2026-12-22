@@ -1,0 +1,39 @@
+:root {
+  --papier: #ffffff;
+  --blech: #e8edee;
+  --blech-dunkel: #c3cdd0;
+  --lack: #123f45;
+  --lack-hell: #1d5860;
+  --tinte: #15191b;
+  --grau: #58666a;
+  /* Die beiden Farben aus dem Notation Key: Blau = Position, Orange = Notenkopf. */
+  --position: #2e69c8;
+  --kopf: #b9561f;
+  color-scheme: light;
+  font-family: 'Overpass Variable', 'Helvetica Neue', sans-serif;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--tinte);
+  background: var(--papier);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 2.1rem; line-height: 1.1; font-weight: 750; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 1.15rem; font-weight: 700; line-height: 1.25; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button, .knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 2.35rem; padding: 0.2rem 0.85rem; border: 1px solid var(--blech-dunkel); border-radius: 6px;
+  background: var(--papier); cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+button:hover:not(:disabled), .knopf:hover { border-color: var(--lack); }
+button:disabled { cursor: default; opacity: 0.45; }
+button.haupt { background: var(--lack); border-color: var(--lack); color: #fff; font-weight: 600; }
+button.haupt:hover:not(:disabled) { background: var(--lack-hell); }
+button.leise, a.leise { min-height: 0; padding: 0.15rem 0.3rem; border: 0; background: none; color: var(--grau); font-size: 0.88rem; text-decoration: none; }
+button.leise:hover, a.leise:hover { color: var(--tinte); text-decoration: underline; }
+input, select { min-height: 2.35rem; padding: 0.2rem 0.6rem; border: 1px solid var(--blech-dunkel); border-radius: 6px; background: var(--papier); }
+:focus-visible { outline: 3px solid var(--position); outline-offset: 2px; }
+@media print { nav, .nurlokal { display: none !important; } }

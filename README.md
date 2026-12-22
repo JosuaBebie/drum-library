@@ -3,12 +3,42 @@
 Eigenes Notenheft für Schlagzeug: Beats und Fills, nach Kapiteln in Ordnern, direkt gerendert. Ganze Songs liegen
 als PDF aus Aered dabei.
 
-**Stand:** Planung abgeschlossen, gebaut wird nach den ETH-Prüfungen.
+**Stand:** Phasen 0–5 gebaut (Notenbild, Bibliothek, Editor, Notation Key). Als Nächstes: Phase 6, Komfort.
+
+## Benutzen
+
+```bash
+npm install     # nur beim ersten Mal
+npm run dev     # öffnet den lokalen Modus auf http://localhost:5180
+```
+
+Lokal lässt sich alles bearbeiten, die App speichert direkt in `library/`. Nach einem Push auf `main` baut GitHub die
+Seite neu und zeigt sie auf Pages, dort nur zum Ansehen. Einmalig nötig: im Repo unter Settings → Pages als Source
+«GitHub Actions» wählen.
+
+- **Kapitel** sind Ordner in `library/`. Songs aus Aered kommen als PDF dazu (Knopf oder hineinziehen).
+- **Editor:** Klick setzt eine Note, Klick auf eine Note wechselt das Instrument auf derselben Linie, Rechtsklick
+  löscht. ⌘Z / ⇧⌘Z / ⌘S funktionieren.
+- **Gelöschtes** liegt in `library/.papierkorb/` (nicht in Git).
+
+## Entwickeln
+
+| | |
+|---|---|
+| `npm test` | Tests für Zeit, Datenformat, Notenbild, Key-Abgleich und Dateizugriffe |
+| `npm run check` | Typen prüfen |
+| `npm run build` | Seite für Pages nach `dist/` bauen; bricht ab, wenn ein Beat ungültig ist |
+
+- `src/lib/`: Logik ohne Oberfläche. `notenbild.ts` rechnet Beats in Zeichenelemente um.
+- `src/ui/`: Oberfläche (Svelte).
+- `server/`: Dateizugriffe des lokalen Modus.
+- `scripts/glyphen.py`: zieht Symbole aus der Musikschrift Bravura (nur bei neuen Symbolen nötig).
+
+## Dokumentation
 
 - [Design](docs/DESIGN.md): was, warum und wie
 - [Roadmap](docs/ROADMAP.md): Phasen 0–7
 - [Funktionen](docs/FUNKTIONEN.md)
 - [Abgleich mit Notion](docs/SYNC.md)
 
-**Stack (geplant):** TypeScript · Vite · Svelte · eigener SVG-Zeichner mit der Musikschrift Bravura ·
-GitHub Pages zum Ansehen, lokaler Modus (`npm run dev`) zum Schreiben.
+Musiksymbole: Bravura, © Steinberg, [SIL Open Font License](public/BRAVURA-LIZENZ.txt).

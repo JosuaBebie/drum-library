@@ -1,6 +1,6 @@
 # Drum Library – Design
 
-Stand: 21.12.2026 · mit Josua abgestimmt · gebaut wird nach den ETH-Prüfungen
+Stand: 21.12.2026 · mit Josua abgestimmt · Phasen 0–5 gebaut am 23.12.2026
 
 ## Wozu
 
@@ -220,6 +220,20 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
   gezeichnet, wenn sie in Sicht kommen.
 - **Dateien verschieben:** Nichts verweist über einen Pfad auf eine Datei, deshalb gibt es nichts nachzuführen.
   Überschreiben wird nie stillschweigend gemacht, bei gleichem Namen fragt die App nach.
+
+## Entscheidungen beim Bauen
+
+- **Bravura als Pfade:** Die rund 50 benötigten Symbole liegen als SVG-Pfade in `src/lib/glyphen.ts`, die Schrift
+  selbst wird nicht geladen.
+- **Instrumente ohne Linie** (`"linie": null`) sind im Key vorhanden, aber nicht benutzt, wie die grauen Zeilen in Aered.
+- **Schweigende Stimme:** Schweigt eine Stimme im ganzen Takt, während die andere spielt, bekommt sie keine Pausen.
+  Ein ganz leerer Takt zeigt eine ganze Pause.
+- **Triolenklammer:** Sie entfällt, wenn ein Balken genau die Gruppe zeigt. Dann steht nur die «3» darüber.
+- **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien
+  gut treffen lassen. Es bleiben 4 Takte pro Zeile, auf schmalen Bildschirmen scrollt die Zeile.
+- **Titel = Dateiname:** Ein geänderter Titel benennt beim Speichern auch die Datei um (`/` wird zu `-`).
+- **Reihenfolge im Key** bestimmt, welches Instrument der erste Klick auf eine Linie setzt.
+- **Löschen** verschiebt nach `library/.papierkorb/`.
 
 ## Was der Bauende selbst entscheidet
 
