@@ -13,6 +13,10 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, automatische Pausen pro Stimme, Triolen mit Ziffer und Klammer. |
 | Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Schalter für Triole und Punkt. |
 | Editor | Hover und Klick | Hovern zeigt eine Vorschau, ein Klick setzt die Note, ein weiterer Klick wechselt das Instrument auf derselben Linie. |
+| Editor | Auswahl | Mit der Maus über Noten ziehen, mit der Löschtaste entfernen. |
+| Editor | Taktart pro Takt | Jeder Takt hat seine eigene Taktart, auf Wunsch für alle übernehmen. |
+| Editor | Wiederholungen | Zeichen für 1 oder 2 Takte Wiederholung per Knopf. |
+| Editor | Zählzahlen | Zählung unter den Noten, passend zur gewählten Notenlänge. |
 | Key | Notation Key als Grid | Linie, Notenkopf, Zeichen und Stimme pro Instrument, erweiterbar. |
 | Key | Kopie pro Beat | Alte Beats ändern sich nie von selbst. Ein Hinweis erscheint bei Abweichung, „Haupt-Key übernehmen“ mit einem Klick. |
 | Veröffentlichen | GitHub Pages | Ansehen überall, schreiben lokal am Mac, ein Push veröffentlicht. |

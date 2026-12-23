@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { instrumentVon, loescheNote, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, wechsleNote } from '../lib/bearbeiten.ts';
+  import { instrumentVon, loescheNoten, loescheWiederholungen, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleNote } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
-  import { schreibeBeat, type Beat, type Key } from '../lib/modell.ts';
+  import { schreibeBeat, wiederholungBei, type Beat, type Key } from '../lib/modell.ts';
   import { anzeigename, elternpfad } from '../lib/pfade.ts';
-  import { ziel, type Raster } from '../lib/raster.ts';
-  import { GRUNDWERTE, type Taktart } from '../lib/zeit.ts';
+  import { rasterSchritt, ziel, type Raster } from '../lib/raster.ts';
+  import { gleicheTaktart, GRUNDWERTE, type Taktart } from '../lib/zeit.ts';
   import { benenneBeatUm } from './aktionen.ts';
   import KeyVergleich from './KeyVergleich.svelte';
-  import Notenbild, { type Ort } from './Notenbild.svelte';
+  import Notenbild, { type Auswahl, type Ort } from './Notenbild.svelte';
   import Symbol from './Symbol.svelte';
   import { api, ersetzeAdresse, ladeBeat, ladeHauptKey, link, melde, tue, zustand } from './zustand.svelte.ts';
 
@@ -29,12 +29,15 @@
   let raster = $state<Raster>({ wert: 24, art: 'gerade' });
   let ort = $state.raw<Ort | null>(null);
   let vergleich = $state(false);
+  const NICHTS: Auswahl = { noten: [], wiederholungen: [] };
+  let auswahl = $state.raw<Auswahl>(NICHTS);
+  let gewaehlterTakt = $state(1);
 
   let geladenerPfad = '';
   $effect(() => {
     if (pfad === geladenerPfad) return;
     geladenerPfad = pfad;
-    beat = null; fehler = ''; zurueck = []; vor = []; ort = null;
+    beat = null; fehler = ''; zurueck = []; vor = []; ort = null; auswahl = NICHTS; gewaehlterTakt = 1;
     const gefragt = pfad;
     Promise.all([ladeBeat(pfad), ladeHauptKey()]).then(([b, k]) => {
       if (gefragt !== geladenerPfad) return;
@@ -53,8 +56,17 @@
   const abweichend = $derived(!!beat && !!haupt && weichtAb(beat, haupt));
   const fehlende = $derived(beat && haupt ? verwaist(beat, haupt) : []);
 
+  const takt = $derived(Math.min(gewaehlterTakt, beat?.takte ?? 1));
+  const taktart = $derived(beat?.taktarten[takt - 1].join('/') ?? '');
+  const gemischt = $derived(!!beat && beat.taktarten.some((t) => !gleicheTaktart(t, beat!.taktarten[0])));
+  const wiederholt = $derived(beat ? wiederholungBei(beat, takt) : undefined);
+  const wiederholungHier = $derived(beat && ort ? wiederholungBei(beat, ort.takt) : undefined);
+  const anzahl = $derived(auswahl.noten.length + auswahl.wiederholungen.length);
+
   const hinweis = $derived.by(() => {
-    if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick löscht sie.';
+    if (anzahl) return `${anzahl} ausgewählt. Die Löschtaste entfernt die Auswahl, Esc hebt sie auf.`;
+    if (wiederholungHier) return 'Wiederholung. Rechtsklick löscht sie.';
+    if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick löscht sie. Ziehen wählt mehrere aus.';
     if ('neu' in getroffen) return `Klick: ${instrumentVon(beat.key, getroffen.neu.instrument)!.name} setzen`;
     const n = naechstesInstrument(beat, getroffen.treffer);
     return `${instrumentVon(beat.key, getroffen.treffer.instrument)!.name}. Klick: ${n ? `zu ${n.name} wechseln` : 'löschen'}. Rechtsklick: löschen`;
@@ -66,27 +78,43 @@
     zurueck = [...zurueck.slice(-199), beat];
     vor = [];
     beat = neu;
+    auswahl = NICHTS;
     if (weg > 1) melde(`${weg} Noten entfernt. ⌘Z holt sie zurück.`);
   }
   function rueckgaengig() {
     if (!beat || !zurueck.length) return;
     vor = [...vor, beat];
+    auswahl = NICHTS;
     beat = zurueck.at(-1)!;
     zurueck = zurueck.slice(0, -1);
   }
-  function wiederholen() {
+  function wiederherstellen() {
     if (!beat || !vor.length) return;
     zurueck = [...zurueck, beat];
+    auswahl = NICHTS;
     beat = vor.at(-1)!;
     vor = vor.slice(0, -1);
   }
 
   function setzen() {
+    // Mit einer Auswahl hebt der erste Klick nur diese auf.
+    if (anzahl) { auswahl = NICHTS; return; }
     if (!beat || !getroffen) return;
     aendere('treffer' in getroffen ? wechsleNote(beat, getroffen.treffer) : setzeNote(beat, getroffen.neu));
   }
   function loeschen() {
-    if (beat && treffer) aendere(loescheNote(beat, treffer));
+    if (!beat) return;
+    if (treffer) aendere(loescheNoten(beat, [treffer]));
+    else if (wiederholungHier) aendere(loescheWiederholungen(beat, [wiederholungHier]));
+  }
+  function loescheAuswahl() {
+    if (beat && anzahl) aendere(loescheWiederholungen(loescheNoten(beat, auswahl.noten), auswahl.wiederholungen));
+  }
+  function wiederhole(takte: 1 | 2) {
+    if (!beat) return;
+    const neu = setzeWiederholung(beat, takt, takte);
+    if (neu) aendere(neu);
+    else melde(takte === 1 ? 'Für die Wiederholung ist kein Takt frei' : 'Dafür braucht es zwei freie Takte in derselben Zeile', true);
   }
 
   async function speichern() {
@@ -107,11 +135,17 @@
   }
 
   function taste(e: KeyboardEvent) {
-    if (!(e.metaKey || e.ctrlKey) || vergleich) return;
+    if (vergleich) return;
+    const imFeld = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+    if (anzahl && !imFeld) {
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return loescheAuswahl(); }
+      if (e.key === 'Escape') { auswahl = NICHTS; return; }
+    }
+    if (!(e.metaKey || e.ctrlKey)) return;
     const k = e.key.toLowerCase();
     if (k === 's') { e.preventDefault(); void speichern(); }
     // In Textfeldern gehört ⌘Z dem Textfeld.
-    if (k === 'z' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); if (e.shiftKey) wiederholen(); else rueckgaengig(); }
+    if (k === 'z' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); if (e.shiftKey) wiederherstellen(); else rueckgaengig(); }
   }
 
   const artMoeglich = (art: Raster['art'], wert: number) => art === 'gerade' || (wert < 192 && !(art === 'punkt' && wert === 6));
@@ -149,19 +183,33 @@
         <Symbol glyph="triole" hoehe={24} box="-3 -18 18 21" />
       </button>
     </div>
-    <label>Taktart
-      <select value={beat.taktart.join('/')} onchange={(e) => aendere(setzeTaktart(beat!, e.currentTarget.value.split('/').map(Number) as Taktart))}>
-        {#each new Set([...TAKTARTEN, beat.taktart.join('/')]) as t (t)}<option>{t}</option>{/each}
-      </select>
-    </label>
+    <div class="gruppe">
+      <label title={wiederholt ? 'Eine Wiederholung hat die Taktart ihres Originals' : undefined}>Taktart Takt {takt}
+        <select value={taktart} disabled={!!wiederholt}
+          onchange={(e) => aendere(setzeTaktart(beat!, [takt], e.currentTarget.value.split('/').map(Number) as Taktart))}>
+          {#each new Set([...TAKTARTEN, taktart]) as t (t)}<option>{t}</option>{/each}
+        </select>
+      </label>
+      {#if gemischt}
+        <button onclick={() => aendere(setzeTaktart(beat!, beat!.taktarten.map((_, i) => i + 1), beat!.taktarten[takt - 1]))}>Alle Takte {taktart}</button>
+      {/if}
+    </div>
     <div class="gruppe" role="group" aria-label="Anzahl Takte">
       <button onclick={() => aendere(setzeTakte(beat!, beat!.takte - 1))} disabled={beat.takte <= 1} aria-label="Letzten Takt entfernen">−</button>
       <span class="takte">{beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}</span>
       <button onclick={() => aendere(setzeTakte(beat!, beat!.takte + 1))} aria-label="Takt anhängen">+</button>
     </div>
+    <div class="gruppe" role="group" aria-label="Wiederholung">
+      <button class="note" aria-label="1 Takt wiederholen" title="1 Takt wiederholen" onclick={() => wiederhole(1)}>
+        <Symbol glyph="wiederholung1" hoehe={24} box="-2 -13 25 26" />
+      </button>
+      <button class="note" aria-label="2 Takte wiederholen" title="2 Takte wiederholen" onclick={() => wiederhole(2)}>
+        <Symbol glyph="wiederholung2" hoehe={24} box="-2 -13 34.5 26" />
+      </button>
+    </div>
     <div class="gruppe">
       <button onclick={rueckgaengig} disabled={!zurueck.length} title="⌘Z">Rückgängig</button>
-      <button onclick={wiederholen} disabled={!vor.length} title="⇧⌘Z">Wiederholen</button>
+      <button onclick={wiederherstellen} disabled={!vor.length} title="⇧⌘Z">Wiederherstellen</button>
     </div>
   </div>
 
@@ -179,7 +227,8 @@
   {/if}
 
   <p class="hinweis" aria-live="off">{hinweis}</p>
-  <Notenbild {beat} fest {geist} {treffer} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} />
+  <Notenbild {beat} fest {geist} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
+    onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} />
 
   <label class="notiz">Notiz
     <input bind:value={notiz} maxlength="500" placeholder="Zum Beispiel: Ghost Notes ganz leise" />

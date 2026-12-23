@@ -1,51 +1,111 @@
 <script lang="ts" module>
   /** Ort der Maus im Notenbild: ticks ist noch nicht eingerastet, linie ist ein Kommawert. */
   export interface Ort { takt: number; ticks: number; linie: number }
+  export interface Auswahl { noten: Note[]; wiederholungen: Wiederholung[] }
 </script>
 
 <script lang="ts">
   import { GLYPHEN } from '../lib/glyphen.ts';
-  import type { Beat, Note } from '../lib/modell.ts';
-  import { MASS, notenbild, ZEILENBREITE, type Element, type Zeile } from '../lib/notenbild.ts';
-  import { taktLaenge } from '../lib/zeit.ts';
+  import type { Beat, Note, Wiederholung } from '../lib/modell.ts';
+  import { geometrie, MASS, notenbild, ZEILENBREITE, zeitX, type Element, type Zeile } from '../lib/notenbild.ts';
+  import { zaehlung } from '../lib/zeit.ts';
 
-  let { beat, fest = false, geist = null, treffer = null, markiert, onort, onsetzen, onloeschen }: {
+  let { beat, fest = false, geist = null, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onauswahl, ontakt }: {
     beat: Beat;
     fest?: boolean;
     geist?: Beat | null;
     treffer?: Note | null;
     markiert?: Set<string>;
+    auswahl?: Auswahl;
+    /** Der Takt, für den Taktart und Wiederholung gelten. */
+    takt?: number;
+    /** Abstand der Zählzahlen unter den Noten. */
+    schritt?: number;
     onort?: (ort: Ort | null) => void;
     onsetzen?: () => void;
     onloeschen?: () => void;
+    onauswahl?: (auswahl: Auswahl) => void;
+    ontakt?: (takt: number) => void;
   } = $props();
 
   const zeilen = $derived(notenbild(beat, { fest }));
   const geister = $derived(geist ? notenbild(geist, { fest, nurNoten: true }) : []);
   // Im Editor wird auf die vorhandenen Takte zugeschnitten und vergrössert, damit sich die Linien gut treffen lassen.
-  const breite = $derived(MASS.kopf + Math.max(...zeilen.map((z) => z.takte)) * MASS.takt + 0.3);
+  const breite = $derived(Math.max(...zeilen.map((z) => z.breite)));
   // Sonst sind alle Takte in der ganzen Library gleich breit: ein Viertel der Zeile, auf kleinen Bildschirmen
   // mindestens so breit, dass sich nichts überlappt (dann scrollt die Zeile).
   const anteil = $derived(breite / ZEILENBREITE);
   const groesse = $derived(fest
     ? `min-width: ${breite * 8}px; max-width: ${breite * 12}px`
     : `width: max(${anteil * 100}%, ${anteil * 900}px)`);
+  const geo = $derived(geometrie(beat));
+  // Im Editor steht über den Noten die Taktnummer und darunter die Zählung.
+  const oben = $derived(ontakt ? 2.4 : 0);
+  const unten = $derived(schritt ? 1.8 : 0);
+  const takte = (z: Zeile) => Array.from({ length: z.takte }, (_, i) => z.ersterTakt + i);
+  const istWiederholung = (t: number) => beat.wiederholungen.some((w) => t >= w.takt && t < w.takt + w.takte);
   const E = 10; // Einheiten pro Zwischenraum, wie in glyphen.ts
 
+  const punktIn = (svg: SVGSVGElement, x: number, y: number) => {
+    const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM()!.inverse());
+    return { x: p.x / E, y: p.y / E };
+  };
   function ortVon(e: MouseEvent, z: Zeile): Ort | null {
-    const svg = e.currentTarget as SVGSVGElement;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
-    const x = p.x / E - MASS.kopf;
-    const i = Math.floor(x / MASS.takt);
-    if (i < 0 || i >= z.takte) return null;
-    const imTakt = x - i * MASS.takt - MASS.randLinks - MASS.kopfbreite / 2;
-    return { takt: z.ersterTakt + i, ticks: (imTakt / MASS.innen) * taktLaenge(beat.taktart), linie: (-p.y / E) * 2 };
+    const { x, y } = punktIn(e.currentTarget as SVGSVGElement, e.clientX, e.clientY);
+    const takt = takte(z).find((t) => x >= geo.takte[t - 1].links && x < geo.takte[t - 1].rechts);
+    if (!takt) return null;
+    return { takt, ticks: (x - geo.takte[takt - 1].null - MASS.kopfbreite / 2) / geo.proTick, linie: -y * 2 };
   }
 
+  // Ziehen mit der linken Maustaste spannt einen Rahmen auf, auch über mehrere Zeilen.
+  let blatt: HTMLDivElement;
+  let anfang: { x: number; y: number } | null = null;
+  let rahmen = $state.raw<{ links: number; oben: number; breite: number; hoehe: number } | null>(null);
+  let gezogen = false;
+
+  function druecke(e: PointerEvent) {
+    gezogen = false;
+    if (e.button === 0 && !e.altKey && e.pointerType !== 'touch') anfang = { x: e.clientX, y: e.clientY };
+  }
+  function ziehe(e: PointerEvent) {
+    if (!anfang) return;
+    if (!(e.buttons & 1)) return lasseLos();
+    if (!gezogen && Math.hypot(e.clientX - anfang.x, e.clientY - anfang.y) < 5) return;
+    gezogen = true;
+    onort?.(null);
+    const [x1, x2] = [anfang.x, e.clientX].sort((a, b) => a - b);
+    const [y1, y2] = [anfang.y, e.clientY].sort((a, b) => a - b);
+    const b = blatt.getBoundingClientRect();
+    rahmen = { links: x1 - b.left, oben: y1 - b.top, breite: x2 - x1, hoehe: y2 - y1 };
+    const drin = [...blatt.querySelectorAll('svg')].flatMap((svg, i) => {
+      const a = punktIn(svg, x1, y1), c = punktIn(svg, x2, y2);
+      return zeilen[i].elemente.filter((el) => {
+        if (el.art !== 'glyph' || el.glyph.startsWith('fahne') || el.glyph === 'punkt') return false;
+        const mx = el.x + GLYPHEN[el.glyph].breite / 2;
+        return mx >= a.x && mx <= c.x && el.y >= a.y && el.y <= c.y;
+      });
+    });
+    onauswahl?.({
+      noten: drin.flatMap((el) => el.note ?? []),
+      wiederholungen: [...new Set(drin.flatMap((el) => el.wiederholung ?? []))],
+    });
+  }
+  function lasseLos() { anfang = null; rahmen = null; }
+
+  function klick(e: MouseEvent, z: Zeile) {
+    if (gezogen) { gezogen = false; return; }
+    const ort = ortVon(e, z);
+    onort?.(ort);
+    if (ort) ontakt?.(ort.takt);
+    if (e.altKey) onloeschen?.(); else onsetzen?.();
+  }
+
+  const selbe = (a: Note, b: Note) => a.instrument === b.instrument && a.takt === b.takt && a.start === b.start;
   const klasse = (el: Element) => {
+    if (el.wiederholung) return auswahl?.wiederholungen.some((w) => w.takt === el.wiederholung!.takt) ? 'treffer' : undefined;
     if (!el.note) return undefined;
-    const t = treffer;
-    if (t && t.instrument === el.note.instrument && t.takt === el.note.takt && t.start === el.note.start) return 'treffer';
+    if (treffer && selbe(treffer, el.note)) return 'treffer';
+    if (auswahl?.noten.some((n) => selbe(n, el.note!))) return 'treffer';
     return markiert?.has(el.note.instrument) ? 'markiert' : undefined;
   };
 </script>
@@ -64,31 +124,73 @@
   {/each}
 {/snippet}
 
+{#snippet taktkopf(t: number, y: number, g: { links: number; rechts: number })}
+  <g class={{ taktkopf: true, aktiv: t === takt }} role="button" tabindex="0" aria-label="Takt {t} wählen" aria-pressed={t === takt}
+    onclick={(e) => { if (gezogen) return; e.stopPropagation(); ontakt?.(t); }}
+    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ontakt?.(t); } }}>
+    <rect x={(g.links + 0.3) * E} y={(y - 2.3) * E} width={(g.rechts - g.links - 0.6) * E} height={2 * E} rx="4" />
+    <text x={(g.links + 1.1) * E} y={(y - 0.85) * E}>Takt {t}</text>
+  </g>
+{/snippet}
+
+<svelte:window onpointermove={onauswahl && ziehe} onpointerup={onauswahl && lasseLos} onpointercancel={onauswahl && lasseLos} />
+
 <div class="rolle">
-  <div class="blatt" style={groesse} role="img" aria-label="Noten: {beat.titel}, {beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}, {beat.noten.length} Noten">
+  <div class="blatt" bind:this={blatt} style={groesse} role={onort ? 'group' : 'img'} aria-label="Noten: {beat.titel}, {beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}, {beat.noten.length} Noten">
     {#each zeilen as z, i (z.ersterTakt)}
       <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
       <svg
-        viewBox="0 {z.oben * E} {breite * E} {(z.unten - z.oben) * E}"
+        viewBox="0 {(z.oben - oben) * E} {breite * E} {(z.unten - z.oben + oben + unten) * E}"
         class={{ bedienbar: !!onort }}
-        onpointermove={onort && ((e) => onort(ortVon(e, z)))}
+        onpointerdown={onauswahl && druecke}
+        onpointermove={onort && ((e) => { if (!rahmen) onort(ortVon(e, z)); })}
         onpointerleave={onort && (() => onort(null))}
-        onclick={onsetzen && ((e) => { onort?.(ortVon(e, z)); if (e.altKey) onloeschen?.(); else onsetzen(); })}
+        onclick={onsetzen && ((e) => klick(e, z))}
         oncontextmenu={onloeschen && ((e) => { e.preventDefault(); onort?.(ortVon(e, z)); onloeschen(); })}
       >
+        {#if ontakt}
+          {#each takte(z) as t (t)}
+            {@render taktkopf(t, z.oben, geo.takte[t - 1])}
+          {/each}
+        {/if}
         {@render zeichne(z.elemente)}
+        {#if schritt}
+          <g class="zaehlung" aria-hidden="true">
+            {#each takte(z).filter((t) => !istWiederholung(t)) as t (t)}
+              {#each zaehlung(beat.taktarten[t - 1], schritt) as { start, text } (start)}
+                <text x={(zeitX(geo, t, start) + MASS.kopfbreite / 2) * E} y={(z.unten + 0.9) * E}
+                  class={{ schlag: /\d/.test(text), hier: geist?.noten[0]?.takt === t && geist.noten[0].start === start }}>{text}</text>
+              {/each}
+            {/each}
+          </g>
+        {/if}
         {#if geister[i]}<g class="geist">{@render zeichne(geister[i].elemente)}</g>{/if}
       </svg>
     {/each}
+    {#if rahmen}
+      <div class="rahmen" style="left: {rahmen.links}px; top: {rahmen.oben}px; width: {rahmen.breite}px; height: {rahmen.hoehe}px"></div>
+    {/if}
   </div>
 </div>
 
 <style>
   .rolle { overflow-x: auto; }
+  .blatt { position: relative; }
   svg { display: block; width: 100%; fill: currentColor; stroke: none; }
   line, .ring { stroke: currentColor; }
   .ring { fill: none; stroke-width: 1.4; }
-  .bedienbar { cursor: crosshair; touch-action: pan-x pan-y; }
+  .bedienbar { cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
+  .rahmen { position: absolute; border: 1px solid var(--position); background: color-mix(in srgb, var(--position) 12%, transparent); pointer-events: none; }
+  .zaehlung { font-size: 11px; text-anchor: middle; fill: var(--grau); pointer-events: none; }
+  .schlag { font-weight: 750; fill: var(--tinte); }
+  .zaehlung .hier { font-weight: 750; fill: var(--position); }
+  .taktkopf { cursor: pointer; font-size: 12px; fill: var(--grau); }
+  .taktkopf rect { fill: var(--blech); opacity: 0.55; }
+  .taktkopf:hover rect, .taktkopf.aktiv rect { opacity: 1; }
+  .taktkopf.aktiv rect { fill: var(--blech-dunkel); }
+  .taktkopf.aktiv text { fill: var(--tinte); font-weight: 700; }
+  .taktkopf:focus { outline: none; }
+  .taktkopf:focus-visible rect { stroke: var(--position); stroke-width: 2; opacity: 1; }
   .geist { color: var(--position); opacity: 0.55; pointer-events: none; }
   .treffer { color: var(--position); }
   .markiert { color: var(--kopf); }

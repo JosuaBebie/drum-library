@@ -39,7 +39,6 @@ exportiert nur ganze A4-Seiten.
 - Keine ganzen Songs im eigenen Editor. Dafür ist Aered da.
 - Kein Schreiben im Browser über GitHub Pages (kein Zugangsschlüssel im Browser).
 - Kein allgemeines Notenprogramm: nur Schlagzeug, ein Notensystem, Schlagzeugschlüssel.
-- In v1 kein Taktartwechsel innerhalb eines Beats.
 
 ## Anti-Ziele (wäre ein Fehlschlag, selbst wenn es technisch läuft)
 
@@ -134,6 +133,9 @@ library/
 
 - `start` und `dauer` sind Brüche einer ganzen Note. Damit sind Triolen (`1/12`) exakt und es gibt keine
   Rundungsfehler.
+- Sind die Taktarten gemischt, steht statt `taktart` die Liste `"taktarten": [[4,4],[3,4]]`, ein Eintrag pro Takt.
+- `"wiederholungen": [{"takt": 3, "takte": 2}]` (optional): Takt 3 und 4 wiederholen die zwei Takte davor. Solche
+  Takte haben keine eigenen Noten und dieselbe Taktart wie ihr Original.
 - Pausen werden nicht gespeichert. Sie ergeben sich beim Zeichnen aus den Lücken, und zwar pro Stimme.
 - Ein Beat zeigt immer seine eigene `key`-Kopie, nie den Haupt-Key. Das garantiert das Anti-Ziel „alter Beat
   ändert sich“.
@@ -144,8 +146,9 @@ library/
 
 ## Notenbild
 
-- Fünf Notenlinien, Schlagzeugschlüssel am Zeilenanfang, Taktart nur in der ersten Zeile.
-- Alle Takte sind gleich breit. 4 Takte füllen die Zeilenbreite, eine angefangene letzte Zeile bleibt links
+- Fünf Notenlinien, Schlagzeugschlüssel am Zeilenanfang, Taktart am Anfang und bei jedem Wechsel.
+- Bei gleicher Taktart sind alle Takte gleich breit. Bei gemischten Taktarten ist gleiche Zeit gleich breit, ein
+  3/4-Takt ist also schmaler als ein 4/4-Takt daneben. 4 Takte füllen die Zeilenbreite, eine angefangene letzte Zeile bleibt links
   bündig mit derselben Taktbreite.
 - **x-Position einer Note** = Taktanfang + Taktinnenrand + `start × Breite pro ganze Note`. Die Breite pro ganze
   Note ergibt sich aus der Taktbreite und der Taktart. Für Taktstrich und Rand gibt es einen festen Abstand,
@@ -180,7 +183,17 @@ library/
 - **Rechtsklick (oder Alt-Klick):** Löscht die Note sofort.
 - **Überlappung in einer Stimme:** Eine neue Note kürzt die vorherige Note derselben Stimme, sodass sie am neuen
   Startpunkt endet.
-- **Rückgängig/Wiederholen:** ⌘Z / ⇧⌘Z.
+- **Rückgängig/Wiederherstellen:** ⌘Z / ⇧⌘Z.
+- **Auswahl:** Ziehen mit der linken Maustaste wählt Noten und Wiederholungen aus, die Löschtaste entfernt sie, Esc
+  oder ein Klick hebt die Auswahl auf.
+- **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
+  diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
+- **Wiederholung (1 oder 2 Takte):** Sie kommt in den ersten freien Takt ab dem gewählten, sonst hinten dran.
+  Geschriebene Noten werden nie überschrieben. Zwei Takte müssen in derselben Zeile stehen. Rechtsklick löscht.
+- **Zählzahlen:** Unter den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
+  Positionen ohne eigene Silbe, etwa 32tel dazwischen, zeigen einen Punkt.
+- **Löschen macht Kürzen rückgängig:** Hat eine Note ihre Vorgängerin gekürzt, wird diese beim Löschen wieder so lang
+  wie vorher (bis zum Schliessen des Editors). Bleibt von einer Triole nur der Schlag, wird er zur normalen Note.
 
 **Key-Editor:** Ein eigenes Grid wie in Aered. Zeilen sind Instrumente, die Spaltengruppen sind Linie, Notenkopf,
 Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeichert wird in

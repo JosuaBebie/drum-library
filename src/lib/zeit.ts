@@ -27,6 +27,8 @@ export function alsBruch(ticks: number): string {
 
 export const taktLaenge = ([z, n]: Taktart) => (z * GANZE) / n;
 
+export const gleicheTaktart = (a: Taktart, b: Taktart) => a[0] === b[0] && a[1] === b[1];
+
 /** Länge einer Zählzeit: Viertel, bei 3/8, 6/8, 9/8, 12/8 die punktierte Viertel. */
 export const zaehlzeit = ([z, n]: Taktart) => (n === 8 && z % 3 === 0 ? 72 : 48);
 
@@ -37,6 +39,24 @@ export function schreibweise(dauer: number) {
   if (istTriolisch(dauer)) return { wert: dauer * 1.5, punkt: false, triole: true };
   const punkt = !(GRUNDWERTE as readonly number[]).includes(dauer);
   return { wert: punkt ? (dauer * 2) / 3 : dauer, punkt, triole: false };
+}
+
+/**
+ * Zählzahlen für einen Takt im Abstand `schritt`: 1 + 2 + in Achteln, 1 e + a in 16teln, 1 + a in Achteltriolen.
+ * Was dazwischen liegt (32tel, Vierteltriolen), hat keine eigene Silbe und bekommt einen Punkt.
+ */
+export function zaehlung(taktart: Taktart, schritt: number): { start: number; text: string }[] {
+  const schlag = GANZE / taktart[1];
+  const silben = schritt * 3 === schlag ? ['+', 'a'] : null;
+  const ergebnis = [];
+  for (let start = 0; start < taktLaenge(taktart); start += schritt) {
+    const rest = start % schlag;
+    const text = rest === 0 ? String(start / schlag + 1)
+      : silben ? silben[rest / schritt - 1]
+        : ({ 0.25: 'e', 0.5: '+', 0.75: 'a' } as Record<number, string>)[rest / schlag] ?? '·';
+    ergebnis.push({ start, text });
+  }
+  return ergebnis;
 }
 
 /** Die längste schreibbare Dauer, die in `platz` passt (0, wenn nichts passt). */

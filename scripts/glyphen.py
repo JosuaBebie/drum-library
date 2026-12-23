@@ -28,7 +28,8 @@ GLYPHEN = {
     "pause12": 0xE4E7, "pause6": 0xE4E8, "pause3": 0xE4E9,
     "fahne1oben": 0xE240, "fahne1unten": 0xE241, "fahne2oben": 0xE242, "fahne2unten": 0xE243,
     "fahne3oben": 0xE244, "fahne3unten": 0xE245,
-    "triole": 0xE883, "punkt": 0xE1E7,
+    "triole": 0xE883, "zwei": 0xE882, "punkt": 0xE1E7,
+    "wiederholung1": 0xE500, "wiederholung2": 0xE501,
     "knopf192": 0xE1D2, "knopf96": 0xE1D3, "knopf48": 0xE1D5, "knopf24": 0xE1D7,
     "knopf12": 0xE1D9, "knopf6": 0xE1DB,
 }

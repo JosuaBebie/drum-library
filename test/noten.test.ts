@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ordne, setzeNote, setzeTaktart, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { loescheNoten, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key } from '../src/lib/modell.ts';
-import { MASS, notenbild, pausen, triolenFenster, zeitX, type Element } from '../src/lib/notenbild.ts';
-import { alsBruch, ausBruch, kuerze } from '../src/lib/zeit.ts';
+import { geometrie, MASS, notenbild, pausen, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
+import { triolenFenster } from '../src/lib/triolen.ts';
+import { alsBruch, ausBruch, kuerze, zaehlung, type Taktart } from '../src/lib/zeit.ts';
 
 const key = leseKey(JSON.parse(readFileSync('library/key.json', 'utf8')));
 const N = (instrument: string, start: string, dauer: string, takt = 1) => ({ instrument, takt, start: ausBruch(start), dauer: ausBruch(dauer) });
-const beat = (noten: Beat['noten'], rest: Partial<Beat> = {}): Beat => ({ ...neuerBeat('Test', key), takte: 1, noten, ...rest });
+const beat = (noten: Beat['noten'], { taktart = [4, 4], takte = 1, ...rest }: Partial<Beat> & { taktart?: Taktart } = {}): Beat =>
+  ({ ...neuerBeat('Test', key), takte, taktarten: Array<Taktart>(takte).fill(taktart), noten, ...rest });
 const kurz = (b: Beat | null) => b?.noten.map((n) => `${n.instrument} ${alsBruch(n.start)} ${alsBruch(n.dauer)}`).sort();
 const alsText = (e: { start: number; dauer: number }[]) => e.map((p) => `${alsBruch(p.start)}:${alsBruch(p.dauer)}`);
 const elemente = (b: Beat) => notenbild(b).flatMap((z) => z.elemente);
@@ -70,7 +72,97 @@ describe('Noten setzen', () => {
     expect(wechsleNote(b, b.noten[0]).noten).toEqual([]);
   });
   it('entfernt bei kürzerer Taktart nur, was nicht mehr passt', () => {
-    expect(kurz(setzeTaktart(beat([N('kick', '0', '1/1'), N('snare', '3/4', '1/4')]), [3, 4]))).toEqual(['kick 0 3/4']);
+    expect(kurz(setzeTaktart(beat([N('kick', '0', '1/1'), N('snare', '3/4', '1/4')]), [1], [3, 4]))).toEqual(['kick 0 3/4']);
+  });
+});
+
+describe('Noten löschen', () => {
+  const setze = (b: Beat, ...noten: Beat['noten']) => noten.reduce((x, n) => setzeNote(x, n)!, b);
+  const ohne = (b: Beat, ...starts: string[]) => loescheNoten(b, b.noten.filter((n) => starts.includes(alsBruch(n.start))));
+
+  it('gibt der gekürzten Note ihre Länge zurück, die Triole verschwindet samt Pausen', () => {
+    const vorher = beat([N('kick', '1/2', '1/4')]);
+    const triole = setze(vorher, N('kick', '2/3', '1/6'), N('kick', '5/6', '1/6'));
+    expect(kurz(triole)).toContain('kick 1/2 1/6');
+    const danach = ohne(triole, '2/3', '5/6');
+    expect(danach.noten).toEqual(vorher.noten);
+    expect(elemente(danach)).toEqual(elemente(vorher));
+  });
+  it('löst eine Triole auf, von der nur der Schlag bleibt, auch einzeln gelöscht und nach dem Laden', () => {
+    const b = leseBeat(JSON.parse(schreibeBeat(beat([N('snare', '0', '1/12'), N('snare', '1/12', '1/12'), N('snare', '1/6', '1/12')]))));
+    const eine = ohne(b, '1/12');
+    expect(kurz(eine)).toEqual(['snare 0 1/12', 'snare 1/6 1/12']); // noch immer eine Triole
+    expect(kurz(ohne(eine, '1/6'))).toEqual(['snare 0 1/8']);
+  });
+  it('lässt andere Triolen im selben Takt in Ruhe', () => {
+    const b = beat([N('snare', '0', '1/12'), N('snare', '1/12', '1/12'), N('snare', '1/2', '1/12')]);
+    expect(kurz(ohne(b, '1/12'))).toEqual(['snare 0 1/8', 'snare 1/2 1/12']);
+  });
+  it('löst beim Wechseln des Instruments nichts auf', () => {
+    const b = beat([N('snare', '0', '1/12'), N('snare', '1/6', '1/12')]);
+    expect(kurz(wechsleNote(b, b.noten[1]))).toEqual(['crossstick 1/6 1/12', 'snare 0 1/12']);
+  });
+});
+
+describe('Taktart pro Takt und Wiederholungen', () => {
+  const hin = (b: Beat) => leseBeat(JSON.parse(schreibeBeat(b)));
+
+  it('ändert nur den gewählten Takt und überlebt Schreiben und Lesen', () => {
+    const b = setzeTaktart(beat([N('kick', '3/4', '1/4', 1), N('kick', '3/4', '1/4', 2)], { takte: 3 }), [2], [3, 4]);
+    expect(b.taktarten).toEqual([[4, 4], [3, 4], [4, 4]]);
+    expect(b.noten.map((n) => n.takt)).toEqual([1]);
+    expect(hin(b)).toEqual(b);
+    expect(setzeTakte(b, 4).taktarten).toHaveLength(4);
+    expect(schreibeBeat(beat([]))).toContain('"taktart": [4, 4]');
+    expect(() => leseBeat({ ...JSON.parse(schreibeBeat(b)), takte: 4 })).toThrow(/taktarten/);
+  });
+  it('hält gleiche Zeit gleich breit und passt immer in die Zeile', () => {
+    const arten: Taktart[][] = [[[4, 4], [3, 4], [4, 4], [7, 8]], [[3, 4], [6, 8], [3, 4], [6, 8]], [[4, 4], [4, 4], [4, 4], [4, 4], [3, 4]]];
+    for (const taktarten of arten) {
+      const b = beat([], { takte: taktarten.length, taktarten });
+      const g = geometrie(b);
+      const viertel = taktarten.map((_, i) => zeitX(g, i + 1, 48) - zeitX(g, i + 1, 0));
+      viertel.forEach((v) => expect(v).toBeCloseTo(viertel[0]));
+      notenbild(b).forEach((z) => expect(z.breite).toBeLessThanOrEqual(ZEILENBREITE + 1e-9));
+    }
+  });
+  it('schreibt die Taktart an jeden Wechsel', () => {
+    const b = beat([], { takte: 5, taktarten: [[4, 4], [3, 4], [3, 4], [4, 4], [3, 4]] });
+    expect(glyphen(b, 'system').filter((g) => g.startsWith('zahl'))).toHaveLength(8);
+  });
+  it('setzt Wiederholungen in den nächsten freien Takt und überschreibt nichts', () => {
+    const b = beat([N('kick', '0', '1/4')], { takte: 2, taktart: [3, 4] });
+    const eins = setzeWiederholung(b, 1, 1)!;
+    expect(eins.wiederholungen).toEqual([{ takt: 2, takte: 1 }]);
+    const zwei = setzeWiederholung(eins, 1, 2)!;
+    expect([zwei.takte, zwei.wiederholungen.at(-1)]).toEqual([4, { takt: 3, takte: 2 }]);
+    expect(zwei.noten).toEqual(b.noten);
+    expect(hin(zwei)).toEqual(zwei);
+    expect(glyphen(zwei, 'wiederholung')).toEqual(['wiederholung1', 'wiederholung2', 'zwei']);
+    expect(glyphen(zwei, 'pause')).not.toContain('pause192');
+  });
+  it('setzt keine 2-Takt-Wiederholung über den Zeilenumbruch', () => {
+    const voll = beat([1, 2, 3].map((t) => N('kick', '0', '1/4', t)), { takte: 3 });
+    expect(setzeWiederholung(voll, 1, 2)).toBeNull();
+  });
+  it('Wiederholungen folgen der Taktart ihres Originals und enden mit ihrem Takt', () => {
+    const b = setzeWiederholung(beat([N('kick', '0', '1/4')], { takte: 2 }), 1, 1)!;
+    expect(setzeTaktart(b, [1], [3, 4]).taktarten).toEqual([[3, 4], [3, 4]]);
+    expect(setzeTakte(b, 1).wiederholungen).toEqual([]);
+  });
+});
+
+describe('Zählzahlen', () => {
+  const z = (schritt: number, art: Taktart = [2, 4]) => zaehlung(art, schritt).map((x) => x.text).join(' ');
+  it('folgen der Notenlänge', () => {
+    expect(z(96, [4, 4])).toBe('1 3');
+    expect(z(48)).toBe('1 2');
+    expect(z(24)).toBe('1 + 2 +');
+    expect(z(12)).toBe('1 e + a 2 e + a');
+    expect(z(6)).toBe('1 · e · + · a · 2 · e · + · a ·');
+    expect(z(16)).toBe('1 + a 2 + a');
+    expect(z(8)).toBe('1 · · + · · 2 · · + · ·');
+    expect(z(24, [6, 8])).toBe('1 2 3 4 5 6');
   });
 });
 
@@ -105,7 +197,7 @@ describe('Pausen und Triolen', () => {
 
 describe('Notenbild', () => {
   it('setzt Noten streng proportional, unabhängig vom Inhalt', () => {
-    const x = (t: number) => zeitX(1, t, [4, 4]);
+    const x = (t: number) => zeitX(geometrie(beat([])), 1, t);
     expect(x(48) - x(0)).toBeCloseTo(2 * (x(72) - x(48)));
     expect(x(48) - x(0)).toBeCloseTo(x(192 - 48) - x(96));
     const kick = (b: Beat) => elemente(b).find((e) => e.note?.instrument === 'kick' && e.art === 'glyph') as { x: number };
@@ -115,7 +207,8 @@ describe('Notenbild', () => {
   it('stellt vier Takte in eine Zeile', () => {
     const z = notenbild(beat([], { takte: 6 }));
     expect(z.map((r) => r.takte)).toEqual([4, 2]);
-    expect(zeitX(5, 0, [4, 4])).toBe(zeitX(1, 0, [4, 4]));
+    const g = geometrie(beat([], { takte: 6 }));
+    expect(zeitX(g, 5, 0)).toBe(zeitX(g, 1, 0));
     expect(MASS.innen / 32).toBeGreaterThan(MASS.kopfbreite);
   });
   it('verbindet Achtel pro Zählzeit mit Balken', () => {

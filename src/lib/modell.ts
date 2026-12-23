@@ -1,9 +1,10 @@
-import { alsBruch, ausBruch, DAUERN, taktLaenge, type Taktart } from './zeit.ts';
+import { alsBruch, ausBruch, DAUERN, gleicheTaktart, taktLaenge, type Taktart } from './zeit.ts';
 
 export const KOEPFE = ['normal', 'schraeg', 'kreuz', 'kreis', 'kreuz-kreis', 'dreieck', 'dreieck-leer', 'raute', 'raute-leer'] as const;
 export const ZEICHEN = ['offen', 'halboffen'] as const;
 export const NENNER = [2, 4, 8, 16];
 export const LINIE_MAX = 7;
+export const TAKTE_PRO_ZEILE = 4;
 
 export type Kopf = (typeof KOEPFE)[number];
 export type Zeichen = (typeof ZEICHEN)[number];
@@ -20,12 +21,26 @@ export interface Instrument {
 }
 export interface Key { format: 1; instrumente: Instrument[] }
 /** start und dauer in Ticks (siehe zeit.ts), takt ab 1. */
-export interface Note { instrument: string; takt: number; start: number; dauer: number }
+export interface Note {
+  instrument: string;
+  takt: number;
+  start: number;
+  dauer: number;
+  /**
+   * Die gewünschte Dauer, solange eine Nachbarnote sie kürzt. Verschwindet der Nachbar, wird die Note wieder
+   * so lang. Lebt nur im Editor und steht nicht in der Datei.
+   */
+  voll?: number;
+}
+/** Wiederholungszeichen: Die `takte` Takte ab `takt` spielen dasselbe wie die `takte` Takte davor. */
+export interface Wiederholung { takt: number; takte: 1 | 2 }
 export interface Beat {
   format: 1;
   titel: string;
-  taktart: Taktart;
+  /** Eine Taktart pro Takt. In der Datei steht nur eine, wenn alle gleich sind. */
+  taktarten: Taktart[];
   takte: number;
+  wiederholungen: Wiederholung[];
   key: Key;
   noten: Note[];
   notiz: string;
@@ -75,12 +90,38 @@ export function leseKey(daten: unknown, wo = 'Key'): Key {
   return { format: 1, instrumente };
 }
 
+const leseTaktart = (w: unknown, wo: string): Taktart => {
+  const art = liste(w, wo);
+  return [ganzzahl(art[0], `${wo}, Zähler`, 1, 16), eines(art[1] as number, `${wo}, Nenner`, NENNER)];
+};
+
+/** Das Zeichen für zwei Takte steht auf dem Taktstrich in der Mitte, darum müssen beide in derselben Zeile stehen. */
+export const passtWiederholung = ({ takt, takte }: Wiederholung) => takt > takte && (takte === 1 || takt % TAKTE_PRO_ZEILE !== 0);
+
+export const wiederholungBei = (beat: Beat, takt: number) =>
+  beat.wiederholungen.find((w) => takt >= w.takt && takt < w.takt + w.takte);
+
 export function leseBeat(daten: unknown): Beat {
   const roh = objekt(daten, 'Beat');
   eines(roh.format, 'format', [1]);
-  const art = liste(roh.taktart, 'taktart');
-  const taktart: Taktart = [ganzzahl(art[0], 'taktart, Zähler', 1, 16), eines(art[1] as number, 'taktart, Nenner', NENNER)];
   const takte = ganzzahl(roh.takte, 'takte', 1, 999);
+  const taktarten = roh.taktarten === undefined
+    ? Array<Taktart>(takte).fill(leseTaktart(roh.taktart, 'taktart'))
+    : liste(roh.taktarten, 'taktarten').map((w, i) => leseTaktart(w, `taktarten, Takt ${i + 1}`));
+  if (taktarten.length !== takte) throw new Error(`taktarten: ${takte} Einträge erwartet`);
+  const belegt = new Set<number>();
+  const wiederholungen = liste(roh.wiederholungen ?? [], 'wiederholungen').map((w, i): Wiederholung => {
+    const hier = `Wiederholung ${i + 1}`;
+    const r = objekt(w, hier);
+    const wdh: Wiederholung = { takt: ganzzahl(r.takt, `${hier}, takt`, 2, takte), takte: eines(r.takte, `${hier}, takte`, [1, 2] as const) };
+    if (!passtWiederholung(wdh) || wdh.takt + wdh.takte - 1 > takte) throw new Error(`${hier}: passt nicht an diese Stelle`);
+    for (let t = wdh.takt; t < wdh.takt + wdh.takte; t++) {
+      if (belegt.has(t)) throw new Error(`${hier}: Takt ${t} ist schon eine Wiederholung`);
+      if (!gleicheTaktart(taktarten[t - 1], taktarten[t - 1 - wdh.takte])) throw new Error(`${hier}: andere Taktart als das Original`);
+      belegt.add(t);
+    }
+    return wdh;
+  });
   const key = leseKey(roh.key, 'key');
   const ids = new Set(key.instrumente.filter((i) => i.linie !== null).map((i) => i.id));
   const noten = liste(roh.noten, 'noten').map((w, i): Note => {
@@ -93,11 +134,12 @@ export function leseBeat(daten: unknown): Beat {
       dauer: ausBruch(text(r.dauer, `${hier}, dauer`)),
     };
     if (!ids.has(note.instrument)) throw new Error(`${hier}: Instrument «${note.instrument}» hat im Key keine Linie`);
-    if (note.start >= taktLaenge(taktart)) throw new Error(`${hier}: start liegt ausserhalb des Takts`);
+    if (belegt.has(note.takt)) throw new Error(`${hier}: Takt ${note.takt} ist eine Wiederholung`);
+    if (note.start >= taktLaenge(taktarten[note.takt - 1])) throw new Error(`${hier}: start liegt ausserhalb des Takts`);
     if (!DAUERN.has(note.dauer)) throw new Error(`${hier}: dauer «${String(r.dauer)}» lässt sich nicht als einzelne Note schreiben`);
     return note;
   });
-  return { format: 1, titel: text(roh.titel, 'titel'), taktart, takte, key, noten, notiz: roh.notiz === undefined ? '' : text(roh.notiz, 'notiz') };
+  return { format: 1, titel: text(roh.titel, 'titel'), taktarten, takte, wiederholungen, key, noten, notiz: roh.notiz === undefined ? '' : text(roh.notiz, 'notiz') };
 }
 
 const zeilen = (werte: unknown[], einzug: string) =>
@@ -112,16 +154,17 @@ export function schreibeBeat(b: Beat): string {
   const noten = [...b.noten]
     .sort((x, y) => x.takt - y.takt || x.start - y.start)
     .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), dauer: alsBruch(n.dauer) }));
+  const gleich = b.taktarten.every((t) => gleicheTaktart(t, b.taktarten[0]));
   return `{
   "format": 1,
   "titel": ${JSON.stringify(b.titel)},
-  "taktart": [${b.taktart.join(', ')}],
+  ${gleich ? `"taktart": [${b.taktarten[0].join(', ')}]` : `"taktarten": ${JSON.stringify(b.taktarten)}`},
   "takte": ${b.takte},
-  "notiz": ${JSON.stringify(b.notiz)},
+${b.wiederholungen.length ? `  "wiederholungen": ${JSON.stringify(b.wiederholungen)},\n` : ''}  "notiz": ${JSON.stringify(b.notiz)},
   "noten": ${zeilen(noten, '  ')},
   "key": ${schreibeKey(b.key, '  ')}
 }
 `;
 }
 
-export const neuerBeat = (titel: string, key: Key): Beat => ({ format: 1, titel, taktart: [4, 4], takte: 2, key, noten: [], notiz: '' });
+export const neuerBeat = (titel: string, key: Key): Beat => ({ format: 1, titel, taktarten: [[4, 4], [4, 4]], takte: 2, wiederholungen: [], key, noten: [], notiz: '' });
