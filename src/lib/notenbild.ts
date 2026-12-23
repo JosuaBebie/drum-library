@@ -2,7 +2,7 @@ import { instrumentVon, ordne } from './bearbeiten.ts';
 import { GLYPHEN, type Glyph } from './glyphen.ts';
 import { TAKTE_PRO_ZEILE, wiederholungBei, type Beat, type Instrument, type Kopf, type Note, type Stimme, type Wiederholung } from './modell.ts';
 import { triolenFenster, type Ereignis, type Fenster } from './triolen.ts';
-import { gleicheTaktart, schreibweise, taktLaenge, zaehlzeit, type Taktart } from './zeit.ts';
+import { gleicheTaktart, istTriolisch, schreibweise, taktLaenge, zaehlzeit, type Taktart } from './zeit.ts';
 
 // Rechnet einen Beat in Zeichenelemente um. Einheit: 1 = ein Zwischenraum, y = 0 ist die mittlere Linie,
 // y wächst nach unten. Gezeichnet wird in ui/Notenbild.svelte.
@@ -90,7 +90,10 @@ const glyphBreite = (g: Glyph) => (g.startsWith('schraeg') ? MASS.kopfbreite : G
 
 // ---------- Triolen und Pausen ----------
 
-/** Füllt die Lücken einer Stimme mit möglichst grossen Pausen, die nicht über eine Zählzeit hinausgehen. */
+/**
+ * Füllt die Lücken, in denen keine Stimme klingt, mit möglichst grossen Pausen, die nicht über eine Zählzeit
+ * hinausgehen. Hände und Füsse teilen sich die Pausen. `ereignisse` und `fenster` sind nach start geordnet.
+ */
 export function pausen(ereignisse: Ereignis[], fenster: Fenster[], taktart: Taktart): Ereignis[] {
   const ende = taktLaenge(taktart);
   const zz = zaehlzeit(taktart);
@@ -110,6 +113,12 @@ export function pausen(ereignisse: Ereignis[], fenster: Fenster[], taktart: Takt
         continue;
       }
       const werte = f ? [128, 64, 32, 16, 8, 4, 2, 1] : [192, 96, 48, 24, 12, 6, 3];
+      if (f) {
+        // Mischen sich gerade Noten und Triolen, bleiben Reste, die keine ganze Triolennote lang sind: keine Pause.
+        const einheit = Math.min(...ereignisse.filter((e) => istTriolisch(e.dauer) && e.start >= f.start && e.start < f.ende).map((e) => e.dauer));
+        const rest = (t - f.start) % einheit;
+        if (rest || platz < einheit) { t = Math.min(stopp, t + einheit - rest); continue; }
+      }
       const wert = werte.find((w) => w <= platz && (t - anker) % w === 0) ?? werte.find((w) => w <= platz);
       if (!wert) { t = stopp; continue; }
       // Kürzer als eine 64tel lässt sich nicht zeichnen, die Position stimmt trotzdem.
@@ -121,7 +130,7 @@ export function pausen(ereignisse: Ereignis[], fenster: Fenster[], taktart: Takt
   let t = 0;
   for (const e of ereignisse) {
     fuelle(t, e.start);
-    t = e.start + e.dauer;
+    t = Math.max(t, e.start + e.dauer);
   }
   fuelle(t, ende);
   return ergebnis;
@@ -158,7 +167,7 @@ export function balkengruppen<T extends Ereignis & { fahnen: number }>(akkorde: 
 
 function zeichneStimme(
   raus: Element[], geo: Geometrie, taktart: Taktart, takt: number, stimme: Stimme, noten: { note: Note; instrument: Instrument }[],
-  zweistimmig: boolean, versatz: (start: number) => number,
+  fenster: Fenster[], klammern: Fenster[], einsaetze: number[], versatz: (start: number) => number,
 ) {
   const auf = stimme === 'oben';
   const r = auf ? -1 : 1;
@@ -179,7 +188,6 @@ function zeichneStimme(
       };
     });
 
-  const fenster = triolenFenster(akkorde, taktLaenge(taktart));
   const gruppen = balkengruppen(akkorde, fenster, zaehlzeit(taktart));
 
   // Balken
@@ -245,28 +253,19 @@ function zeichneStimme(
       raus.push({ art: 'glyph', teil: 'note', note, glyph: `fahne${a.fahnen}${auf ? 'oben' : 'unten'}` as Glyph, x: a.halsX - HALSDICKE / 2, y: a.halsEnde });
   }
 
-  // Pausen
-  const ruhe = pausen(akkorde, fenster, taktart);
-  const mitte = zweistimmig ? (auf ? -1 : 2) : 0;
-  for (const p of ruhe) {
-    const { wert, punkt } = schreibweise(p.dauer === 3 ? 6 : p.dauer);
-    const x = zeitX(geo, takt, p.start);
-    raus.push({ art: 'glyph', teil: 'pause', glyph: `pause${p.dauer === 3 ? 3 : wert}` as Glyph, x, y: mitte - (wert === 192 ? 1 : 0) });
-    if (punkt) raus.push({ art: 'glyph', teil: 'pause', glyph: 'punkt', x: x + 1.4, y: mitte - 0.5 });
-  }
-
   // Triolen: Ziffer, dazu eine Klammer, wenn nicht schon genau ein Balken die Gruppe zeigt.
-  for (const f of fenster) {
+  for (const f of klammern) {
     const drin = akkorde.filter((a) => a.start >= f.start && a.start < f.ende);
-    const stille = ruhe.filter((p) => p.start >= f.start && p.start < f.ende);
-    const letzte = Math.max(...[...drin, ...stille].map((e) => e.start));
+    // Noten der anderen Stimme und Pausen gehören mit in die Klammer.
+    const letzte = Math.max(...einsaetze.filter((s) => s >= f.start && s < f.ende));
     const x1 = zeitX(geo, takt, f.start);
     const x2 = zeitX(geo, takt, letzte) + W;
     const kante = auf ? Math.min(-2.5, ...drin.map((a) => a.halsEnde)) : Math.max(2.5, ...drin.map((a) => a.halsEnde));
     const y = kante + r * 1.05;
     const m = (x1 + x2) / 2;
     raus.push({ art: 'glyph', teil: 'triole', glyph: 'triole', x: m - 0.63, y: y + 0.75 });
-    const einBalken = stille.length === 0 && gruppen.some((g) => g.length === drin.length && g.every((a, i) => a === drin[i]));
+    const lueckenlos = drin.reduce((s, a) => s + a.dauer, 0) === f.ende - f.start;
+    const einBalken = lueckenlos && gruppen.some((g) => g.length === drin.length && g.every((a, i) => a === drin[i]));
     if (einBalken) continue;
     const l = (ax: number, ay: number, bx: number, by: number) =>
       raus.push({ art: 'linie', teil: 'triole', x1: ax, y1: ay, x2: bx, y2: by, dicke: 0.12 });
@@ -340,12 +339,30 @@ export function notenbild(eingabe: Beat, { fest = false, nurNoten = false }: Opt
       } else if (!noten.length && !wiederholung) {
         teil.push({ art: 'glyph', teil: 'pause', glyph: 'pause192', x: (geo.takte[takt - 1].null + strich) / 2 - 0.56, y: -1 });
       }
-      // Eine Stimme, die im ganzen Takt schweigt, bekommt neben der anderen keine Pausen.
-      const beide = oben.length > 0 && unten.length > 0;
-      if (oben.length) zeichneStimme(teil, geo, beat.taktarten[takt - 1], takt, 'oben', oben, beide, () => 0);
-      if (unten.length) zeichneStimme(teil, geo, beat.taktarten[takt - 1], takt, 'unten', unten, beide, (start) =>
-        oben.some((o) => o.note.start === start && unten.some((u) => u.note.start === start && Math.abs(u.instrument.linie! - o.instrument.linie!) <= 1))
-          ? MASS.kopfbreite + 0.05 : 0);
+      if (noten.length) {
+        const art = beat.taktarten[takt - 1];
+        const ereignisse = (stimme: typeof noten): Ereignis[] =>
+          [...new Map(stimme.map(({ note }) => [note.start, note])).values()].sort((a, b) => a.start - b.start);
+        const [hand, fuss] = [ereignisse(oben), ereignisse(unten)];
+        const [handTriolen, fussTriolen] = [hand, fuss].map((e) => triolenFenster(e, taktLaenge(art)));
+        // Spielen beide Stimmen dieselbe Triole, reicht die Klammer oben.
+        const nurFuss = fussTriolen.filter((f) => !handTriolen.some((h) => h.start <= f.start && h.ende >= f.ende));
+        const alleEreignisse = [...hand, ...fuss].sort((a, b) => a.start - b.start);
+        const alleTriolen = [...handTriolen, ...nurFuss].sort((a, b) => a.start - b.start || b.ende - a.ende);
+        const ruhe = pausen(alleEreignisse, alleTriolen, art);
+        const einsaetze = [...alleEreignisse, ...ruhe].map((e) => e.start);
+
+        if (oben.length) zeichneStimme(teil, geo, art, takt, 'oben', oben, handTriolen, handTriolen, einsaetze, () => 0);
+        if (unten.length) zeichneStimme(teil, geo, art, takt, 'unten', unten, fussTriolen, nurFuss, einsaetze, (start) =>
+          oben.some((o) => o.note.start === start && unten.some((u) => u.note.start === start && Math.abs(u.instrument.linie! - o.instrument.linie!) <= 1))
+            ? MASS.kopfbreite + 0.05 : 0);
+        for (const p of ruhe) {
+          const { wert, punkt } = schreibweise(p.dauer === 3 ? 6 : p.dauer);
+          const x = zeitX(geo, takt, p.start);
+          teil.push({ art: 'glyph', teil: 'pause', glyph: `pause${p.dauer === 3 ? 3 : wert}` as Glyph, x, y: wert === 192 ? -1 : 0 });
+          if (punkt) teil.push({ art: 'glyph', teil: 'pause', glyph: 'punkt', x: x + 1.4, y: -0.5 });
+        }
+      }
       el.push(...(nurNoten ? teil.filter((e) => e.teil === 'note') : teil));
     }
     zeilen.push({ ersterTakt: erster, takte, elemente: el, oben: 0, unten: 0, breite: rechts + 0.3 });

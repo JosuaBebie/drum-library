@@ -228,6 +228,19 @@ describe('Notenbild', () => {
     expect(klammern(achtel)).toBe(0);
     expect(klammern(beat([N('snare', '0', '1/12'), N('snare', '1/6', '1/12')]))).toBe(4);
   });
+  it('zeigt nur eine Pause, wo Hände und Füsse schweigen', () => {
+    // Josuas Beispiel vom 23.12.
+    const b = beat([N('snare', '1/8', '1/8'), N('tom-hoch', '1/4', '1/12'), N('kick', '3/4', '1/12'), N('snare', '5/6', '1/12')]);
+    const x = (t: string) => zeitX(geometrie(b), 1, ausBruch(t));
+    const pausenX = elemente(b).flatMap((e) => (e.art === 'glyph' && e.teil === 'pause' ? [[e.glyph, e.x]] : []));
+    expect(pausenX).toEqual([['pause24', x('0')], ['pause24', x('1/3')], ['pause24', x('5/12')], ['pause48', x('1/2')], ['pause24', x('11/12')]]);
+    expect(glyphen(b, 'triole')).toHaveLength(2);
+  });
+  it('schreibt keine Pause, solange die andere Stimme klingt', () => {
+    expect(glyphen(beat([N('kick', '0', '1/4'), N('snare', '1/4', '1/4'), N('kick', '1/2', '1/4'), N('snare', '3/4', '1/4')]), 'pause')).toEqual([]);
+    // Gerade Achtel unten, Triole oben: Der Rest dazwischen ist keine ganze Triolennote.
+    expect(glyphen(beat([N('kick', '0', '1/8'), N('snare', '1/6', '1/12'), N('kick', '1/4', '1/4'), N('kick', '1/2', '1/2')]), 'pause')).toEqual([]);
+  });
   it('zeigt leere Takte als ganze Pause und schweigende Stimmen gar nicht', () => {
     expect(glyphen(beat([]), 'pause')).toEqual(['pause192']);
     expect(glyphen(beat(Array.from({ length: 4 }, (_, i) => N('kick', `${i}/4`, '1/4'))), 'pause')).toEqual([]);

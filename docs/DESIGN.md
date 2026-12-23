@@ -136,7 +136,7 @@ library/
 - Sind die Taktarten gemischt, steht statt `taktart` die Liste `"taktarten": [[4,4],[3,4]]`, ein Eintrag pro Takt.
 - `"wiederholungen": [{"takt": 3, "takte": 2}]` (optional): Takt 3 und 4 wiederholen die zwei Takte davor. Solche
   Takte haben keine eigenen Noten und dieselbe Taktart wie ihr Original.
-- Pausen werden nicht gespeichert. Sie ergeben sich beim Zeichnen aus den Lücken, und zwar pro Stimme.
+- Pausen werden nicht gespeichert. Sie ergeben sich beim Zeichnen aus den Lücken, in denen keine Stimme klingt.
 - Ein Beat zeigt immer seine eigene `key`-Kopie, nie den Haupt-Key. Das garantiert das Anti-Ziel „alter Beat
   ändert sich“.
 - **„Haupt-Key übernehmen“:** Die Kopie wird durch den Haupt-Key ersetzt, und Noten werden über ihre `id`
@@ -158,8 +158,8 @@ library/
   teilen sich einen Hals.
 - **Balken** (Phase 5): Gruppiert wird nach Zählzeit, bei 4/4 pro Viertel, bei 6/8 pro punktierter Viertel. Bis
   dahin gibt es Fähnchen.
-- **Pausen:** Lücken werden pro Stimme mit den grösstmöglichen Pausen gefüllt, die nicht über eine Zählzeit
-  hinausgehen.
+- **Pausen:** Hände und Füsse teilen sich die Pausen. Eine Pause steht nur dort, wo keine der beiden Stimmen klingt,
+  möglichst gross, aber nicht über eine Zählzeit hinaus.
 
 ## Editor
 
@@ -214,8 +214,8 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 - **Akkorde:** Gleichzeitige Noten einer Stimme bilden einen Akkord mit einem Hals und *einer* Dauer. Wird eine
   Note in einen bestehenden Akkord gesetzt, bekommt der ganze Akkord die aktuelle Raster-Dauer. Noten auf
   benachbarten Linien werden wie üblich seitlich versetzt.
-- **Bedeutung von `dauer`:** die notierte Länge. Was danach bis zur nächsten Note derselben Stimme frei bleibt,
-  wird als Pause gezeichnet.
+- **Bedeutung von `dauer`:** die notierte Länge. Was danach frei bleibt, wird als Pause
+  gezeichnet, ausser die andere Stimme klingt dort.
 - **Punktierte Noten:** Es gibt einen Punkt-Schalter neben dem Triolen-Schalter (z. B. punktierte Achtel =
   `3/16`). Haltebögen gibt es nicht, im Schlagzeug fast nie nötig. Eine Note, die über eine Zählzeit
   hinausgeht, wird so gezeichnet, wie sie ist.
@@ -239,8 +239,8 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 - **Bravura als Pfade:** Die rund 50 benötigten Symbole liegen als SVG-Pfade in `src/lib/glyphen.ts`, die Schrift
   selbst wird nicht geladen.
 - **Instrumente ohne Linie** (`"linie": null`) sind im Key vorhanden, aber nicht benutzt, wie die grauen Zeilen in Aered.
-- **Schweigende Stimme:** Schweigt eine Stimme im ganzen Takt, während die andere spielt, bekommt sie keine Pausen.
-  Ein ganz leerer Takt zeigt eine ganze Pause.
+- **Leerer Takt:** Er zeigt eine ganze Pause.
+- **Triole in beiden Stimmen:** Die Klammer steht nur einmal, oben.
 - **Triolenklammer:** Sie entfällt, wenn ein Balken genau die Gruppe zeigt. Dann steht nur die «3» darüber.
 - **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien
   gut treffen lassen. Es bleiben 4 Takte pro Zeile, auf schmalen Bildschirmen scrollt die Zeile.
