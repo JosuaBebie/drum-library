@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fuegeEin, fuegeTaktEin, kopiere, loescheNoten, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
 import { geometrie, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
@@ -169,7 +169,9 @@ describe('Akzente und Kringel', () => {
   it('ein Akkord bekommt nur ein ^', () => {
     const b = rechts(rechts(beat([N('hihat', '0'), N('snare', '0'), N('kick', '0')]), 'hihat'), 'snare');
     expect(b.noten.map((n) => n.akzent)).toEqual(['laut', 'leise', undefined]);
-    expect(erste(rechts(b, 'kick'), 'kick').akzent).toBe('laut');
+    expect(erste(rechts(b, 'kick'), 'kick').akzent).toBe('leise');
+    const alle = { ...b, noten: b.noten.map((n) => ({ ...n, akzent: 'laut' as const })) };
+    expect(elemente(alle).filter((e) => e.art === 'strich')).toHaveLength(1);
   });
   it('überlebt Datei, Instrumentwechsel und Kopieren', () => {
     const b = rechts(beat([N('snare', '1/4')]), 'snare');
@@ -192,10 +194,14 @@ describe('Akzente und Kringel', () => {
     expect(Math.max(...dach) + 1.1).toBeLessThan(Math.min(...kreise) - 0.72);
     expect(ziffer.y).toBeLessThan(Math.min(...dach));
   });
-  it('bei den Füssen unten', () => {
-    const b = beat([{ ...N('kick', '0', '1/16'), akzent: 'laut' }, N('kick', '1/16', '1/16')]);
-    const dach = elemente(b).find((e) => e.art === 'strich') as Element & { art: 'strich' };
-    expect(dach.y - 1.1).toBeGreaterThan(Math.max(...balken(b).map((e) => e.y + e.h)));
+  it('auch bei den Füssen oben, über Linien und Balken der Hände', () => {
+    const dach = (b: Beat) => (elemente(b).find((e) => e.art === 'strich') as Element & { art: 'strich' }).y;
+    const kick = { ...N('kick', '1/16'), akzent: 'laut' as const };
+    expect(dach(beat([kick])) + 1.1).toBeLessThan(-2);
+    const zwischen = beat([N('hihat', '0'), N('hihat', '1/8'), kick]);
+    expect(dach(zwischen) + 1.1).toBeLessThan(Math.min(...balken(zwischen).map((e) => e.y)));
+    const daneben = beat([N('hihat', '0'), N('hihat', '1/8'), { ...kick, start: ausBruch('3/16') }]);
+    expect(dach(daneben)).toBe(dach(zwischen));
   });
 });
 
@@ -355,6 +361,20 @@ describe('Taktart pro Takt und Wiederholungen', () => {
     b = setzeTaktart(b, [1], [3, 4]);
     expect(fuegeTaktEin(b, 4).wiederholungen.slice(0, 3)).toEqual([{ takt: 3, takte: 1 }, { takt: 4, takte: 2 }, { takt: 7, takte: 1 }]);
     for (let t = 1; t <= b.takte; t++) expect(hin(fuegeTaktEin(b, t)), `nach ${t}`).toEqual(fuegeTaktEin(b, t));
+  });
+  it('entfernt den gewählten Takt und rückt den Rest nach', () => {
+    const b = beat([N('kick', '0'), N('snare', '0', '1/4', 2), N('hihat', '0', '1/4', 3)], { takte: 3 });
+    expect(loescheTakt(b, 2).noten.map((n) => `${n.instrument} ${n.takt}`)).toEqual(['kick 1', 'hihat 2']);
+    for (let t = 1; t <= 3; t++) expect(loescheTakt(fuegeTaktEin(b, t), t + 1)).toEqual(b);
+  });
+  it('entfernt ein Zeichen für zwei Takte als Ganzes und bleibt überall gültig', () => {
+    let b = beat([N('kick', '0')], { takte: 2 });
+    for (const art of [1, 2, 1, 2] as const) b = setzeWiederholung(b, art)!;
+    b = setzeTaktart(b, [1], [3, 4]);
+    expect(loescheTakt(b, 5).wiederholungen).toEqual([{ takt: 3, takte: 1 }, { takt: 4, takte: 1 }, { takt: 5, takte: 2 }]);
+    for (let t = 1; t <= b.takte; t++) expect(hin(loescheTakt(b, t)), `Takt ${t}`).toEqual(loescheTakt(b, t));
+    const wdh = setzeWiederholung(beat([N('kick', '0')]), 1)!;
+    expect(loescheTakt(wdh, 1)).toMatchObject({ takte: 1, wiederholungen: [], noten: [] });
   });
   it('Wiederholungen folgen der Taktart ihres Originals und enden mit ihrem Takt', () => {
     const b = setzeWiederholung(beat([N('kick', '0', '1/4')]), 1)!;
