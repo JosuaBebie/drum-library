@@ -96,7 +96,7 @@
     {#if LOKAL}
       <div class="leiste nurlokal">
         <button class="haupt" onclick={() => beatAnlegen(pfad)}>Neuer Beat</button>
-        <button onclick={() => ordnerAnlegen(pfad)}>Neues Kapitel</button>
+        <button onclick={() => ordnerAnlegen(pfad)}>{pfad ? 'Neues Unterkapitel' : 'Neues Kapitel'}</button>
         <label class="knopf">PDF hinzufügen
           <input type="file" accept="application/pdf,.pdf" multiple onchange={async (e) => {
             const feld = e.currentTarget;

@@ -18,7 +18,7 @@ Seite neu und zeigt sie auf Pages, dort nur zum Ansehen. Einmalig nötig: im Rep
 
 - **Kapitel** sind Ordner in `library/`. Songs aus Aered kommen als PDF dazu (Knopf oder hineinziehen).
 - **Editor:** Klick setzt eine Note, Klick auf eine Note wechselt das Instrument auf derselben Linie, Rechtsklick
-  löscht. ⌘Z / ⇧⌘Z / ⌘S funktionieren.
+  löscht. Ziehen wählt aus, ⌘C kopiert, ⌘V fügt bei der Maus ein. ⌘Z / ⇧⌘Z / ⌘S funktionieren.
 - **Gelöschtes** liegt in `library/.papierkorb/` (nicht in Git).
 
 ## Entwickeln

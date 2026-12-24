@@ -1,10 +1,15 @@
+<script lang="ts" module>
+  // Ausserhalb der Komponente, damit sich Kopiertes auch in einen anderen Beat einfügen lässt.
+  let kopie: Kopie = [];
+</script>
+
 <script lang="ts">
-  import { instrumentVon, loescheNoten, loescheWiederholungen, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleNote } from '../lib/bearbeiten.ts';
+  import { fuegeEin, instrumentVon, kopiere, loescheNoten, loescheWiederholungen, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
   import { schreibeBeat, wiederholungBei, type Beat, type Key } from '../lib/modell.ts';
   import { anzeigename, elternpfad } from '../lib/pfade.ts';
-  import { rasterSchritt, ziel, type Raster } from '../lib/raster.ts';
+  import { einrasten, rasterSchritt, ziel, type Raster } from '../lib/raster.ts';
   import { gleicheTaktart, GRUNDWERTE, type Taktart } from '../lib/zeit.ts';
   import { benenneBeatUm } from './aktionen.ts';
   import KeyVergleich from './KeyVergleich.svelte';
@@ -15,6 +20,8 @@
   let { pfad }: { pfad: string } = $props();
 
   const NAMEN: Record<number, string> = { 192: 'Ganze', 96: 'Halbe', 48: 'Viertel', 24: 'Achtel', 12: '16tel', 6: '32tel' };
+  /** Weniger als in der Übersicht, damit beim Bearbeiten alles gross genug bleibt. */
+  const PRO_ZEILE = 2;
   const TAKTARTEN = ['2/4', '3/4', '4/4', '5/4', '6/4', '7/4', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8'];
 
   let beat = $state.raw<Beat | null>(null);
@@ -50,9 +57,11 @@
   const geaendert = $derived(!!ganz && schreibeBeat(ganz) !== gespeichert);
   $effect(() => { zustand.ungespeichert = geaendert; });
 
-  const getroffen = $derived(beat && ort ? ziel(beat, ort, raster) : null);
+  const anzahl = $derived(auswahl.noten.length + auswahl.wiederholungen.length);
+  const getroffen = $derived(beat && ort ? ziel(beat, ort, raster, PRO_ZEILE) : null);
   const treffer = $derived(getroffen && 'treffer' in getroffen ? getroffen.treffer : null);
-  const geist = $derived(beat && getroffen && 'neu' in getroffen ? { ...beat, noten: [getroffen.neu] } : null);
+  // Mit einer Auswahl setzt ein Klick keine Note, also gibt es auch keine Vorschau.
+  const geist = $derived(beat && !anzahl && getroffen && 'neu' in getroffen ? { ...beat, noten: [getroffen.neu] } : null);
   const geistDauer = $derived(getroffen && 'neu' in getroffen ? getroffen.dauer : undefined);
   const abweichend = $derived(!!beat && !!haupt && weichtAb(beat, haupt));
   const fehlende = $derived(beat && haupt ? verwaist(beat, haupt) : []);
@@ -62,10 +71,9 @@
   const gemischt = $derived(!!beat && beat.taktarten.some((t) => !gleicheTaktart(t, beat!.taktarten[0])));
   const wiederholt = $derived(beat ? wiederholungBei(beat, takt) : undefined);
   const wiederholungHier = $derived(beat && ort ? wiederholungBei(beat, ort.takt) : undefined);
-  const anzahl = $derived(auswahl.noten.length + auswahl.wiederholungen.length);
 
   const hinweis = $derived.by(() => {
-    if (anzahl) return `${anzahl} ausgewählt. Die Löschtaste entfernt die Auswahl, Esc hebt sie auf.`;
+    if (anzahl) return `${anzahl} ausgewählt. ⌘C kopiert, ⌘V fügt bei der Maus ein, die Löschtaste entfernt, Esc hebt die Auswahl auf.`;
     if (wiederholungHier) return 'Wiederholung. Rechtsklick löscht sie.';
     if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick löscht sie. Ziehen wählt mehrere aus.';
     if ('neu' in getroffen) return `Klick: ${instrumentVon(beat.key, getroffen.neu.instrument)!.name} setzen`;
@@ -111,11 +119,26 @@
   function loescheAuswahl() {
     if (beat && anzahl) aendere(loescheWiederholungen(loescheNoten(beat, auswahl.noten), auswahl.wiederholungen));
   }
+  function kopiereAuswahl() {
+    if (!beat) return;
+    if (!auswahl.noten.length) return melde('Wiederholungszeichen lassen sich nicht kopieren, nimm dafür die Knöpfe', true);
+    kopie = kopiere(beat, auswahl.noten);
+    melde(`${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} kopiert${auswahl.wiederholungen.length ? ', ohne Wiederholungszeichen' : ''}. ⌘V fügt sie bei der Maus ein.`);
+  }
+  function einfuegen() {
+    if (!beat || !kopie.length) return;
+    if (!ort) return melde('Zeig zuerst mit der Maus auf die Stelle, an der die erste Note stehen soll', true);
+    const neu = fuegeEin(beat, kopie, ort.takt, treffer?.start ?? einrasten(beat, ort, raster));
+    if (typeof neu === 'string') return melde(neu, true);
+    aendere(neu.beat);
+    auswahl = { noten: neu.noten, wiederholungen: [] };
+    zustand.meldung = null;
+  }
   function wiederhole(takte: 1 | 2) {
     if (!beat) return;
     const neu = setzeWiederholung(beat, takte);
     if (neu) aendere(neu);
-    else melde(beat.takte < 2 ? 'Davor braucht es zwei Takte' : 'Die zwei Takte passen nicht mehr in diese Zeile. Häng zuerst einen Takt an.', true);
+    else melde(beat.takte < 2 ? 'Davor braucht es zwei Takte' : 'In der Übersicht läge das Zeichen auf dem Zeilenumbruch. Häng zuerst einen Takt an.', true);
   }
 
   async function speichern() {
@@ -144,6 +167,8 @@
     }
     if (!(e.metaKey || e.ctrlKey)) return;
     const k = e.key.toLowerCase();
+    if (k === 'c' && anzahl && !imFeld) { e.preventDefault(); kopiereAuswahl(); }
+    if (k === 'v' && !imFeld) { e.preventDefault(); einfuegen(); }
     if (k === 's') { e.preventDefault(); void speichern(); }
     // In Textfeldern gehört ⌘Z dem Textfeld.
     if (k === 'z' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); if (e.shiftKey) wiederherstellen(); else rueckgaengig(); }
@@ -228,7 +253,7 @@
   {/if}
 
   <p class="hinweis" aria-live="off">{hinweis}</p>
-  <Notenbild {beat} fest {geist} {geistDauer} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
+  <Notenbild {beat} fest proZeile={PRO_ZEILE} {geist} {geistDauer} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
     onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} />
 
   <label class="notiz">Notiz

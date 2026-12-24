@@ -1,5 +1,6 @@
 <script lang="ts">
   import { elternpfad } from '../lib/pfade.ts';
+  import { ordnerAnlegen } from './aktionen.ts';
   import Baum from './Baum.svelte';
   import Editor from './Editor.svelte';
   import Fragefenster from './Fragefenster.svelte';
@@ -23,6 +24,7 @@
     </div>
     <div class="inhalt">
       <Baum eintraege={zustand.baum} {aktiv} />
+      {#if LOKAL}<button class="neu nurlokal" onclick={() => ordnerAnlegen('')}>Neues Kapitel</button>{/if}
       {#if LOKAL}<a class="key" href="#/key" aria-current={seite.art === 'key' ? 'page' : undefined}>Notation Key</a>{/if}
     </div>
   </nav>
@@ -52,6 +54,8 @@
   .marke { display: block; padding: 0 0.6rem; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; color: #fff; }
   .inhalt { margin-top: 1.4rem; }
   .auf { display: none; }
+  .neu { margin-top: 0.4rem; padding: 0.3rem 0.6rem 0.3rem 1.7rem; border: 0; background: none; color: inherit; opacity: 0.75; }
+  .neu:hover { background: #ffffff14; opacity: 1; }
   .key { display: block; margin-top: 1.4rem; padding: 0.4rem 0.6rem; border-radius: 6px; text-decoration: none; border: 1px solid #ffffff40; }
   .key:hover { background: #ffffff14; }
   .key[aria-current] { background: #fff; color: var(--lack); font-weight: 650; }

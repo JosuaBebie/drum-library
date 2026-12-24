@@ -1,6 +1,6 @@
-import { passtWiederholung, type Beat, type Instrument, type Key, type Note, type Wiederholung } from './modell.ts';
+import { passtWiederholung, wiederholungBei, type Beat, type Instrument, type Key, type Note, type Wiederholung } from './modell.ts';
 import { schreibe } from './schreibregeln.ts';
-import { taktLaenge, type Taktart } from './zeit.ts';
+import { taktLaenge, wunschLaenge, type Taktart } from './zeit.ts';
 
 // Alle Funktionen geben einen neuen Beat zurück und verändern den alten nie (wichtig für Rückgängig).
 
@@ -26,16 +26,19 @@ export function ordne(beat: Beat): Beat {
   return { ...beat, noten };
 }
 
-/** Setzt eine Note. null, wenn sie zu nah an einer Nachbarnote derselben Stimme läge. */
-export function setzeNote(beat: Beat, note: Note): Beat | null {
-  const stimme = stimmeVon(beat, note);
-  const gleich = (n: Note) => n.takt === note.takt && n.start === note.start && stimmeVon(beat, n) === stimme;
+/** Setzt Noten zu den vorhandenen dazu. null, wenn eine zu nah an einer Nachbarnote derselben Stimme läge. */
+export function setzeNoten(beat: Beat, dazu: Note[]): Beat | null {
   // Ein Akkord hat einen Hals und eine Länge: Die zuletzt gesetzte Note bestimmt, ob er lang klingt.
-  const roh = [...beat.noten.map((n) => (gleich(n) ? { ...n, lang: note.lang } : n)), note];
+  const roh = [...beat.noten.map((n) => {
+    const neu = dazu.find((d) => n.takt === d.takt && n.start === d.start && stimmeVon(beat, n) === stimmeVon(beat, d));
+    return neu ? { ...n, lang: neu.lang } : n;
+  }), ...dazu];
   const neu = ordne({ ...beat, noten: roh });
   const erwartet = new Set(roh.map((n) => `${n.takt}|${n.start}|${n.instrument}`)).size;
   return neu.noten.length === erwartet ? neu : null;
 }
+
+export const setzeNote = (beat: Beat, note: Note) => setzeNoten(beat, [note]);
 
 const selbe = (a: Note, b: Note) => a.instrument === b.instrument && a.takt === b.takt && a.start === b.start;
 
@@ -67,6 +70,41 @@ export function setzeTakte(beat: Beat, takte: number): Beat {
     noten: beat.noten.filter((n) => n.takt <= takte),
     wiederholungen: beat.wiederholungen.filter((w) => w.takt + w.takte - 1 <= takte),
   };
+}
+
+/** Kopierte Noten: Abstand zur ersten Note in Ticks, damit sie sich an jeder Stelle einfügen lassen. */
+export type Kopie = { instrument: string; abstand: number; lang?: number }[];
+
+const taktanfang = (beat: Beat, takt: number) => beat.taktarten.slice(0, takt - 1).reduce((s, t) => s + taktLaenge(t), 0);
+
+export function kopiere(beat: Beat, noten: Note[]): Kopie {
+  const orte = noten.map((n) => taktanfang(beat, n.takt) + n.start);
+  const erste = Math.min(...orte);
+  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}) }));
+}
+
+/**
+ * Fügt eine Kopie so ein, dass ihre erste Note an der genannten Stelle steht. Vorhandene Noten bleiben, fehlende Takte
+ * kommen hinten dazu. Geht es nicht ganz, wird nichts eingefügt und der Grund kommt als Text zurück.
+ */
+export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number): { beat: Beat; noten: Note[] } | string {
+  if (kopie.some((k) => (instrumentVon(beat.key, k.instrument)?.linie ?? null) === null)) return 'Ein kopiertes Instrument fehlt im Key dieses Beats';
+  let ziel = beat;
+  const noten: Note[] = [];
+  for (const { instrument, abstand, lang } of kopie) {
+    let t = takt, s = start + abstand;
+    for (;; t++) {
+      if (t > ziel.takte) ziel = setzeTakte(ziel, t);
+      const laenge = taktLaenge(ziel.taktarten[t - 1]);
+      if (s < laenge) break;
+      s -= laenge;
+    }
+    if (wiederholungBei(ziel, t)) return `In Takt ${t} steht eine Wiederholung. Lösch sie zuerst.`;
+    const wunsch = lang && wunschLaenge(lang, ziel.taktarten[t - 1]);
+    noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}) });
+  }
+  const neu = setzeNoten(ziel, noten);
+  return neu ? { beat: neu, noten } : 'Hier lägen Noten zu nah beieinander';
 }
 
 /** Ändert die Taktart der genannten Takte. Wiederholungen folgen ihrem Original. */
