@@ -61,10 +61,10 @@ export function wechsleNote(beat: Beat, note: Note): Beat {
   return setzeNote(ohne, { ...note, instrument: naechstes.id }) ?? beat;
 }
 
-/** Ohne → laut → leise → ohne. Trägt der Akkord schon ein ^ von einer anderen Note, geht es gleich zu leise. */
+/** Ohne → laut → leise → ohne. Steht über dem Schlag schon ein ^ von einer anderen Note, geht es gleich zu leise. */
 export function naechsterAkzent(beat: Beat, note: Note): Akzent | undefined {
   if (note.akzent) return note.akzent === 'laut' ? 'leise' : undefined;
-  const schonLaut = beat.noten.some((n) => n.takt === note.takt && n.start === note.start && n.akzent === 'laut' && stimmeVon(beat, n) === stimmeVon(beat, note));
+  const schonLaut = beat.noten.some((n) => n.takt === note.takt && n.start === note.start && n.akzent === 'laut');
   return schonLaut ? 'leise' : 'laut';
 }
 
@@ -134,6 +134,25 @@ export function fuegeTaktEin(beat: Beat, nach: number): Beat {
   const taktarten = beat.taktarten.toSpliced(letzter, 0, beat.taktarten[letzter - 1]);
   // Ohne geänderten Takt gleicht setzeTaktart nur die Wiederholungen an ihr neues Original an.
   return setzeTaktart({ ...beat, takte: beat.takte + 1, taktarten, noten: beat.noten.map(rueck), wiederholungen: beat.wiederholungen.map(rueck) }, [], [4, 4]);
+}
+
+/**
+ * Entfernt den genannten Takt samt Noten, alles dahinter rückt nach. Ein Wiederholungszeichen für zwei Takte geht
+ * als Ganzes. Hat ein Zeichen danach zu wenig Takte vor sich, bleibt an seiner Stelle ein leerer Takt.
+ */
+export function loescheTakt(beat: Beat, takt: number): Beat {
+  const w = wiederholungBei(beat, takt);
+  const [erster, anzahl] = w ? [w.takt, w.takte] : [takt, 1];
+  const rest = <T extends { takt: number }>(liste: T[]) => liste
+    .filter((x) => x.takt < erster || x.takt >= erster + anzahl)
+    .map((x) => (x.takt > erster ? { ...x, takt: x.takt - anzahl } : x));
+  return setzeTaktart({
+    ...beat,
+    takte: beat.takte - anzahl,
+    taktarten: beat.taktarten.toSpliced(erster - 1, anzahl),
+    noten: rest(beat.noten),
+    wiederholungen: rest(beat.wiederholungen).filter(passtWiederholung),
+  }, [], [4, 4]);
 }
 
 /** Ändert die Taktart der genannten Takte. Wiederholungen folgen ihrem Original. */

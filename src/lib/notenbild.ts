@@ -25,8 +25,8 @@ const LINIENDICKE = 0.13;
 const HALSDICKE = 0.12;
 const BALKEN = 0.5;
 const BALKENABSTAND = 0.75;
-/** Die Spitze des ^ liegt im Nullpunkt, für die untere Stimme steht es auf dem Kopf. */
-const LAUT = { oben: 'M-5 11L0 0L5 11', unten: 'M-5 -11L0 0L5 -11' };
+/** Die Spitze des ^ liegt im Nullpunkt. */
+const LAUT = 'M-5 11L0 0L5 11';
 const KLAMMER = { links: 'M1 -6.5Q-3.4 0 1 6.5', rechts: 'M-1 -6.5Q3.4 0 -1 6.5' };
 
 export type Element = { note?: Note; wiederholung?: Wiederholung; teil: 'system' | 'note' | 'pause' | 'balken' | 'triole' | 'wiederholung' } & (
@@ -120,14 +120,14 @@ interface Akkord extends Ereignis {
   fahnen: number;
   halsX: number;
   halsEnde: number;
-  /** Wo Hals, Balken, Kringel und Akzent aufhören. */
-  rand: number;
 }
 const FAHNEN: Record<number, number> = { 24: 1, 12: 2, 6: 3 };
 
 function zeichneStimme(
   raus: Element[], geo: Geometrie, taktart: Taktart, takt: number, stimme: Stimme, noten: { note: Note; instrument: Instrument }[],
   ereignisse: Ereignis[], fenster: Fenster[], klammern: Fenster[], einsaetze: number[], versatz: (start: number) => number,
+  /** Noten beider Stimmen, deren Kringel und ^ über dieser Stimme stehen. */
+  marken: { note: Note; instrument: Instrument }[] = [],
 ) {
   const auf = stimme === 'oben';
   const r = auf ? -1 : 1;
@@ -145,7 +145,6 @@ function zeichneStimme(
         start, dauer, noten: gruppe, x, hoch, tief, wert, punkt, fahnen,
         halsX: auf ? x + W - HALSDICKE / 2 : x + HALSDICKE / 2,
         halsEnde: (auf ? hoch : tief) + r * (HALS + Math.max(0, fahnen - 2) * BALKENABSTAND),
-        rand: 0,
       };
     });
 
@@ -202,23 +201,6 @@ function zeichneStimme(
         raus.push({ art: 'strich', teil: 'note', note, x: x + breite + 0.55, y, pfad: KLAMMER.rechts, dicke: 0.15 });
       }
     }
-    // Kringel und Akzente stehen ausserhalb von Hals und Balken, nie zwischen den Linien.
-    const ende = a.wert >= 192 ? (auf ? a.hoch : a.tief) + r * 0.6 : a.halsEnde;
-    a.rand = auf ? Math.min(-2.2, ende) : Math.max(2.2, ende);
-    const mx = a.x + W / 2;
-    for (const { note, instrument } of sortiert) {
-      if (!instrument.zeichen) continue;
-      const my = a.rand + r * 0.8;
-      raus.push({ art: 'kreis', teil: 'note', note, x: mx, y: my, r: 0.36 });
-      if (instrument.zeichen === 'halboffen')
-        raus.push({ art: 'linie', teil: 'note', note, x1: mx - 0.42, y1: my + 0.55, x2: mx + 0.42, y2: my - 0.55, dicke: 0.12 });
-      a.rand = my + r * 0.43;
-    }
-    const laut = sortiert.find((n) => n.note.akzent === 'laut');
-    if (laut) {
-      a.rand += r * 1.5;
-      raus.push({ art: 'strich', teil: 'note', note: laut.note, x: mx, y: a.rand, pfad: LAUT[stimme], dicke: 0.2 });
-    }
     if (a.wert >= 192) continue;
     const { note, instrument } = sortiert[0];
     raus.push({
@@ -229,6 +211,30 @@ function zeichneStimme(
       raus.push({ art: 'glyph', teil: 'note', note, glyph: `fahne${a.fahnen}${auf ? 'oben' : 'unten'}` as Glyph, x: a.halsX - HALSDICKE / 2, y: a.halsEnde });
   }
 
+  // Kringel und ^ stehen immer oben, über Hälsen, Balken und Notenlinien, auch wenn die Note den Hals nach unten hat.
+  const raender = new Map(akkorde.map((a) => [a.start, a.halsEnde]));
+  for (const [start, gruppe] of Map.groupBy(marken, (m) => m.note.start)) {
+    const akkord = akkorde.find((a) => a.start === start);
+    // Schlagen nur die Füsse, steht das Zeichen über allen Balken des Takts, nicht zwischen den Köpfen der Hände.
+    const hals = !akkord ? Math.min(...akkorde.map((a) => a.halsEnde)) : akkord.wert >= 192 ? akkord.hoch - 0.6 : akkord.halsEnde;
+    let y = Math.min(-2.2, hals, ...gruppe.map((m) => linieY(m.instrument.linie!) - 0.6));
+    const mx = zeitX(geo, takt, start) + W / 2;
+    for (const { note, instrument } of gruppe) {
+      if (!instrument.zeichen) continue;
+      y -= 0.8;
+      raus.push({ art: 'kreis', teil: 'note', note, x: mx, y, r: 0.36 });
+      if (instrument.zeichen === 'halboffen')
+        raus.push({ art: 'linie', teil: 'note', note, x1: mx - 0.42, y1: y + 0.55, x2: mx + 0.42, y2: y - 0.55, dicke: 0.12 });
+      y -= 0.43;
+    }
+    const laut = gruppe.find((m) => m.note.akzent === 'laut');
+    if (laut) {
+      y -= 1.5;
+      raus.push({ art: 'strich', teil: 'note', note: laut.note, x: mx, y, pfad: LAUT, dicke: 0.2 });
+    }
+    raender.set(start, y - 0.35);
+  }
+
   // Triolen: Ziffer, dazu eine Klammer, wenn nicht schon genau ein Balken die Gruppe zeigt.
   for (const f of klammern) {
     const drin = akkorde.filter((a) => a.start >= f.start && a.start < f.ende);
@@ -236,8 +242,8 @@ function zeichneStimme(
     const letzte = Math.max(...einsaetze.filter((s) => s >= f.start && s < f.ende));
     const x1 = zeitX(geo, takt, f.start);
     const x2 = zeitX(geo, takt, letzte) + W;
-    const kante = auf ? Math.min(-2.5, ...drin.map((a) => a.rand)) : Math.max(2.5, ...drin.map((a) => a.rand));
-    const y = kante + r * (drin.some((a) => a.rand !== a.halsEnde) ? 1.4 : 1.05);
+    const enden = [...raender].flatMap(([start, y]) => (start >= f.start && start < f.ende ? [y] : []));
+    const y = (auf ? Math.min(-2.5, ...enden) : Math.max(2.5, ...enden)) + r * 1.05;
     const m = (x1 + x2) / 2;
     raus.push({ art: 'glyph', teil: 'triole', glyph: 'triole', x: m - 0.63, y: y + 0.75 });
     const lueckenlos = drin.reduce((s, a) => s + a.dauer, 0) === f.ende - f.start;
@@ -330,7 +336,8 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
         }
         const einsaetze = [...schrift.oben, ...schrift.unten, ...schrift.pausen].map((e) => e.start);
 
-        if (oben.length) zeichneStimme(teil, geo, art, takt, 'oben', oben, schrift.oben, schrift.triolenOben, schrift.triolenOben, einsaetze, () => 0);
+        const marken = [...oben, ...unten].filter((n) => n.instrument.zeichen || n.note.akzent === 'laut');
+        if (oben.length || marken.length) zeichneStimme(teil, geo, art, takt, 'oben', oben, schrift.oben, schrift.triolenOben, schrift.triolenOben, einsaetze, () => 0, marken);
         if (unten.length) zeichneStimme(teil, geo, art, takt, 'unten', unten, schrift.unten, schrift.triolenUnten, schrift.klammernUnten, einsaetze, (start) =>
           oben.some((o) => o.note.start === start && unten.some((u) => u.note.start === start && Math.abs(u.instrument.linie! - o.instrument.linie!) <= 1))
             ? MASS.kopfbreite + 0.05 : 0);

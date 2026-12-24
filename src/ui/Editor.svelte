@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheWiederholungen, naechsterAkzent, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
+  import { fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, naechsterAkzent, naechstesInstrument, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
   import { schreibeBeat, wiederholungBei, type Beat, type Key } from '../lib/modell.ts';
@@ -236,7 +236,7 @@
         {/if}
       </div>
       <div class="gruppe" role="group" aria-label="Anzahl Takte">
-        <button onclick={() => aendere(setzeTakte(beat!, beat!.takte - 1))} disabled={beat.takte <= 1} aria-label="Letzten Takt entfernen" title="Letzten Takt entfernen">−</button>
+        <button onclick={() => aendere(loescheTakt(beat!, takt))} disabled={beat.takte <= 1} aria-label="Takt {takt} entfernen" title="Takt {takt} entfernen">−</button>
         <span class="takte">{beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}</span>
         <button onclick={() => aendere(fuegeTaktEin(beat!, takt))} aria-label="Takt nach Takt {takt} einfügen" title="Takt nach Takt {takt} einfügen">+</button>
       </div>
@@ -299,10 +299,10 @@
   .editor { overflow-anchor: none; }
   .lang { min-height: calc(100vh + 6rem); }
   .zurueck { display: inline-block; margin: 0 0 0.8rem -0.3rem; }
-  .oben { display: flex; gap: 1rem; align-items: center; }
+  .oben { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
   .titel { flex: 1; min-width: 0; padding: 0.1rem 0.4rem; margin-left: -0.4rem; border-color: transparent; font-size: 2.1rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
   .titel:hover { border-color: var(--blech-dunkel); }
-  .leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.4rem; margin-top: 1.1rem; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--blech); }
+  .leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.4rem; margin-top: 0.8rem; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--blech); }
   .gruppe { display: flex; align-items: center; gap: 0.3rem; }
   .note { width: 2.9rem; height: 2.9rem; padding: 0; }
   .note[aria-pressed='true'] { background: var(--blech-dunkel); border-color: var(--blech-dunkel); color: #7d8b8f; box-shadow: inset 0 1px 3px #0b2a2e40; }

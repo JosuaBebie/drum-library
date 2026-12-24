@@ -108,9 +108,8 @@ library/
   System sind erlaubt, dann mit Hilfslinien.
 - `kopf`: `normal`, `kreuz`, `kreis`, `kreuz-kreis`, `dreieck`, `dreieck-leer`, `raute`, `raute-leer`, `schraeg`,
   `schraeg-leer` (wie die Spalten im Aered-Grid).
-- `zeichen`: `offen` (o), `halboffen` (ø) oder `null`. Erweiterbar. Es steht ausserhalb des Balkens, bei den Händen
-  darüber, bei den Füssen darunter.
-- `akzent` an einer Note (freiwillig): `laut` (^, ausserhalb des Balkens) oder `leise` (Klammern um den Kopf).
+- `zeichen`: `offen` (o), `halboffen` (ø) oder `null`. Erweiterbar. Es steht immer oben, über den Balken.
+- `akzent` an einer Note (freiwillig): `laut` (^, immer oben, auch bei Noten mit Hals nach unten; pro Schlag nur eines) oder `leise` (Klammern um den Kopf).
 - `stimme`: `oben` (Hände, Hals nach oben) oder `unten` (Füsse, Hals nach unten). Das ist nötig für Balken und
   Pausen. Standard: Kick und Hi-hat-Pedal unten, alles andere oben.
 - `id` bleibt fest, auch wenn der Name geändert wird. Beats verweisen auf die `id`.
@@ -220,7 +219,7 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **Wiederholung (1 oder 2 Takte):** Sie kommt immer hinter den letzten Takt. Vorhandene Takte bleiben, auch
   leere. Zwei Takte bleiben immer in derselben Zeile, die dafür notfalls früher umbricht. Rechtsklick löscht.
 - **Leiste:** Sie steht über der Zeile mit dem gewählten Takt. Beim Wechsel bleibt die angeklickte Zeile unter der Maus.
-- **Takte:** «+» fügt nach dem gewählten Takt einen leeren ein, «−» entfernt den letzten.
+- **Takte:** «+» fügt nach dem gewählten Takt einen leeren ein, «−» entfernt den gewählten.
 - **Zählzahlen:** Unter den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
   Positionen ohne eigene Silbe, etwa 32tel dazwischen, zeigen einen Punkt.
 - **Löschen hinterlässt keine Spur:** Danach sieht alles aus, als wäre die Note nie da gewesen.

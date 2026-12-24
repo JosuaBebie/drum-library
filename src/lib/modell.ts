@@ -29,7 +29,7 @@ export interface Note {
   start: number;
   /** Nur für Noten, die ausdrücklich länger als eine Zählzeit klingen sollen (Halbe, Ganze). In der Datei «dauer». */
   lang?: number;
-  /** laut = ^ ausserhalb des Balkens, leise = Klammern um den Kopf (Ghost Note). */
+  /** laut = ^ über dem Balken, leise = Klammern um den Kopf (Ghost Note). */
   akzent?: Akzent;
 }
 /** Wiederholungszeichen: Die `takte` Takte ab `takt` spielen dasselbe wie die `takte` Takte davor. */
