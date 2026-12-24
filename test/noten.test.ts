@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { loescheNoten, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fuegeEin, kopiere, loescheNoten, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
-import { geometrie, MASS, notenbild, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
-import { ziel, type Raster } from '../src/lib/raster.ts';
+import { geometrie, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
+import { einrasten, ziel, type Raster } from '../src/lib/raster.ts';
 import { schreibe } from '../src/lib/schreibregeln.ts';
 import { alsBruch, ausBruch, kuerze, wunschLaenge, zaehlung, type Taktart } from '../src/lib/zeit.ts';
 
@@ -101,6 +101,65 @@ describe('Noten löschen', () => {
     const b = beat([N('snare', '0'), N('snare', '1/12'), N('snare', '1/6'), N('snare', '1/2'), N('snare', '7/12')]);
     expect(kurz(ohne(b, '1/12'))).toEqual(['snare 0 1/6', 'snare 1/2 1/12', 'snare 1/6 1/12', 'snare 7/12 1/6']);
     expect(kurz(ohne(b, '1/12', '1/6'))).toEqual(['snare 0 1/4', 'snare 1/2 1/12', 'snare 7/12 1/6']);
+  });
+});
+
+describe('Kopieren und Einfügen', () => {
+  const orte = (b: Beat) => b.noten.map((n) => `${n.instrument} ${n.takt} ${alsBruch(n.start)}`).sort();
+  const eingefuegt = (r: ReturnType<typeof fuegeEin>) => { if (typeof r === 'string') throw new Error(r); return r.beat; };
+  const muster = [N('hihat', '1/4'), N('kick', '1/4'), N('hihat', '5/16')];
+
+  it('setzt die erste Note an die Stelle und behält Abstände und Vorhandenes', () => {
+    const b = beat([...muster, N('snare', '3/4')]);
+    const neu = eingefuegt(fuegeEin(b, kopiere(b, muster), 1, ausBruch('3/4')));
+    expect(orte(neu)).toEqual(orte(beat([...b.noten, N('hihat', '3/4'), N('kick', '3/4'), N('hihat', '13/16')])));
+    expect(b.noten).toHaveLength(4);
+  });
+  it('geht über den Taktstrich und hängt fehlende Takte an', () => {
+    const b = beat(muster);
+    const neu = eingefuegt(fuegeEin(b, kopiere(b, muster), 1, ausBruch('15/16')));
+    expect(neu.takte).toBe(2);
+    expect(neu.noten).toContainEqual(N('hihat', '0', '1/4', 2));
+    expect(leseBeat(JSON.parse(schreibeBeat(neu))).noten).toHaveLength(6);
+  });
+  it('zählt Abstände über Takte mit verschiedener Taktart', () => {
+    const b = { ...beat([N('kick', '0'), N('kick', '1/4', '1/4', 2)], { takte: 3 }), taktarten: [[3, 4], [4, 4], [4, 4]] as Taktart[] };
+    expect(kopiere(b, b.noten).map((k) => alsBruch(k.abstand))).toEqual(['0', '1/1']);
+    expect(orte(eingefuegt(fuegeEin(b, kopiere(b, b.noten), 2, 0)))).toContain('kick 3 0');
+  });
+  it('verdoppelt nichts und behält lange Noten', () => {
+    const b = beat([N('crash', '0', '1/1')], { takte: 2 });
+    expect(eingefuegt(fuegeEin(b, kopiere(b, b.noten), 1, 0)).noten).toEqual(b.noten);
+    expect(eingefuegt(fuegeEin(b, kopiere(b, b.noten), 2, 0)).noten[1].lang).toBe(192);
+  });
+  it('fügt lieber nichts ein, als etwas zu verlieren', () => {
+    const wdh = setzeWiederholung(beat(muster), 1)!;
+    expect(fuegeEin(wdh, kopiere(wdh, muster), 1, ausBruch('15/16'))).toMatch(/Takt 2 steht eine Wiederholung/);
+    const eng = beat([N('snare', '1/4')]);
+    expect(fuegeEin(eng, [{ instrument: 'hihat', abstand: 0 }], 1, 47)).toMatch(/zu nah/);
+    expect(fuegeEin(eng, [{ instrument: 'splash', abstand: 0 }], 1, 0)).toMatch(/fehlt im Key/);
+  });
+  it('rastet auf der gewählten Notenlänge ein', () => {
+    const wo = (ticks: number) => einrasten(beat([]), { takt: 1, ticks }, { wert: 24, art: 'gerade' });
+    expect([-9, 10, 13, 500].map(wo)).toEqual([0, 0, 24, 168]);
+  });
+});
+
+describe('Zeilen im Editor', () => {
+  const lang = (takte: number, wiederholungen: Beat['wiederholungen'] = []) => beat([], { takte, wiederholungen });
+  it('haben höchstens zwei Takte, die Übersicht vier', () => {
+    expect(zeilenanfaenge(lang(5), 2)).toEqual([1, 3, 5]);
+    expect(zeilenanfaenge(lang(5))).toEqual([1, 5]);
+    expect(notenbild(lang(5), { proZeile: 2 }).map((z) => z.takte)).toEqual([2, 2, 1]);
+  });
+  it('trennen ein Wiederholungszeichen für zwei Takte nie', () => {
+    const b = lang(8, [{ takt: 6, takte: 2 }]);
+    expect(zeilenanfaenge(b, 2)).toEqual([1, 3, 5, 6, 8]);
+    for (const z of notenbild(b, { proZeile: 2 })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + 2 * MASS.takt + 0.3 + 1e-9);
+  });
+  it('bleiben auch bei Taktwechseln in der Breite', () => {
+    const b = { ...lang(4), taktarten: [[4, 4], [3, 4], [12, 8], [4, 4]] as Taktart[] };
+    for (const z of notenbild(b, { proZeile: 2 })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + 2 * MASS.takt + 0.3 + 1e-9);
   });
 });
 

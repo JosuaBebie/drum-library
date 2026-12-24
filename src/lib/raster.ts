@@ -10,21 +10,25 @@ export const rasterDauer = ({ wert, art }: Raster) => (art === 'punkt' ? wert * 
 /** Punktierte Noten rasten auf dem halben Grundwert ein, sonst wäre die Note nach dem Punkt nicht erreichbar. */
 export const rasterSchritt = ({ wert, art }: Raster) => (art === 'punkt' ? Math.max(6, wert / 2) : art === 'triole' ? (wert * 2) / 3 : wert);
 
+/** Der Rasterplatz, der dem Ort am nächsten liegt. */
+export function einrasten(beat: Beat, ort: { takt: number; ticks: number }, raster: Raster): number {
+  const schritt = rasterSchritt(raster);
+  const letzter = Math.ceil(taktLaenge(beat.taktarten[ort.takt - 1]) / schritt) - 1;
+  return Math.min(letzter, Math.max(0, Math.round(ort.ticks / schritt))) * schritt;
+}
+
 /** Findet, worauf die Maus zeigt: eine bestehende Note oder der nächste freie Platz im Raster. */
-export function ziel(beat: Beat, ort: { takt: number; ticks: number; linie: number }, raster: Raster): { treffer: Note } | { neu: Note; dauer: number } | null {
+export function ziel(beat: Beat, ort: { takt: number; ticks: number; linie: number }, raster: Raster, proZeile?: number): { treffer: Note } | { neu: Note; dauer: number } | null {
   if (wiederholungBei(beat, ort.takt)) return null;
   const linien = [...new Set(beat.key.instrumente.flatMap((i) => (i.linie === null ? [] : [i.linie])))];
   const linie = linien.sort((a, b) => Math.abs(a - ort.linie) - Math.abs(b - ort.linie))[0];
   if (linie === undefined || Math.abs(linieY(linie) - linieY(ort.linie)) > 1.25) return null;
 
-  const laenge = taktLaenge(beat.taktarten[ort.takt - 1]);
   const aufDerLinie = beat.noten.filter((n) => n.takt === ort.takt && instrumentVon(beat.key, n.instrument)?.linie === linie);
   const naechste = aufDerLinie.sort((a, b) => Math.abs(a.start - ort.ticks) - Math.abs(b.start - ort.ticks))[0];
-  if (naechste && Math.abs(naechste.start - ort.ticks) * geometrie(beat).proTick <= 0.65) return { treffer: naechste };
+  if (naechste && Math.abs(naechste.start - ort.ticks) * geometrie(beat, proZeile).proTick <= 0.65) return { treffer: naechste };
 
-  const schritt = rasterSchritt(raster);
-  const letzter = Math.ceil(laenge / schritt) - 1;
-  const start = Math.min(letzter, Math.max(0, Math.round(ort.ticks / schritt))) * schritt;
+  const start = einrasten(beat, ort, raster);
   const schonDa = aufDerLinie.find((n) => n.start === start);
   if (schonDa) return { treffer: schonDa };
 

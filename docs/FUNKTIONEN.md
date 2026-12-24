@@ -9,12 +9,13 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Bibliothek | Songs als PDF | Ganze Songs aus Aered als PDF, mit Vorschau der ersten Seite. |
 | Bibliothek | Ordnen | Kapitel und Beats anlegen, umbenennen, verschieben, per Ziehen sortieren, in den Papierkorb legen (nur lokal). |
 | Notenbild | Proportionale Abstände | Gleiche Notenlänge bedeutet gleiche Breite, für ein Gefühl für die Pausen. |
-| Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, immer 4 pro Zeile. |
+| Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, in der Übersicht höchstens 4 pro Zeile, im Editor höchstens 2. |
 | Notenbild | Feste Schreibregeln | Das Notenbild ergibt sich nur daraus, wo geschlagen wird, nicht aus dem Raster beim Schreiben. |
 | Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, automatische Pausen (eine für Hände und Füsse zusammen), Triolen mit Ziffer und Klammer. |
 | Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Schalter für Triole und Punkt. |
 | Editor | Hover und Klick | Hovern zeigt eine Vorschau, ein Klick setzt die Note, ein weiterer Klick wechselt das Instrument auf derselben Linie. |
 | Editor | Auswahl | Mit der Maus über Noten ziehen, mit der Löschtaste entfernen. |
+| Editor | Kopieren | Auswahl mit ⌘C kopieren, auf eine Stelle zeigen, mit ⌘V einfügen, auch in einem anderen Beat. |
 | Editor | Taktart pro Takt | Jeder Takt hat seine eigene Taktart, auf Wunsch für alle übernehmen. |
 | Editor | Wiederholungen | Zeichen für 1 oder 2 Takte Wiederholung per Knopf. |
 | Editor | Zählzahlen | Zählung unter den Noten, passend zur gewählten Notenlänge. |

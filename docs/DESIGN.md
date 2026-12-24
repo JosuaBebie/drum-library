@@ -209,10 +209,13 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **Rückgängig/Wiederherstellen:** ⌘Z / ⇧⌘Z.
 - **Auswahl:** Ziehen mit der linken Maustaste wählt Noten und Wiederholungen aus, die Löschtaste entfernt sie, Esc
   oder ein Klick hebt die Auswahl auf.
+- **Kopieren:** ⌘C kopiert die ausgewählten Noten, ⌘V fügt sie dort ein, wohin die Maus zeigt: Die erste Note rastet
+  auf der gewählten Notenlänge ein, der Rest behält seinen Abstand. Vorhandene Noten bleiben, fehlende Takte kommen
+  dazu. Das geht auch von einem Beat in einen anderen. Wiederholungszeichen werden nicht mitkopiert.
 - **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
   diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
 - **Wiederholung (1 oder 2 Takte):** Sie kommt immer hinter den letzten Takt. Vorhandene Takte bleiben, auch
-  leere. Zwei Takte müssen in derselben Zeile stehen. Rechtsklick löscht.
+  leere. Zwei Takte müssen in der Übersicht in derselben Zeile stehen, der Editor bricht dafür notfalls früher um. Rechtsklick löscht.
 - **Zählzahlen:** Unter den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
   Positionen ohne eigene Silbe, etwa 32tel dazwischen, zeigen einen Punkt.
 - **Löschen hinterlässt keine Spur:** Danach sieht alles aus, als wäre die Note nie da gewesen.
@@ -262,7 +265,7 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 - **Triole in beiden Stimmen:** Die Klammer steht nur einmal, oben.
 - **Triolenklammer:** Sie entfällt, wenn ein Balken genau die Gruppe zeigt. Dann steht nur die «3» darüber.
 - **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien
-  gut treffen lassen. Es bleiben 4 Takte pro Zeile, auf schmalen Bildschirmen scrollt die Zeile.
+  gut treffen lassen. Es stehen höchstens 2 Takte pro Zeile (Übersicht: 4), auf schmalen Bildschirmen scrollt die Zeile.
 - **Titel = Dateiname:** Ein geänderter Titel benennt beim Speichern auch die Datei um (`/` wird zu `-`).
 - **Reihenfolge im Key** bestimmt, welches Instrument der erste Klick auf eine Linie setzt.
 - **Löschen** verschiebt nach `library/.papierkorb/`.

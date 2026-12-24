@@ -41,27 +41,42 @@ export interface Geometrie {
 }
 
 /**
+ * Der erste Takt jeder Zeile. Ein Wiederholungszeichen für zwei Takte steht auf dem Taktstrich dazwischen,
+ * darum bricht die Zeile notfalls einen Takt früher um.
+ */
+export function zeilenanfaenge(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): number[] {
+  const anfaenge = [1];
+  for (;;) {
+    let naechster = anfaenge.at(-1)! + proZeile;
+    if (naechster > beat.takte) return anfaenge;
+    if (beat.wiederholungen.some((w) => w.takte === 2 && w.takt === naechster - 1)) naechster--;
+    anfaenge.push(naechster);
+  }
+}
+
+/**
  * Streng proportional: Im ganzen Beat ist gleiche Zeit gleich breit, unabhängig vom Inhalt. Sind alle Taktarten
  * gleich, sind es auch alle Takte. Sonst ist ein 3/4-Takt drei Viertel so breit wie ein 4/4-Takt daneben.
  */
-export function geometrie(beat: Beat): Geometrie {
+export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Geometrie {
+  const anfaenge = zeilenanfaenge(beat, proZeile);
   const rand = MASS.takt - MASS.innen;
   const takte = beat.taktarten.map((art, i) => {
     const neu = i > 0 && !gleicheTaktart(art, beat.taktarten[i - 1]);
-    const vorn = i % TAKTE_PRO_ZEILE === 0;
+    const vorn = anfaenge.includes(i + 1);
     return { laenge: taktLaenge(art), wechsel: neu, extra: neu && !vorn ? MASS.wechsel : 0 };
   });
   let proTick = MASS.innen / Math.max(...takte.map((t) => t.laenge));
-  for (let i = 0; i < takte.length; i += TAKTE_PRO_ZEILE) {
-    const zeile = takte.slice(i, i + TAKTE_PRO_ZEILE);
+  for (const [i, erster] of anfaenge.entries()) {
+    const zeile = takte.slice(erster - 1, (anfaenge[i + 1] ?? Infinity) - 1);
     const fest = zeile.reduce((s, t) => s + rand + t.extra, 0);
-    proTick = Math.min(proTick, (TAKTE_PRO_ZEILE * MASS.takt - fest) / zeile.reduce((s, t) => s + t.laenge, 0));
+    proTick = Math.min(proTick, (proZeile * MASS.takt - fest) / zeile.reduce((s, t) => s + t.laenge, 0));
   }
   let x: number = MASS.kopf;
   return {
     proTick,
     takte: takte.map((t, i) => {
-      const links = i % TAKTE_PRO_ZEILE === 0 ? MASS.kopf : x;
+      const links = anfaenge.includes(i + 1) ? MASS.kopf : x;
       x = links + t.extra + rand + t.laenge * proTick;
       return { links, rechts: x, null: links + t.extra + MASS.randLinks, wechsel: t.wechsel };
     }),
@@ -217,6 +232,8 @@ function zeichneStimme(
 // ---------- Ganzer Beat ----------
 
 export interface Optionen {
+  /** Höchstens so viele Takte stehen in einer Zeile. */
+  proZeile?: number;
   /** Feste Zeilenhöhe aus dem Key statt aus dem Inhalt, damit im Editor beim Setzen nichts springt. */
   fest?: boolean;
   /** Nur die Noten, ohne System und Pausen (für die Vorschau beim Hovern). */
@@ -225,18 +242,19 @@ export interface Optionen {
   dauer?: number;
 }
 
-export function notenbild(eingabe: Beat, { fest = false, nurNoten = false, dauer }: Optionen = {}): Zeile[] {
+export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nurNoten = false, dauer }: Optionen = {}): Zeile[] {
   const beat = ordne(eingabe);
   const alle = beat.noten.flatMap((note) => {
     const instrument = instrumentVon(beat.key, note.instrument);
     return instrument && instrument.linie !== null ? [{ note, instrument }] : [];
   });
   const proTakt = Map.groupBy(alle, (n) => n.note.takt);
-  const geo = geometrie(beat);
+  const geo = geometrie(beat, proZeile);
+  const anfaenge = zeilenanfaenge(beat, proZeile);
   const zeilen: Zeile[] = [];
 
-  for (let erster = 1; erster <= beat.takte; erster += TAKTE_PRO_ZEILE) {
-    const takte = Math.min(TAKTE_PRO_ZEILE, beat.takte - erster + 1);
+  for (const [i, erster] of anfaenge.entries()) {
+    const takte = (anfaenge[i + 1] ?? beat.takte + 1) - erster;
     const el: Element[] = [];
     const rechts = geo.takte[erster + takte - 2].rechts;
     const system = (x1: number, y1: number, x2: number, y2: number, dicke: number) =>
