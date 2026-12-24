@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fuegeEin, kopiere, loescheNoten, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fuegeEin, fuegeTaktEin, kopiere, loescheNoten, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
 import { geometrie, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
@@ -335,9 +335,26 @@ describe('Taktart pro Takt und Wiederholungen', () => {
     expect(hin(zwei)).toEqual(zwei);
     expect(glyphen(zwei, 'wiederholung')).toEqual(['wiederholung2', 'zwei']);
   });
-  it('setzt keine 2-Takt-Wiederholung über den Zeilenumbruch oder ohne zwei Takte davor', () => {
-    expect(setzeWiederholung(beat([], { takte: 3 }), 2)).toBeNull();
+  it('bricht die Zeile früher um, statt eine 2-Takt-Wiederholung zu trennen', () => {
+    const b = setzeWiederholung(beat([], { takte: 3 }), 2)!;
+    expect(hin(b)).toEqual(b);
+    expect(zeilenanfaenge(b)).toEqual([1, 4]);
     expect(setzeWiederholung(beat([], { takte: 1 }), 2)).toBeNull();
+  });
+  it('fügt nach dem gewählten Takt einen leeren ein und schiebt den Rest weiter', () => {
+    const b = { ...beat([N('kick', '0'), N('snare', '0', '1/4', 2), N('hihat', '0', '1/4', 3)], { takte: 3 }), taktarten: [[4, 4], [3, 4], [4, 4]] as Taktart[] };
+    const neu = fuegeTaktEin(b, 2);
+    expect(neu.taktarten).toEqual([[4, 4], [3, 4], [3, 4], [4, 4]]);
+    expect(neu.noten.map((n) => `${n.instrument} ${n.takt}`)).toEqual(['kick 1', 'snare 2', 'hihat 4']);
+    expect(fuegeTaktEin(b, 3).takte).toBe(4);
+    expect(fuegeTaktEin(b, 3).noten).toEqual(b.noten);
+  });
+  it('trennt beim Einfügen keine Wiederholung und bleibt überall gültig', () => {
+    let b = beat([N('kick', '0')], { takte: 2 });
+    for (const art of [1, 2, 1, 2] as const) b = setzeWiederholung(b, art)!;
+    b = setzeTaktart(b, [1], [3, 4]);
+    expect(fuegeTaktEin(b, 4).wiederholungen.slice(0, 3)).toEqual([{ takt: 3, takte: 1 }, { takt: 4, takte: 2 }, { takt: 7, takte: 1 }]);
+    for (let t = 1; t <= b.takte; t++) expect(hin(fuegeTaktEin(b, t)), `nach ${t}`).toEqual(fuegeTaktEin(b, t));
   });
   it('Wiederholungen folgen der Taktart ihres Originals und enden mit ihrem Takt', () => {
     const b = setzeWiederholung(beat([N('kick', '0', '1/4')]), 1)!;

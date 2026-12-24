@@ -5,13 +5,14 @@
 </script>
 
 <script lang="ts">
+  import { tick, type Snippet } from 'svelte';
   import { selbe } from '../lib/bearbeiten.ts';
   import { GLYPHEN } from '../lib/glyphen.ts';
   import type { Beat, Note, Wiederholung } from '../lib/modell.ts';
   import { geometrie, MASS, notenbild, ZEILENBREITE, zeitX, type Element, type Zeile } from '../lib/notenbild.ts';
   import { zaehlung } from '../lib/zeit.ts';
 
-  let { beat, fest = false, proZeile, geist = null, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, onauswahl, ontakt }: {
+  let { beat, fest = false, proZeile, geist = null, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, onauswahl, ontakt, leiste }: {
     beat: Beat;
     fest?: boolean;
     proZeile?: number;
@@ -30,6 +31,8 @@
     onrechtsklick?: () => void;
     onauswahl?: (auswahl: Auswahl) => void;
     ontakt?: (takt: number) => void;
+    /** Steht über der Zeile mit dem gewählten Takt. */
+    leiste?: Snippet;
   } = $props();
 
   const zeilen = $derived(notenbild(beat, { fest, proZeile }));
@@ -40,7 +43,7 @@
   // mindestens so breit, dass sich nichts überlappt (dann scrollt die Zeile).
   const anteil = $derived(breite / ZEILENBREITE);
   const groesse = $derived(fest
-    ? `min-width: ${breite * 8}px; max-width: ${breite * 12}px`
+    ? `width: 100%; min-width: ${breite * 8}px; max-width: ${breite * 12}px`
     : `width: max(${anteil * 100}%, ${anteil * 900}px)`);
   const geo = $derived(geometrie(beat, proZeile));
   // Im Editor steht über den Noten die Taktnummer und darunter die Zählung.
@@ -81,7 +84,7 @@
     const [y1, y2] = [anfang.y, e.clientY].sort((a, b) => a - b);
     const b = blatt.getBoundingClientRect();
     rahmen = { links: x1 - b.left, oben: y1 - b.top, breite: x2 - x1, hoehe: y2 - y1 };
-    const drin = [...blatt.querySelectorAll('svg')].flatMap((svg, i) => {
+    const drin = [...blatt.querySelectorAll<SVGSVGElement>('svg.zeile')].flatMap((svg, i) => {
       const a = punktIn(svg, x1, y1), c = punktIn(svg, x2, y2);
       return zeilen[i].elemente.filter((el) => {
         if (el.art !== 'glyph' || el.glyph.startsWith('fahne') || el.glyph === 'punkt') return false;
@@ -96,11 +99,23 @@
   }
   function lasseLos() { anfang = null; rahmen = null; }
 
+  /** Wechselt den Takt so, dass die angeklickte Zeile unter der Maus bleibt, auch wenn die Leiste dazwischenrückt. */
+  async function waehle(t: number, zeile: globalThis.Element | null) {
+    const vorher = zeile?.getBoundingClientRect().top;
+    ontakt?.(t);
+    await tick();
+    if (!zeile || vorher === undefined) return;
+    scrollBy(0, zeile.getBoundingClientRect().top - vorher);
+    // Die Leiste selbst muss sichtbar sein.
+    const rand = zeile.previousElementSibling?.getBoundingClientRect().top ?? 0;
+    if (rand < 0) scrollBy(0, rand - 8);
+  }
+
   function klick(e: MouseEvent, z: Zeile) {
     if (gezogen) { gezogen = false; return; }
     const ort = ortVon(e, z);
     onort?.(ort);
-    if (ort) ontakt?.(ort.takt);
+    if (ort) void waehle(ort.takt, e.currentTarget as globalThis.Element);
     if (e.altKey) onloeschen?.(); else onsetzen?.();
   }
 
@@ -131,8 +146,8 @@
 
 {#snippet taktkopf(t: number, y: number, g: { links: number; rechts: number })}
   <g class={{ taktkopf: true, aktiv: t === takt }} role="button" tabindex="0" aria-label="Takt {t} wählen" aria-pressed={t === takt}
-    onclick={(e) => { if (gezogen) return; e.stopPropagation(); ontakt?.(t); }}
-    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ontakt?.(t); } }}>
+    onclick={(e) => { if (gezogen) return; e.stopPropagation(); void waehle(t, e.currentTarget.closest('svg')); }}
+    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void waehle(t, e.currentTarget.closest('svg')); } }}>
     <rect x={(g.links + 0.3) * E} y={(y - 2.3) * E} width={(g.rechts - g.links - 0.6) * E} height={2 * E} rx="4" />
     <text x={(g.links + 1.1) * E} y={(y - 0.85) * E}>Takt {t}</text>
   </g>
@@ -141,12 +156,15 @@
 <svelte:window onpointermove={onauswahl && ziehe} onpointerup={onauswahl && lasseLos} onpointercancel={onauswahl && lasseLos} />
 
 <div class="rolle">
-  <div class="blatt" bind:this={blatt} style={groesse} role={onort ? 'group' : 'img'} aria-label="Noten: {beat.titel}, {beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}, {beat.noten.length} Noten">
+  <div class="blatt" bind:this={blatt} role={onort ? 'group' : 'img'} aria-label="Noten: {beat.titel}, {beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}, {beat.noten.length} Noten">
     {#each zeilen as z, i (z.ersterTakt)}
+      {#if leiste && takt && takt >= z.ersterTakt && takt < z.ersterTakt + z.takte}
+        <div>{@render leiste()}</div>
+      {/if}
       <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-      <svg
+      <svg style={groesse}
         viewBox="0 {(z.oben - oben) * E} {breite * E} {(z.unten - z.oben + oben + unten) * E}"
-        class={{ bedienbar: !!onort }}
+        class={{ zeile: true, bedienbar: !!onort }}
         onpointerdown={onauswahl && druecke}
         onpointermove={onort && ((e) => { if (!rahmen) onort(ortVon(e, z)); })}
         onpointerleave={onort && (() => onort(null))}
@@ -181,7 +199,7 @@
 <style>
   .rolle { overflow-x: auto; }
   .blatt { position: relative; }
-  svg { display: block; width: 100%; fill: currentColor; stroke: none; }
+  .zeile { display: block; fill: currentColor; stroke: none; }
   line, .ring { stroke: currentColor; }
   .ring { fill: none; stroke-width: 1.4; }
   .bedienbar { cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }

@@ -95,8 +95,8 @@ const leseTaktart = (w: unknown, wo: string): Taktart => {
   return [ganzzahl(art[0], `${wo}, Zähler`, 1, 16), eines(art[1] as number, `${wo}, Nenner`, NENNER)];
 };
 
-/** Das Zeichen für zwei Takte steht auf dem Taktstrich in der Mitte, darum müssen beide in derselben Zeile stehen. */
-export const passtWiederholung = ({ takt, takte }: Wiederholung) => takt > takte && (takte === 1 || takt % TAKTE_PRO_ZEILE !== 0);
+/** Davor müssen genug Takte stehen. */
+export const passtWiederholung = ({ takt, takte }: Wiederholung) => takt > takte;
 
 export const wiederholungBei = (beat: Beat, takt: number) =>
   beat.wiederholungen.find((w) => takt >= w.takt && takt < w.takt + w.takte);
