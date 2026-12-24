@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fuegeEin, kopiere, loescheNoten, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fuegeEin, kopiere, loescheNoten, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
 import { geometrie, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
@@ -151,6 +151,51 @@ describe('Kopieren und Einfügen', () => {
   it('rastet auf der gewählten Notenlänge ein', () => {
     const wo = (ticks: number) => einrasten(beat([]), { takt: 1, ticks }, { wert: 24, art: 'gerade' });
     expect([-9, 10, 13, 500].map(wo)).toEqual([0, 0, 24, 168]);
+  });
+});
+
+describe('Akzente und Kringel', () => {
+  const erste = (b: Beat, instrument: string) => b.noten.find((n) => n.instrument === instrument)!;
+  const rechts = (b: Beat, instrument: string) => wechsleAkzent(b, erste(b, instrument));
+
+  it('Rechtsklick geht ohne → laut → leise → ohne', () => {
+    const start = beat([N('snare', '1/4'), N('snare', '1/2')]);
+    let b = start;
+    const folge = [1, 2, 3].map(() => { b = rechts(b, 'snare'); return erste(b, 'snare').akzent; });
+    expect(folge).toEqual(['laut', 'leise', undefined]);
+    expect(b).toEqual(start);
+    expect(rechts(start, 'snare').noten[1]).toEqual(start.noten[1]);
+  });
+  it('ein Akkord bekommt nur ein ^', () => {
+    const b = rechts(rechts(beat([N('hihat', '0'), N('snare', '0'), N('kick', '0')]), 'hihat'), 'snare');
+    expect(b.noten.map((n) => n.akzent)).toEqual(['laut', 'leise', undefined]);
+    expect(erste(rechts(b, 'kick'), 'kick').akzent).toBe('laut');
+  });
+  it('überlebt Datei, Instrumentwechsel und Kopieren', () => {
+    const b = rechts(beat([N('snare', '1/4')]), 'snare');
+    expect(leseBeat(JSON.parse(schreibeBeat(b)))).toEqual(b);
+    expect(wechsleNote(b, b.noten[0]).noten[0].akzent).toBe('laut');
+    const r = fuegeEin(b, kopiere(b, b.noten), 1, ausBruch('1/2'));
+    expect(typeof r === 'string' ? r : r.noten[0].akzent).toBe('laut');
+    expect(() => leseBeat(JSON.parse(schreibeBeat(b).replace('"laut"', '"x"')))).toThrow(/akzent/);
+  });
+  it('stehen ausserhalb der Balken, die Triolenziffer noch weiter draussen', () => {
+    const muster = ['0', '1/12', '1/6'].map((s) => ({ ...N('hihat-offen', s, '1/12'), akzent: 'laut' as const }));
+    const el = elemente(beat(muster));
+    const balkenOben = Math.min(...balken(beat(muster)).map((e) => e.y));
+    const kreise = el.flatMap((e) => (e.art === 'kreis' ? [e.y + e.r] : []));
+    const dach = el.flatMap((e) => (e.art === 'strich' ? [e.y] : []));
+    const ziffer = el.find((e) => e.teil === 'triole' && e.art === 'glyph') as Element & { art: 'glyph' };
+    expect(kreise).toHaveLength(3);
+    expect(Math.max(...kreise)).toBeLessThan(balkenOben);
+    expect(dach).toHaveLength(3);
+    expect(Math.max(...dach) + 1.1).toBeLessThan(Math.min(...kreise) - 0.72);
+    expect(ziffer.y).toBeLessThan(Math.min(...dach));
+  });
+  it('bei den Füssen unten', () => {
+    const b = beat([{ ...N('kick', '0', '1/16'), akzent: 'laut' }, N('kick', '1/16', '1/16')]);
+    const dach = elemente(b).find((e) => e.art === 'strich') as Element & { art: 'strich' };
+    expect(dach.y - 1.1).toBeGreaterThan(Math.max(...balken(b).map((e) => e.y + e.h)));
   });
 });
 

@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { fuegeEin, instrumentVon, kopiere, loescheNoten, loescheWiederholungen, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
+  import { fuegeEin, instrumentVon, kopiere, loescheNoten, loescheWiederholungen, naechsterAkzent, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
   import { schreibeBeat, wiederholungBei, type Beat, type Key } from '../lib/modell.ts';
@@ -87,10 +87,11 @@
     if (fuegtEin) return typeof einfuegung === 'string' ? einfuegung : `⌘V oder Klick: ${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} einfügen`;
     if (anzahl) return `${anzahl} ausgewählt. ⌘C kopiert, ⌘V fügt bei der Maus ein (⌘ halten zeigt die Vorschau), die Löschtaste entfernt, Esc hebt die Auswahl auf.`;
     if (wiederholungHier) return 'Wiederholung. Rechtsklick löscht sie.';
-    if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick löscht sie. Ziehen wählt mehrere aus.';
+    if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick setzt einen Akzent. Ziehen wählt mehrere aus.';
     if ('neu' in getroffen) return `Klick: ${instrumentVon(beat.key, getroffen.neu.instrument)!.name} setzen`;
     const n = naechstesInstrument(beat, getroffen.treffer);
-    return `${instrumentVon(beat.key, getroffen.treffer.instrument)!.name}. Klick: ${n ? `zu ${n.name} wechseln` : 'löschen'}. Rechtsklick: löschen`;
+    const akzent = { laut: '^ für laut', leise: '( ) für leise' }[naechsterAkzent(beat, getroffen.treffer)!] ?? 'ohne Akzent';
+    return `${instrumentVon(beat.key, getroffen.treffer.instrument)!.name}. Klick: ${n ? `zu ${n.name} wechseln` : 'löschen'}. Rechtsklick: ${akzent}. Alt-Klick: löschen`;
   });
 
   function aendere(neu: Beat | null) {
@@ -127,6 +128,11 @@
   function loeschen() {
     if (!beat) return;
     if (treffer) aendere(loescheNoten(beat, [treffer]));
+    else if (wiederholungHier) aendere(loescheWiederholungen(beat, [wiederholungHier]));
+  }
+  function rechtsklick() {
+    if (!beat) return;
+    if (getroffen && 'treffer' in getroffen) aendere(wechsleAkzent(beat, getroffen.treffer));
     else if (wiederholungHier) aendere(loescheWiederholungen(beat, [wiederholungHier]));
   }
   function loescheAuswahl() {
@@ -270,7 +276,7 @@
 
   <p class="hinweis" aria-live="off">{hinweis}</p>
   <Notenbild {beat} fest proZeile={PRO_ZEILE} {geist} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
-    onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} />
+    onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} onrechtsklick={rechtsklick} />
 
   <label class="notiz">Notiz
     <input bind:value={notiz} maxlength="500" placeholder="Zum Beispiel: Ghost Notes ganz leise" />

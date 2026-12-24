@@ -11,7 +11,7 @@
   import { geometrie, MASS, notenbild, ZEILENBREITE, zeitX, type Element, type Zeile } from '../lib/notenbild.ts';
   import { zaehlung } from '../lib/zeit.ts';
 
-  let { beat, fest = false, proZeile, geist = null, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onauswahl, ontakt }: {
+  let { beat, fest = false, proZeile, geist = null, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, onauswahl, ontakt }: {
     beat: Beat;
     fest?: boolean;
     proZeile?: number;
@@ -27,6 +27,7 @@
     onort?: (ort: Ort | null) => void;
     onsetzen?: () => void;
     onloeschen?: () => void;
+    onrechtsklick?: () => void;
     onauswahl?: (auswahl: Auswahl) => void;
     ontakt?: (takt: number) => void;
   } = $props();
@@ -120,6 +121,8 @@
       <line x1={el.x1 * E} y1={el.y1 * E} x2={el.x2 * E} y2={el.y2 * E} stroke-width={el.dicke * E} class={klasse(el)} />
     {:else if el.art === 'flaeche'}
       <rect x={el.x * E} y={el.y * E} width={el.b * E} height={el.h * E} />
+    {:else if el.art === 'strich'}
+      <path d={el.pfad} transform="translate({el.x * E} {el.y * E})" stroke-width={el.dicke * E} class={['strich', klasse(el)]} />
     {:else}
       <circle cx={el.x * E} cy={el.y * E} r={el.r * E} class={['ring', klasse(el)]} />
     {/if}
@@ -148,7 +151,7 @@
         onpointermove={onort && ((e) => { if (!rahmen) onort(ortVon(e, z)); })}
         onpointerleave={onort && (() => onort(null))}
         onclick={onsetzen && ((e) => klick(e, z))}
-        oncontextmenu={onloeschen && ((e) => { e.preventDefault(); onort?.(ortVon(e, z)); onloeschen(); })}
+        oncontextmenu={onrechtsklick && ((e) => { e.preventDefault(); onort?.(ortVon(e, z)); onrechtsklick(); })}
       >
         {#if ontakt}
           {#each takte(z) as t (t)}
@@ -197,4 +200,5 @@
   .treffer { color: var(--position); }
   .markiert { color: var(--kopf); }
   path.treffer, path.markiert { fill: currentColor; }
+  path.strich { fill: none; stroke: currentColor; }
 </style>

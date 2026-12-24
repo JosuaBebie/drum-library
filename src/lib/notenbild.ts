@@ -25,12 +25,17 @@ const LINIENDICKE = 0.13;
 const HALSDICKE = 0.12;
 const BALKEN = 0.5;
 const BALKENABSTAND = 0.75;
+/** Die Spitze des ^ liegt im Nullpunkt, für die untere Stimme steht es auf dem Kopf. */
+const LAUT = { oben: 'M-5 11L0 0L5 11', unten: 'M-5 -11L0 0L5 -11' };
+const KLAMMER = { links: 'M1 -6.5Q-3.4 0 1 6.5', rechts: 'M-1 -6.5Q3.4 0 -1 6.5' };
 
 export type Element = { note?: Note; wiederholung?: Wiederholung; teil: 'system' | 'note' | 'pause' | 'balken' | 'triole' | 'wiederholung' } & (
   | { art: 'glyph'; glyph: Glyph; x: number; y: number }
   | { art: 'linie'; x1: number; y1: number; x2: number; y2: number; dicke: number }
   | { art: 'flaeche'; x: number; y: number; b: number; h: number }
   | { art: 'kreis'; x: number; y: number; r: number }
+  /** Gezogene Linie, 10 Einheiten = 1 Zwischenraum wie bei den Glyphen. */
+  | { art: 'strich'; x: number; y: number; pfad: string; dicke: number }
 );
 export interface Zeile { ersterTakt: number; takte: number; elemente: Element[]; oben: number; unten: number; breite: number }
 
@@ -115,6 +120,8 @@ interface Akkord extends Ereignis {
   fahnen: number;
   halsX: number;
   halsEnde: number;
+  /** Wo Hals, Balken, Kringel und Akzent aufhören. */
+  rand: number;
 }
 const FAHNEN: Record<number, number> = { 24: 1, 12: 2, 6: 3 };
 
@@ -138,6 +145,7 @@ function zeichneStimme(
         start, dauer, noten: gruppe, x, hoch, tief, wert, punkt, fahnen,
         halsX: auf ? x + W - HALSDICKE / 2 : x + HALSDICKE / 2,
         halsEnde: (auf ? hoch : tief) + r * (HALS + Math.max(0, fahnen - 2) * BALKENABSTAND),
+        rand: 0,
       };
     });
 
@@ -188,13 +196,28 @@ function zeichneStimme(
         raus.push({ art: 'linie', teil: 'note', note, x1: a.x + dx - 0.4, x2: a.x + dx + breite + 0.4, y1: ly, y2: ly, dicke: LINIENDICKE });
       }
       raus.push({ art: 'glyph', teil: 'note', note, glyph, x, y });
-      if (a.punkt) raus.push({ art: 'glyph', teil: 'note', note, glyph: 'punkt', x: a.x + W + versetzt + 0.35, y: linie % 2 === 0 ? y - 0.5 : y });
-      if (instrument.zeichen) {
-        const mx = x + breite / 2, my = a.hoch - 1.15;
-        raus.push({ art: 'kreis', teil: 'note', note, x: mx, y: my, r: 0.36 });
-        if (instrument.zeichen === 'halboffen')
-          raus.push({ art: 'linie', teil: 'note', note, x1: mx - 0.42, y1: my + 0.55, x2: mx + 0.42, y2: my - 0.55, dicke: 0.12 });
+      if (a.punkt) raus.push({ art: 'glyph', teil: 'note', note, glyph: 'punkt', x: a.x + W + versetzt + (a.noten.some((n) => n.note.akzent === 'leise') ? 1 : 0.35), y: linie % 2 === 0 ? y - 0.5 : y });
+      if (note.akzent === 'leise') {
+        raus.push({ art: 'strich', teil: 'note', note, x: x - 0.4, y, pfad: KLAMMER.links, dicke: 0.15 });
+        raus.push({ art: 'strich', teil: 'note', note, x: x + breite + 0.55, y, pfad: KLAMMER.rechts, dicke: 0.15 });
       }
+    }
+    // Kringel und Akzente stehen ausserhalb von Hals und Balken, nie zwischen den Linien.
+    const ende = a.wert >= 192 ? (auf ? a.hoch : a.tief) + r * 0.6 : a.halsEnde;
+    a.rand = auf ? Math.min(-2.2, ende) : Math.max(2.2, ende);
+    const mx = a.x + W / 2;
+    for (const { note, instrument } of sortiert) {
+      if (!instrument.zeichen) continue;
+      const my = a.rand + r * 0.8;
+      raus.push({ art: 'kreis', teil: 'note', note, x: mx, y: my, r: 0.36 });
+      if (instrument.zeichen === 'halboffen')
+        raus.push({ art: 'linie', teil: 'note', note, x1: mx - 0.42, y1: my + 0.55, x2: mx + 0.42, y2: my - 0.55, dicke: 0.12 });
+      a.rand = my + r * 0.43;
+    }
+    const laut = sortiert.find((n) => n.note.akzent === 'laut');
+    if (laut) {
+      a.rand += r * 1.5;
+      raus.push({ art: 'strich', teil: 'note', note: laut.note, x: mx, y: a.rand, pfad: LAUT[stimme], dicke: 0.2 });
     }
     if (a.wert >= 192) continue;
     const { note, instrument } = sortiert[0];
@@ -213,8 +236,8 @@ function zeichneStimme(
     const letzte = Math.max(...einsaetze.filter((s) => s >= f.start && s < f.ende));
     const x1 = zeitX(geo, takt, f.start);
     const x2 = zeitX(geo, takt, letzte) + W;
-    const kante = auf ? Math.min(-2.5, ...drin.map((a) => a.halsEnde)) : Math.max(2.5, ...drin.map((a) => a.halsEnde));
-    const y = kante + r * 1.05;
+    const kante = auf ? Math.min(-2.5, ...drin.map((a) => a.rand)) : Math.max(2.5, ...drin.map((a) => a.rand));
+    const y = kante + r * (drin.some((a) => a.rand !== a.halsEnde) ? 1.4 : 1.05);
     const m = (x1 + x2) / 2;
     raus.push({ art: 'glyph', teil: 'triole', glyph: 'triole', x: m - 0.63, y: y + 0.75 });
     const lueckenlos = drin.reduce((s, a) => s + a.dauer, 0) === f.ende - f.start;
@@ -323,13 +346,17 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
     zeilen.push({ ersterTakt: erster, takte, elemente: el, oben: 0, unten: 0, breite: rechts + 0.3 });
   }
 
-  const [oben, unten] = fest ? festeGrenzen(beat) : grenzen(zeilen.flatMap((z) => z.elemente));
+  let [oben, unten] = grenzen(zeilen.flatMap((z) => z.elemente));
+  if (fest) {
+    const [festOben, festUnten] = festeGrenzen(beat);
+    [oben, unten] = [Math.min(oben, festOben), Math.max(unten, festUnten)];
+  }
   return zeilen.map((z) => ({ ...z, oben, unten }));
 }
 
 function festeGrenzen(beat: Beat): [number, number] {
   const linien = beat.key.instrumente.flatMap((i) => (i.linie === null ? [] : [i.linie]));
-  return [linieY(Math.max(4, ...linien)) - 6.4, linieY(Math.min(-4, ...linien)) + 6.4];
+  return [linieY(Math.max(4, ...linien)) - 6.9, linieY(Math.min(-4, ...linien)) + 6.9];
 }
 
 function grenzen(elemente: Element[]): [number, number] {
@@ -337,6 +364,7 @@ function grenzen(elemente: Element[]): [number, number] {
   for (const e of elemente) {
     const [a, b] = e.art === 'linie' ? [Math.min(e.y1, e.y2), Math.max(e.y1, e.y2)]
       : e.art === 'flaeche' ? [e.y, e.y + e.h]
+        : e.art === 'strich' ? [e.y - 1.1, e.y + 1.1]
         : e.art === 'kreis' ? [e.y - e.r, e.y + e.r]
           : e.teil === 'triole' ? [e.y - 1.5, e.y]
             : e.teil === 'wiederholung' && e.y < 0 ? [e.y - 1.6, e.y] : e.teil === 'pause' ? [e.y - 1.7, e.y + 1.7] : [e.y - 0.7, e.y + 0.7];

@@ -1,4 +1,4 @@
-import { passtWiederholung, wiederholungBei, type Beat, type Instrument, type Key, type Note, type Wiederholung } from './modell.ts';
+import { passtWiederholung, wiederholungBei, type Akzent, type Beat, type Instrument, type Key, type Note, type Wiederholung } from './modell.ts';
 import { schreibe } from './schreibregeln.ts';
 import { taktLaenge, wunschLaenge, type Taktart } from './zeit.ts';
 
@@ -61,6 +61,22 @@ export function wechsleNote(beat: Beat, note: Note): Beat {
   return setzeNote(ohne, { ...note, instrument: naechstes.id }) ?? beat;
 }
 
+/** Ohne → laut → leise → ohne. Trägt der Akkord schon ein ^ von einer anderen Note, geht es gleich zu leise. */
+export function naechsterAkzent(beat: Beat, note: Note): Akzent | undefined {
+  if (note.akzent) return note.akzent === 'laut' ? 'leise' : undefined;
+  const schonLaut = beat.noten.some((n) => n.takt === note.takt && n.start === note.start && n.akzent === 'laut' && stimmeVon(beat, n) === stimmeVon(beat, note));
+  return schonLaut ? 'leise' : 'laut';
+}
+
+export function wechsleAkzent(beat: Beat, note: Note): Beat {
+  const akzent = naechsterAkzent(beat, note);
+  return { ...beat, noten: beat.noten.map((n) => {
+    if (!selbe(n, note)) return n;
+    const { akzent: _, ...ohne } = n;
+    return akzent ? { ...ohne, akzent } : ohne;
+  }) };
+}
+
 /** Neue Takte übernehmen die Taktart des letzten. */
 export function setzeTakte(beat: Beat, takte: number): Beat {
   return {
@@ -73,14 +89,14 @@ export function setzeTakte(beat: Beat, takte: number): Beat {
 }
 
 /** Kopierte Noten: Abstand zur ersten Note in Ticks, damit sie sich an jeder Stelle einfügen lassen. */
-export type Kopie = { instrument: string; abstand: number; lang?: number }[];
+export type Kopie = { instrument: string; abstand: number; lang?: number; akzent?: Akzent }[];
 
 const taktanfang = (beat: Beat, takt: number) => beat.taktarten.slice(0, takt - 1).reduce((s, t) => s + taktLaenge(t), 0);
 
 export function kopiere(beat: Beat, noten: Note[]): Kopie {
   const orte = noten.map((n) => taktanfang(beat, n.takt) + n.start);
   const erste = Math.min(...orte);
-  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}) }));
+  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}), ...(n.akzent ? { akzent: n.akzent } : {}) }));
 }
 
 /**
@@ -91,7 +107,7 @@ export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number):
   if (kopie.some((k) => (instrumentVon(beat.key, k.instrument)?.linie ?? null) === null)) return 'Ein kopiertes Instrument fehlt im Key dieses Beats';
   let ziel = beat;
   const noten: Note[] = [];
-  for (const { instrument, abstand, lang } of kopie) {
+  for (const { instrument, abstand, lang, akzent } of kopie) {
     let t = takt, s = start + abstand;
     for (;; t++) {
       if (t > ziel.takte) ziel = setzeTakte(ziel, t);
@@ -101,7 +117,7 @@ export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number):
     }
     if (wiederholungBei(ziel, t)) return `In Takt ${t} steht eine Wiederholung. Lösch sie zuerst.`;
     const wunsch = lang && wunschLaenge(lang, ziel.taktarten[t - 1]);
-    noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}) });
+    noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}), ...(akzent ? { akzent } : {}) });
   }
   const neu = setzeNoten(ziel, noten);
   return neu ? { beat: neu, noten } : 'Hier lägen Noten zu nah beieinander';
