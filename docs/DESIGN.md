@@ -108,7 +108,9 @@ library/
   System sind erlaubt, dann mit Hilfslinien.
 - `kopf`: `normal`, `kreuz`, `kreis`, `kreuz-kreis`, `dreieck`, `dreieck-leer`, `raute`, `raute-leer`, `schraeg`,
   `schraeg-leer` (wie die Spalten im Aered-Grid).
-- `zeichen`: `offen` (o), `halboffen` (ø) oder `null`. Erweiterbar.
+- `zeichen`: `offen` (o), `halboffen` (ø) oder `null`. Erweiterbar. Es steht ausserhalb des Balkens, bei den Händen
+  darüber, bei den Füssen darunter.
+- `akzent` an einer Note (freiwillig): `laut` (^, ausserhalb des Balkens) oder `leise` (Klammern um den Kopf).
 - `stimme`: `oben` (Hände, Hals nach oben) oder `unten` (Füsse, Hals nach unten). Das ist nötig für Balken und
   Pausen. Standard: Kick und Hi-hat-Pedal unten, alles andere oben.
 - `id` bleibt fest, auch wenn der Name geändert wird. Beats verweisen auf die `id`.
@@ -205,7 +207,8 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **Klick auf eine leere Stelle:** Setzt das erste Instrument des Keys auf dieser Linie.
 - **Klick auf eine bestehende Note:** Wechselt zum nächsten Instrument auf derselben Linie, z. B.
   Snare → Rimshot → Cross Stick. Nach dem letzten wird die Note gelöscht.
-- **Rechtsklick (oder Alt-Klick):** Löscht die Note sofort.
+- **Rechtsklick auf eine Note:** Setzt einen Akzent: `^` für laut, dann `( )` für leise, dann wieder ohne.
+- **Alt-Klick:** Löscht die Note sofort.
 - **Rückgängig/Wiederherstellen:** ⌘Z / ⇧⌘Z.
 - **Auswahl:** Ziehen mit der linken Maustaste wählt Noten und Wiederholungen aus, die Löschtaste entfernt sie, Esc
   oder ein Klick hebt die Auswahl auf.

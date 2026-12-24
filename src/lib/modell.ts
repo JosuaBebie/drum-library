@@ -2,12 +2,14 @@ import { alsBruch, ausBruch, gleicheTaktart, taktLaenge, wunschLaenge, type Takt
 
 export const KOEPFE = ['normal', 'schraeg', 'kreuz', 'kreis', 'kreuz-kreis', 'dreieck', 'dreieck-leer', 'raute', 'raute-leer'] as const;
 export const ZEICHEN = ['offen', 'halboffen'] as const;
+export const AKZENTE = ['laut', 'leise'] as const;
 export const NENNER = [2, 4, 8, 16];
 export const LINIE_MAX = 7;
 export const TAKTE_PRO_ZEILE = 4;
 
 export type Kopf = (typeof KOEPFE)[number];
 export type Zeichen = (typeof ZEICHEN)[number];
+export type Akzent = (typeof AKZENTE)[number];
 export type Stimme = 'oben' | 'unten';
 
 export interface Instrument {
@@ -27,6 +29,8 @@ export interface Note {
   start: number;
   /** Nur für Noten, die ausdrücklich länger als eine Zählzeit klingen sollen (Halbe, Ganze). In der Datei «dauer». */
   lang?: number;
+  /** laut = ^ ausserhalb des Balkens, leise = Klammern um den Kopf (Ghost Note). */
+  akzent?: Akzent;
 }
 /** Wiederholungszeichen: Die `takte` Takte ab `takt` spielen dasselbe wie die `takte` Takte davor. */
 export interface Wiederholung { takt: number; takte: 1 | 2 }
@@ -133,7 +137,8 @@ export function leseBeat(daten: unknown): Beat {
     if (note.start >= taktLaenge(taktarten[note.takt - 1])) throw new Error(`${hier}: start liegt ausserhalb des Takts`);
     // Ältere Dateien haben bei jeder Note eine dauer. Was in eine Zählzeit passt, ergibt sich heute aus den Regeln.
     const lang = r.dauer === undefined ? undefined : wunschLaenge(ausBruch(text(r.dauer, `${hier}, dauer`)), taktarten[note.takt - 1]);
-    return lang ? { ...note, lang } : note;
+    const akzent = r.akzent === undefined ? undefined : eines(r.akzent, `${hier}, akzent`, AKZENTE);
+    return { ...note, ...(lang ? { lang } : {}), ...(akzent ? { akzent } : {}) };
   });
   return { format: 1, titel: text(roh.titel, 'titel'), taktarten, takte, wiederholungen, key, noten, notiz: roh.notiz === undefined ? '' : text(roh.notiz, 'notiz') };
 }
@@ -149,7 +154,7 @@ export function schreibeKey(key: Key, einzug = ''): string {
 export function schreibeBeat(b: Beat): string {
   const noten = [...b.noten]
     .sort((x, y) => x.takt - y.takt || x.start - y.start)
-    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}) }));
+    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}), ...(n.akzent ? { akzent: n.akzent } : {}) }));
   const gleich = b.taktarten.every((t) => gleicheTaktart(t, b.taktarten[0]));
   return `{
   "format": 1,
