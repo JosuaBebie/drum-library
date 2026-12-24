@@ -64,7 +64,8 @@ async function pruefeAntwort(r: Response) {
   const text = await r.json().then((j) => j.fehler as string, () => (r.status === 404 ? 'Die Datei gibt es nicht' : `Fehler ${r.status}`));
   throw new Error(text);
 }
-const holeJson = async (url: string) => (await pruefeAntwort(await fetch(url))).json();
+// no-cache: GitHub Pages lässt Dateien 10 Minuten im Browser liegen. Nachfragen kostet fast nichts und zeigt Neues sofort.
+const holeJson = async (url: string) => (await pruefeAntwort(await fetch(url, { cache: 'no-cache' }))).json();
 
 export async function ladeBaum() {
   try {
