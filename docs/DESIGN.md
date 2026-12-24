@@ -218,7 +218,9 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
   diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
 - **Wiederholung (1 oder 2 Takte):** Sie kommt immer hinter den letzten Takt. Vorhandene Takte bleiben, auch
-  leere. Zwei Takte müssen in der Übersicht in derselben Zeile stehen, der Editor bricht dafür notfalls früher um. Rechtsklick löscht.
+  leere. Zwei Takte bleiben immer in derselben Zeile, die dafür notfalls früher umbricht. Rechtsklick löscht.
+- **Leiste:** Sie steht über der Zeile mit dem gewählten Takt. Beim Wechsel bleibt die angeklickte Zeile unter der Maus.
+- **Takte:** «+» fügt nach dem gewählten Takt einen leeren ein, «−» entfernt den letzten.
 - **Zählzahlen:** Unter den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
   Positionen ohne eigene Silbe, etwa 32tel dazwischen, zeigen einen Punkt.
 - **Löschen hinterlässt keine Spur:** Danach sieht alles aus, als wäre die Note nie da gewesen.

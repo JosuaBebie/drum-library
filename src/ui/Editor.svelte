@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { fuegeEin, instrumentVon, kopiere, loescheNoten, loescheWiederholungen, naechsterAkzent, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
+  import { fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheWiederholungen, naechsterAkzent, naechstesInstrument, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
   import { schreibeBeat, wiederholungBei, type Beat, type Key } from '../lib/modell.ts';
@@ -157,7 +157,7 @@
     if (!beat) return;
     const neu = setzeWiederholung(beat, takte);
     if (neu) aendere(neu);
-    else melde(beat.takte < 2 ? 'Davor braucht es zwei Takte' : 'In der Übersicht läge das Zeichen auf dem Zeilenumbruch. Häng zuerst einen Takt an.', true);
+    else melde('Davor braucht es zwei Takte', true);
   }
 
   async function speichern() {
@@ -206,59 +206,65 @@
 
 <a class="leise zurueck" href={link('ordner', elternpfad(pfad))}>Zurück zu {elternpfad(pfad).split('/').at(-1) || 'Alle Kapitel'}</a>
 
+{#snippet werkzeug()}
+  {#if beat}
+    <div class="leiste">
+      <div class="gruppe" role="group" aria-label="Notenlänge">
+        {#each GRUNDWERTE as wert (wert)}
+          <button class="note" aria-pressed={raster.wert === wert} aria-label={NAMEN[wert]} title={NAMEN[wert]} onclick={() => waehleWert(wert)}>
+            <Symbol glyph={`knopf${wert}` as Glyph} hoehe={34} box="-4 -43 32 52" />
+          </button>
+        {/each}
+      </div>
+      <div class="gruppe" role="group" aria-label="Zusatz">
+        <button class="note" aria-pressed={raster.art === 'punkt'} disabled={!artMoeglich('punkt', raster.wert)} aria-label="Punktiert" title="Punktiert" onclick={() => schalte('punkt')}>
+          <svg viewBox="-4 -43 32 52" height="34" aria-hidden="true"><circle cx="12" cy="-10" r="4" fill="currentColor" /></svg>
+        </button>
+        <button class="note" aria-pressed={raster.art === 'triole'} disabled={!artMoeglich('triole', raster.wert)} aria-label="Triole" title="Triole" onclick={() => schalte('triole')}>
+          <Symbol glyph="triole" hoehe={24} box="-3 -18 18 21" />
+        </button>
+      </div>
+      <div class="gruppe">
+        <label title={wiederholt ? 'Eine Wiederholung hat die Taktart ihres Originals' : undefined}>Taktart Takt {takt}
+          <select value={taktart} disabled={!!wiederholt}
+            onchange={(e) => aendere(setzeTaktart(beat!, [takt], e.currentTarget.value.split('/').map(Number) as Taktart))}>
+            {#each new Set([...TAKTARTEN, taktart]) as t (t)}<option>{t}</option>{/each}
+          </select>
+        </label>
+        {#if gemischt}
+          <button onclick={() => aendere(setzeTaktart(beat!, beat!.taktarten.map((_, i) => i + 1), beat!.taktarten[takt - 1]))}>Alle Takte {taktart}</button>
+        {/if}
+      </div>
+      <div class="gruppe" role="group" aria-label="Anzahl Takte">
+        <button onclick={() => aendere(setzeTakte(beat!, beat!.takte - 1))} disabled={beat.takte <= 1} aria-label="Letzten Takt entfernen" title="Letzten Takt entfernen">−</button>
+        <span class="takte">{beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}</span>
+        <button onclick={() => aendere(fuegeTaktEin(beat!, takt))} aria-label="Takt nach Takt {takt} einfügen" title="Takt nach Takt {takt} einfügen">+</button>
+      </div>
+      <div class="gruppe" role="group" aria-label="Wiederholung">
+        <button class="note" aria-label="1 Takt wiederholen" title="1 Takt wiederholen" onclick={() => wiederhole(1)}>
+          <Symbol glyph="wiederholung1" hoehe={24} box="-2 -13 25 26" />
+        </button>
+        <button class="note" aria-label="2 Takte wiederholen" title="2 Takte wiederholen" onclick={() => wiederhole(2)}>
+          <Symbol glyph="wiederholung2" hoehe={24} box="-2 -13 34.5 26" />
+        </button>
+      </div>
+      <div class="gruppe">
+        <button onclick={rueckgaengig} disabled={!zurueck.length} title="⌘Z">Rückgängig</button>
+        <button onclick={wiederherstellen} disabled={!vor.length} title="⇧⌘Z">Wiederherstellen</button>
+      </div>
+    </div>
+    <p class="hinweis" aria-live="off">{hinweis}</p>
+  {/if}
+{/snippet}
+
 {#if fehler}
   <h1>Dieser Beat lässt sich nicht öffnen</h1>
   <p>{fehler}</p>
 {:else if beat && haupt}
+<div class={{ editor: true, lang: beat.takte > PRO_ZEILE }}>
   <div class="oben">
     <input class="titel" bind:value={titel} aria-label="Titel" maxlength="100" />
     <button class="haupt" disabled={!geaendert || speichert} onclick={speichern}>Speichern</button>
-  </div>
-
-  <div class="leiste">
-    <div class="gruppe" role="group" aria-label="Notenlänge">
-      {#each GRUNDWERTE as wert (wert)}
-        <button class="note" aria-pressed={raster.wert === wert} aria-label={NAMEN[wert]} title={NAMEN[wert]} onclick={() => waehleWert(wert)}>
-          <Symbol glyph={`knopf${wert}` as Glyph} hoehe={34} box="-4 -43 32 52" />
-        </button>
-      {/each}
-    </div>
-    <div class="gruppe" role="group" aria-label="Zusatz">
-      <button class="note" aria-pressed={raster.art === 'punkt'} disabled={!artMoeglich('punkt', raster.wert)} aria-label="Punktiert" title="Punktiert" onclick={() => schalte('punkt')}>
-        <svg viewBox="-4 -43 32 52" height="34" aria-hidden="true"><circle cx="12" cy="-10" r="4" fill="currentColor" /></svg>
-      </button>
-      <button class="note" aria-pressed={raster.art === 'triole'} disabled={!artMoeglich('triole', raster.wert)} aria-label="Triole" title="Triole" onclick={() => schalte('triole')}>
-        <Symbol glyph="triole" hoehe={24} box="-3 -18 18 21" />
-      </button>
-    </div>
-    <div class="gruppe">
-      <label title={wiederholt ? 'Eine Wiederholung hat die Taktart ihres Originals' : undefined}>Taktart Takt {takt}
-        <select value={taktart} disabled={!!wiederholt}
-          onchange={(e) => aendere(setzeTaktart(beat!, [takt], e.currentTarget.value.split('/').map(Number) as Taktart))}>
-          {#each new Set([...TAKTARTEN, taktart]) as t (t)}<option>{t}</option>{/each}
-        </select>
-      </label>
-      {#if gemischt}
-        <button onclick={() => aendere(setzeTaktart(beat!, beat!.taktarten.map((_, i) => i + 1), beat!.taktarten[takt - 1]))}>Alle Takte {taktart}</button>
-      {/if}
-    </div>
-    <div class="gruppe" role="group" aria-label="Anzahl Takte">
-      <button onclick={() => aendere(setzeTakte(beat!, beat!.takte - 1))} disabled={beat.takte <= 1} aria-label="Letzten Takt entfernen">−</button>
-      <span class="takte">{beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}</span>
-      <button onclick={() => aendere(setzeTakte(beat!, beat!.takte + 1))} aria-label="Takt anhängen">+</button>
-    </div>
-    <div class="gruppe" role="group" aria-label="Wiederholung">
-      <button class="note" aria-label="1 Takt wiederholen" title="1 Takt wiederholen" onclick={() => wiederhole(1)}>
-        <Symbol glyph="wiederholung1" hoehe={24} box="-2 -13 25 26" />
-      </button>
-      <button class="note" aria-label="2 Takte wiederholen" title="2 Takte wiederholen" onclick={() => wiederhole(2)}>
-        <Symbol glyph="wiederholung2" hoehe={24} box="-2 -13 34.5 26" />
-      </button>
-    </div>
-    <div class="gruppe">
-      <button onclick={rueckgaengig} disabled={!zurueck.length} title="⌘Z">Rückgängig</button>
-      <button onclick={wiederherstellen} disabled={!vor.length} title="⇧⌘Z">Wiederherstellen</button>
-    </div>
   </div>
 
   {#if abweichend || fehlende.length}
@@ -274,8 +280,7 @@
     </div>
   {/if}
 
-  <p class="hinweis" aria-live="off">{hinweis}</p>
-  <Notenbild {beat} fest proZeile={PRO_ZEILE} {geist} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
+  <Notenbild {beat} fest leiste={werkzeug} proZeile={PRO_ZEILE} {geist} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
     onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} onrechtsklick={rechtsklick} />
 
   <label class="notiz">Notiz
@@ -286,9 +291,13 @@
     <KeyVergleich {beat} neu={uebernehmeKey(beat, haupt)} markiert={sichtbarGeaendert(beat, haupt)}
       onfertig={(ja) => { vergleich = false; if (ja) aendere(uebernehmeKey(beat!, haupt!)); }} />
   {/if}
+</div>
 {/if}
 
 <style>
+  /* Notenbild.svelte hält die Zeile beim Taktwechsel selbst fest. Dafür braucht es unten etwas Platz zum Scrollen. */
+  .editor { overflow-anchor: none; }
+  .lang { min-height: calc(100vh + 6rem); }
   .zurueck { display: inline-block; margin: 0 0 0.8rem -0.3rem; }
   .oben { display: flex; gap: 1rem; align-items: center; }
   .titel { flex: 1; min-width: 0; padding: 0.1rem 0.4rem; margin-left: -0.4rem; border-color: transparent; font-size: 2.1rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
@@ -301,7 +310,8 @@
   .leiste label { display: flex; align-items: center; gap: 0.5rem; }
   .abweichung { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin-top: 0.8rem; padding-left: 0.8rem; border-left: 4px solid var(--kopf); font-size: 0.93rem; }
   .abweichung button { min-height: 2rem; }
-  .hinweis { margin: 1rem 0 0; color: var(--grau); font-size: 0.93rem; }
+  /* Immer eine Zeile, sonst springen die Noten beim Hovern. */
+  .hinweis { margin: 0.6rem 0 0.3rem; color: var(--grau); font-size: 0.93rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .notiz { display: grid; gap: 0.3rem; max-width: 40rem; margin-top: 1rem; color: var(--grau); }
   .notiz input { color: var(--tinte); }
 </style>
