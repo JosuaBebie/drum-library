@@ -139,6 +139,15 @@ describe('Kopieren und Einfügen', () => {
     expect(fuegeEin(eng, [{ instrument: 'hihat', abstand: 0 }], 1, 47)).toMatch(/zu nah/);
     expect(fuegeEin(eng, [{ instrument: 'splash', abstand: 0 }], 1, 0)).toMatch(/fehlt im Key/);
   });
+  it('zeigt in der Vorschau genau die neuen Noten, so lang wie nachher', () => {
+    const b = beat([N('snare', '3/16')]);
+    const r = fuegeEin(b, [{ instrument: 'hihat', abstand: 0 }, { instrument: 'hihat', abstand: 12 }], 1, 0);
+    if (typeof r === 'string') throw new Error(r);
+    const vorschau = notenbild(r.beat, { nur: r.noten }).flatMap((z) => z.elemente);
+    expect(vorschau.every((e) => e.teil === 'balken' || r.noten.some((n) => n.start === e.note?.start && n.instrument === e.note.instrument))).toBe(true);
+    const koepfe = (el: Element[]) => el.filter((e) => e.art === 'glyph' && e.note?.instrument === 'hihat');
+    expect(koepfe(vorschau)).toEqual(koepfe(elemente(r.beat)));
+  });
   it('rastet auf der gewählten Notenlänge ein', () => {
     const wo = (ticks: number) => einrasten(beat([]), { takt: 1, ticks }, { wert: 24, art: 'gerade' });
     expect([-9, 10, 13, 500].map(wo)).toEqual([0, 0, 24, 168]);

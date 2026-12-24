@@ -5,17 +5,18 @@
 </script>
 
 <script lang="ts">
+  import { selbe } from '../lib/bearbeiten.ts';
   import { GLYPHEN } from '../lib/glyphen.ts';
   import type { Beat, Note, Wiederholung } from '../lib/modell.ts';
   import { geometrie, MASS, notenbild, ZEILENBREITE, zeitX, type Element, type Zeile } from '../lib/notenbild.ts';
   import { zaehlung } from '../lib/zeit.ts';
 
-  let { beat, fest = false, proZeile, geist = null, geistDauer, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onauswahl, ontakt }: {
+  let { beat, fest = false, proZeile, geist = null, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onauswahl, ontakt }: {
     beat: Beat;
     fest?: boolean;
     proZeile?: number;
-    geist?: Beat | null;
-    geistDauer?: number;
+    /** Vorschau: der Beat, wie er danach wäre, und die Noten, die neu dazukämen. */
+    geist?: { beat: Beat; noten: Note[] } | null;
     treffer?: Note | null;
     markiert?: Set<string>;
     auswahl?: Auswahl;
@@ -31,7 +32,7 @@
   } = $props();
 
   const zeilen = $derived(notenbild(beat, { fest, proZeile }));
-  const geister = $derived(geist ? notenbild(geist, { fest, proZeile, nurNoten: true, dauer: geistDauer }) : []);
+  const geister = $derived(geist ? notenbild(geist.beat, { fest, proZeile, nur: geist.noten }) : []);
   // Im Editor wird auf die vorhandenen Takte zugeschnitten und vergrössert, damit sich die Linien gut treffen lassen.
   const breite = $derived(Math.max(...zeilen.map((z) => z.breite)));
   // Sonst sind alle Takte in der ganzen Library gleich breit: ein Viertel der Zeile, auf kleinen Bildschirmen
@@ -102,7 +103,6 @@
     if (e.altKey) onloeschen?.(); else onsetzen?.();
   }
 
-  const selbe = (a: Note, b: Note) => a.instrument === b.instrument && a.takt === b.takt && a.start === b.start;
   const klasse = (el: Element) => {
     if (el.wiederholung) return auswahl?.wiederholungen.some((w) => w.takt === el.wiederholung!.takt) ? 'treffer' : undefined;
     if (!el.note) return undefined;
@@ -161,7 +161,7 @@
             {#each takte(z).filter((t) => !istWiederholung(t)) as t (t)}
               {#each zaehlung(beat.taktarten[t - 1], schritt) as { start, text } (start)}
                 <text x={(zeitX(geo, t, start) + MASS.kopfbreite / 2) * E} y={(z.unten + 0.9) * E}
-                  class={{ schlag: /\d/.test(text), hier: geist?.noten[0]?.takt === t && geist.noten[0].start === start }}>{text}</text>
+                  class={{ schlag: /\d/.test(text), hier: geist?.noten.some((n) => n.takt === t && n.start === start) }}>{text}</text>
               {/each}
             {/each}
           </g>

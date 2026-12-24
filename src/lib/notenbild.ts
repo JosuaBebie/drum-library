@@ -1,4 +1,4 @@
-import { instrumentVon, ordne } from './bearbeiten.ts';
+import { instrumentVon, ordne, selbe } from './bearbeiten.ts';
 import { GLYPHEN, type Glyph } from './glyphen.ts';
 import { TAKTE_PRO_ZEILE, wiederholungBei, type Beat, type Instrument, type Kopf, type Note, type Stimme, type Wiederholung } from './modell.ts';
 import { balkengruppen, schreibe, type Ereignis, type Fenster } from './schreibregeln.ts';
@@ -236,13 +236,11 @@ export interface Optionen {
   proZeile?: number;
   /** Feste Zeilenhöhe aus dem Key statt aus dem Inhalt, damit im Editor beim Setzen nichts springt. */
   fest?: boolean;
-  /** Nur die Noten, ohne System und Pausen (für die Vorschau beim Hovern). */
-  nurNoten?: boolean;
-  /** Erzwingt die Länge aller Noten: Die Vorschau zeigt eine Note so, wie sie im ganzen Takt aussehen wird. */
-  dauer?: number;
+  /** Zeichnet nur diese Noten, ohne System und Pausen, aber so lang wie im ganzen Beat (für die Vorschau beim Hovern). */
+  nur?: Note[];
 }
 
-export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nurNoten = false, dauer }: Optionen = {}): Zeile[] {
+export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nur }: Optionen = {}): Zeile[] {
   const beat = ordne(eingabe);
   const alle = beat.noten.flatMap((note) => {
     const instrument = instrumentVon(beat.key, note.instrument);
@@ -260,7 +258,7 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
     const system = (x1: number, y1: number, x2: number, y2: number, dicke: number) =>
       el.push({ art: 'linie', teil: 'system', x1, y1, x2, y2, dicke });
 
-    if (!nurNoten) {
+    if (!nur) {
       for (let y = -2; y <= 2; y++) system(0, y, rechts, y, LINIENDICKE);
       el.push({ art: 'glyph', teil: 'system', glyph: 'schluessel', x: 0.7, y: 0 });
       for (let takt = erster; takt < erster + takte; takt++) {
@@ -283,8 +281,8 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
 
     for (let takt = erster; takt < erster + takte; takt++) {
       const noten = proTakt.get(takt) ?? [];
-      const oben = noten.filter((n) => n.instrument.stimme === 'oben');
-      const unten = noten.filter((n) => n.instrument.stimme === 'unten');
+      let oben = noten.filter((n) => n.instrument.stimme === 'oben');
+      let unten = noten.filter((n) => n.instrument.stimme === 'unten');
       const teil: Element[] = [];
       const { links, rechts: strich } = geo.takte[takt - 1];
       const wiederholung = wiederholungBei(beat, takt);
@@ -301,7 +299,12 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
         const art = beat.taktarten[takt - 1];
         const einsaetzeVon = (stimme: typeof noten) => stimme.map(({ note }) => ({ start: note.start, lang: note.lang }));
         const schrift = schreibe(einsaetzeVon(oben), einsaetzeVon(unten), art);
-        if (dauer) for (const e of [...schrift.oben, ...schrift.unten]) e.dauer = dauer;
+        if (nur) {
+          const gezeigt = (stimme: typeof noten) => stimme.filter(({ note }) => nur.some((n) => selbe(n, note)));
+          [oben, unten] = [gezeigt(oben), gezeigt(unten)];
+          schrift.oben = schrift.oben.filter((e) => oben.some((n) => n.note.start === e.start));
+          schrift.unten = schrift.unten.filter((e) => unten.some((n) => n.note.start === e.start));
+        }
         const einsaetze = [...schrift.oben, ...schrift.unten, ...schrift.pausen].map((e) => e.start);
 
         if (oben.length) zeichneStimme(teil, geo, art, takt, 'oben', oben, schrift.oben, schrift.triolenOben, schrift.triolenOben, einsaetze, () => 0);
@@ -315,7 +318,7 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
           if (punkt) teil.push({ art: 'glyph', teil: 'pause', glyph: 'punkt', x: x + 1.4, y: -0.5 });
         }
       }
-      el.push(...(nurNoten ? teil.filter((e) => e.teil === 'note') : teil));
+      el.push(...(nur ? teil.filter((e) => e.teil === 'note' || e.teil === 'balken') : teil));
     }
     zeilen.push({ ersterTakt: erster, takte, elemente: el, oben: 0, unten: 0, breite: rechts + 0.3 });
   }
