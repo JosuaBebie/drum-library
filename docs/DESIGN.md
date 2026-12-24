@@ -211,7 +211,7 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
   oder ein Klick hebt die Auswahl auf.
 - **Kopieren:** ⌘C kopiert die ausgewählten Noten, ⌘V fügt sie dort ein, wohin die Maus zeigt: Die erste Note rastet
   auf der gewählten Notenlänge ein, der Rest behält seinen Abstand. Vorhandene Noten bleiben, fehlende Takte kommen
-  dazu. Das geht auch von einem Beat in einen anderen. Wiederholungszeichen werden nicht mitkopiert.
+  dazu. Solange ⌘ gedrückt ist, zeigt eine Vorschau das Ergebnis, auch ein Klick fügt dann ein. Das geht auch von einem Beat in einen anderen. Wiederholungszeichen werden nicht mitkopiert.
 - **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
   diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
 - **Wiederholung (1 oder 2 Takte):** Sie kommt immer hinter den letzten Takt. Vorhandene Takte bleiben, auch

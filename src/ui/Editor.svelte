@@ -1,6 +1,6 @@
 <script lang="ts" module>
   // Ausserhalb der Komponente, damit sich Kopiertes auch in einen anderen Beat einfügen lässt.
-  let kopie: Kopie = [];
+  let kopie = $state.raw<Kopie>([]);
 </script>
 
 <script lang="ts">
@@ -59,10 +59,21 @@
 
   const anzahl = $derived(auswahl.noten.length + auswahl.wiederholungen.length);
   const getroffen = $derived(beat && ort ? ziel(beat, ort, raster, PRO_ZEILE) : null);
-  const treffer = $derived(getroffen && 'treffer' in getroffen ? getroffen.treffer : null);
+  // Solange ⌘ gedrückt ist, zeigt die Vorschau statt einer neuen Note das Kopierte.
+  let befehl = $state(false);
+  const einfuegung = $derived(beat && ort && kopie.length
+    ? fuegeEin(beat, kopie, ort.takt, getroffen && 'treffer' in getroffen ? getroffen.treffer.start : einrasten(beat, ort, raster)) : null);
+  const fuegtEin = $derived(befehl && !!einfuegung);
+  const treffer = $derived(!fuegtEin && getroffen && 'treffer' in getroffen ? getroffen.treffer : null);
   // Mit einer Auswahl setzt ein Klick keine Note, also gibt es auch keine Vorschau.
-  const geist = $derived(beat && !anzahl && getroffen && 'neu' in getroffen ? { ...beat, noten: [getroffen.neu] } : null);
-  const geistDauer = $derived(getroffen && 'neu' in getroffen ? getroffen.dauer : undefined);
+  const geist = $derived.by(() => {
+    if (fuegtEin) {
+      // Gleich nach dem Einfügen stehen die Noten schon da.
+      if (!einfuegung || typeof einfuegung === 'string' || einfuegung.beat.noten.length === beat!.noten.length) return null;
+      return einfuegung;
+    }
+    return !anzahl && getroffen && 'neu' in getroffen ? { beat: getroffen.danach, noten: [getroffen.neu] } : null;
+  });
   const abweichend = $derived(!!beat && !!haupt && weichtAb(beat, haupt));
   const fehlende = $derived(beat && haupt ? verwaist(beat, haupt) : []);
 
@@ -73,7 +84,8 @@
   const wiederholungHier = $derived(beat && ort ? wiederholungBei(beat, ort.takt) : undefined);
 
   const hinweis = $derived.by(() => {
-    if (anzahl) return `${anzahl} ausgewählt. ⌘C kopiert, ⌘V fügt bei der Maus ein, die Löschtaste entfernt, Esc hebt die Auswahl auf.`;
+    if (fuegtEin) return typeof einfuegung === 'string' ? einfuegung : `⌘V oder Klick: ${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} einfügen`;
+    if (anzahl) return `${anzahl} ausgewählt. ⌘C kopiert, ⌘V fügt bei der Maus ein (⌘ halten zeigt die Vorschau), die Löschtaste entfernt, Esc hebt die Auswahl auf.`;
     if (wiederholungHier) return 'Wiederholung. Rechtsklick löscht sie.';
     if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick löscht sie. Ziehen wählt mehrere aus.';
     if ('neu' in getroffen) return `Klick: ${instrumentVon(beat.key, getroffen.neu.instrument)!.name} setzen`;
@@ -106,6 +118,7 @@
   }
 
   function setzen() {
+    if (fuegtEin) return einfuegen();
     // Mit einer Auswahl hebt der erste Klick nur diese auf.
     if (anzahl) { auswahl = NICHTS; return; }
     if (!beat || !getroffen) return;
@@ -127,8 +140,8 @@
   }
   function einfuegen() {
     if (!beat || !kopie.length) return;
-    if (!ort) return melde('Zeig zuerst mit der Maus auf die Stelle, an der die erste Note stehen soll', true);
-    const neu = fuegeEin(beat, kopie, ort.takt, treffer?.start ?? einrasten(beat, ort, raster));
+    const neu = einfuegung;
+    if (!neu) return melde('Zeig zuerst mit der Maus auf die Stelle, an der die erste Note stehen soll', true);
     if (typeof neu === 'string') return melde(neu, true);
     aendere(neu.beat);
     auswahl = { noten: neu.noten, wiederholungen: [] };
@@ -158,7 +171,10 @@
     speichert = false;
   }
 
+  // Auch bei jeder Mausbewegung, falls das Drücken oder Loslassen in einem anderen Fenster geschah.
+  function merkeBefehl(e: KeyboardEvent | PointerEvent) { befehl = e.metaKey || e.ctrlKey; }
   function taste(e: KeyboardEvent) {
+    merkeBefehl(e);
     if (vergleich) return;
     const imFeld = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
     if (anzahl && !imFeld) {
@@ -179,7 +195,7 @@
   function schalte(art: 'punkt' | 'triole') { raster = { ...raster, art: raster.art === art ? 'gerade' : art }; }
 </script>
 
-<svelte:window onkeydown={taste} />
+<svelte:window onkeydown={taste} onkeyup={merkeBefehl} onpointermove={merkeBefehl} onblur={() => (befehl = false)} />
 <svelte:head><title>{titel || anzeigename(pfad.split('/').at(-1)!)}</title></svelte:head>
 
 <a class="leise zurueck" href={link('ordner', elternpfad(pfad))}>Zurück zu {elternpfad(pfad).split('/').at(-1) || 'Alle Kapitel'}</a>
@@ -253,7 +269,7 @@
   {/if}
 
   <p class="hinweis" aria-live="off">{hinweis}</p>
-  <Notenbild {beat} fest proZeile={PRO_ZEILE} {geist} {geistDauer} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
+  <Notenbild {beat} fest proZeile={PRO_ZEILE} {geist} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
     onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} />
 
   <label class="notiz">Notiz

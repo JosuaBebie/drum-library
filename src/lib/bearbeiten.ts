@@ -40,7 +40,7 @@ export function setzeNoten(beat: Beat, dazu: Note[]): Beat | null {
 
 export const setzeNote = (beat: Beat, note: Note) => setzeNoten(beat, [note]);
 
-const selbe = (a: Note, b: Note) => a.instrument === b.instrument && a.takt === b.takt && a.start === b.start;
+export const selbe = (a: Note, b: Note) => a.instrument === b.instrument && a.takt === b.takt && a.start === b.start;
 
 export const loescheNoten = (beat: Beat, weg: Note[]): Beat =>
   ({ ...beat, noten: beat.noten.filter((n) => !weg.some((w) => selbe(n, w))) });
