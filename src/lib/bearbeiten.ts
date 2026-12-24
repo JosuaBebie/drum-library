@@ -1,6 +1,6 @@
-import { passtWiederholung, wiederholungBei, type Beat, type Instrument, type Key, type Note, type Wiederholung } from './modell.ts';
-import { triolenFenster } from './triolen.ts';
-import { istTriolisch, kuerze, taktLaenge, type Taktart } from './zeit.ts';
+import { passtWiederholung, type Beat, type Instrument, type Key, type Note, type Wiederholung } from './modell.ts';
+import { schreibe } from './schreibregeln.ts';
+import { taktLaenge, type Taktart } from './zeit.ts';
 
 // Alle Funktionen geben einen neuen Beat zurück und verändern den alten nie (wichtig für Rückgängig).
 
@@ -9,33 +9,29 @@ const stimmeVon = (beat: Beat, n: Note) => instrumentVon(beat.key, n.instrument)
 
 export const aufLinie = (key: Key, linie: number): Instrument[] => key.instrumente.filter((i) => i.linie === linie);
 
-/**
- * Stellt die Regeln innerhalb jeder Stimme her: Gleichzeitige Noten haben eine gemeinsame Dauer, keine Note
- * klingt in die nächste oder über den Taktstrich, kein Instrument steht doppelt an derselben Stelle.
- */
+/** Entfernt Doppelte und Noten, die zu nah an der nächsten derselben Stimme liegen, um sie zu schreiben. */
 export function ordne(beat: Beat): Beat {
-  const gruppen = Map.groupBy(beat.noten, (n) => `${n.takt}|${stimmeVon(beat, n)}`);
-  const noten = [...gruppen.values()].flatMap((gruppe) => {
-    const ende = taktLaenge(beat.taktarten[gruppe[0].takt - 1]);
-    const starts = [...new Set(gruppe.map((n) => n.start))].sort((a, b) => a - b);
-    return starts.flatMap((start, i) => {
-      const akkord = gruppe.filter((n) => n.start === start);
-      const platz = (starts[i + 1] ?? ende) - start;
-      const voll = Math.min(...akkord.map((n) => n.voll ?? n.dauer));
-      const dauer = kuerze(voll, platz);
-      return [...new Set(akkord.map((n) => n.instrument))].map((instrument): Note =>
-        ({ instrument, takt: akkord[0].takt, start, dauer, ...(voll === dauer ? {} : { voll }) }));
-    });
+  const einmalig = [...new Map(beat.noten.map((n) => [`${n.takt}|${n.start}|${n.instrument}`, n])).values()];
+  const noten = [...Map.groupBy(einmalig, (n) => n.takt)].flatMap(([takt, alle]) => {
+    for (;;) {
+      const zuNah = (['oben', 'unten'] as const).flatMap((stimme) => {
+        const eigene = alle.filter((n) => stimmeVon(beat, n) === stimme);
+        const start = schreibe(eigene, [], beat.taktarten[takt - 1]).oben.find((e) => !e.dauer)?.start;
+        return eigene.filter((n) => n.start === start);
+      });
+      if (!zuNah.length) return alle;
+      alle = alle.filter((n) => !zuNah.includes(n));
+    }
   });
-  // dauer 0: Zwei Noten liegen enger beieinander, als sich schreiben lässt.
-  return { ...beat, noten: noten.filter((n) => n.dauer > 0) };
+  return { ...beat, noten };
 }
 
 /** Setzt eine Note. null, wenn sie zu nah an einer Nachbarnote derselben Stimme läge. */
 export function setzeNote(beat: Beat, note: Note): Beat | null {
   const stimme = stimmeVon(beat, note);
   const gleich = (n: Note) => n.takt === note.takt && n.start === note.start && stimmeVon(beat, n) === stimme;
-  const roh = [...beat.noten.map((n) => (gleich(n) ? { ...n, dauer: note.dauer, voll: note.voll } : n)), note];
+  // Ein Akkord hat einen Hals und eine Länge: Die zuletzt gesetzte Note bestimmt, ob er lang klingt.
+  const roh = [...beat.noten.map((n) => (gleich(n) ? { ...n, lang: note.lang } : n)), note];
   const neu = ordne({ ...beat, noten: roh });
   const erwartet = new Set(roh.map((n) => `${n.takt}|${n.start}|${n.instrument}`)).size;
   return neu.noten.length === erwartet ? neu : null;
@@ -43,26 +39,8 @@ export function setzeNote(beat: Beat, note: Note): Beat | null {
 
 const selbe = (a: Note, b: Note) => a.instrument === b.instrument && a.takt === b.takt && a.start === b.start;
 
-/** Löscht Noten. Was sie gekürzt hatten, wird wieder so lang wie vorher, und halb gelöschte Triolen lösen sich auf. */
-export function loescheNoten(beat: Beat, weg: Note[]): Beat {
-  const rest = ordne({ ...beat, noten: beat.noten.filter((n) => !weg.some((w) => selbe(n, w))) });
-  const stimme = (n: Note) => `${n.takt}|${stimmeVon(beat, n)}`;
-  const vorher = Map.groupBy(beat.noten, stimme);
-  const betroffen = Map.groupBy(weg, stimme);
-  const noten = [...Map.groupBy(rest.noten, stimme)].flatMap(([s, gruppe]) => {
-    const geloescht = betroffen.get(s);
-    if (!geloescht) return gruppe;
-    const fenster = triolenFenster(vorher.get(s)!, taktLaenge(beat.taktarten[gruppe[0].takt - 1]));
-    // Liegt in einer Triole nichts mehr zwischen den geraden Schlägen, ist sie keine mehr: gleiche Note, ohne Triole.
-    const aufgeloest = fenster.filter((f) => {
-      const drin = (n: Note) => n.start >= f.start && n.start < f.ende;
-      return geloescht.some(drin) && gruppe.filter(drin).every((n) => n.start % 3 === 0);
-    });
-    return gruppe.map((n) => (istTriolisch(n.dauer) && aufgeloest.some((f) => n.start >= f.start && n.start < f.ende)
-      ? { ...n, dauer: n.dauer * 1.5, voll: undefined } : n));
-  });
-  return ordne({ ...rest, noten });
-}
+export const loescheNoten = (beat: Beat, weg: Note[]): Beat =>
+  ({ ...beat, noten: beat.noten.filter((n) => !weg.some((w) => selbe(n, w))) });
 
 /** Das Instrument, zu dem ein Klick wechselt; undefined = der Klick löscht. */
 export function naechstesInstrument(beat: Beat, note: Note): Instrument | undefined {
@@ -100,19 +78,14 @@ export function setzeTaktart(beat: Beat, takte: number[], taktart: Taktart): Bea
 }
 
 /**
- * Setzt ein Wiederholungszeichen in den ersten freien Platz ab Takt `ab` und hängt nötigenfalls Takte an.
- * Geschriebene Noten werden nie überschrieben. null, wenn es keinen passenden Platz gibt.
+ * Hängt ein Wiederholungszeichen hinter den letzten Takt. Vorhandene Takte bleiben, auch leere.
+ * null, wenn davor zu wenig Takte stehen oder zwei Takte nicht mehr in die Zeile passen.
  */
-export function setzeWiederholung(beat: Beat, ab: number, takte: 1 | 2): Beat | null {
-  const frei = (t: number) => t > beat.takte || (!wiederholungBei(beat, t) && !beat.noten.some((n) => n.takt === t));
-  for (let takt = Math.max(ab, takte + 1); takt <= beat.takte + 1; takt++) {
-    const neu: Wiederholung = { takt, takte };
-    if (!passtWiederholung(neu) || !frei(takt) || !frei(takt + takte - 1)) continue;
-    const lang = setzeTakte(beat, Math.max(beat.takte, takt + takte - 1));
-    const wiederholungen = [...lang.wiederholungen, neu].sort((a, b) => a.takt - b.takt);
-    return setzeTaktart({ ...lang, wiederholungen }, [], [4, 4]);
-  }
-  return null;
+export function setzeWiederholung(beat: Beat, takte: 1 | 2): Beat | null {
+  const neu: Wiederholung = { takt: beat.takte + 1, takte };
+  if (!passtWiederholung(neu)) return null;
+  const lang = setzeTakte(beat, beat.takte + takte);
+  return setzeTaktart({ ...lang, wiederholungen: [...lang.wiederholungen, neu] }, [], [4, 4]);
 }
 
 export const loescheWiederholungen = (beat: Beat, weg: Wiederholung[]): Beat =>

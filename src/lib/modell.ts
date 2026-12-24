@@ -1,4 +1,4 @@
-import { alsBruch, ausBruch, DAUERN, gleicheTaktart, taktLaenge, type Taktart } from './zeit.ts';
+import { alsBruch, ausBruch, gleicheTaktart, taktLaenge, wunschLaenge, type Taktart } from './zeit.ts';
 
 export const KOEPFE = ['normal', 'schraeg', 'kreuz', 'kreis', 'kreuz-kreis', 'dreieck', 'dreieck-leer', 'raute', 'raute-leer'] as const;
 export const ZEICHEN = ['offen', 'halboffen'] as const;
@@ -20,17 +20,13 @@ export interface Instrument {
   stimme: Stimme;
 }
 export interface Key { format: 1; instrumente: Instrument[] }
-/** start und dauer in Ticks (siehe zeit.ts), takt ab 1. */
+/** Ein Schlag: was und wo. Wie er aussieht, bestimmen die Regeln in schreibregeln.ts. start in Ticks, takt ab 1. */
 export interface Note {
   instrument: string;
   takt: number;
   start: number;
-  dauer: number;
-  /**
-   * Die gewünschte Dauer, solange eine Nachbarnote sie kürzt. Verschwindet der Nachbar, wird die Note wieder
-   * so lang. Lebt nur im Editor und steht nicht in der Datei.
-   */
-  voll?: number;
+  /** Nur für Noten, die ausdrücklich länger als eine Zählzeit klingen sollen (Halbe, Ganze). In der Datei «dauer». */
+  lang?: number;
 }
 /** Wiederholungszeichen: Die `takte` Takte ab `takt` spielen dasselbe wie die `takte` Takte davor. */
 export interface Wiederholung { takt: number; takte: 1 | 2 }
@@ -127,17 +123,17 @@ export function leseBeat(daten: unknown): Beat {
   const noten = liste(roh.noten, 'noten').map((w, i): Note => {
     const hier = `Note ${i + 1}`;
     const r = objekt(w, hier);
-    const note = {
+    const note: Note = {
       instrument: text(r.instrument, `${hier}, instrument`),
       takt: ganzzahl(r.takt, `${hier}, takt`, 1, takte),
       start: ausBruch(text(r.start, `${hier}, start`)),
-      dauer: ausBruch(text(r.dauer, `${hier}, dauer`)),
     };
     if (!ids.has(note.instrument)) throw new Error(`${hier}: Instrument «${note.instrument}» hat im Key keine Linie`);
     if (belegt.has(note.takt)) throw new Error(`${hier}: Takt ${note.takt} ist eine Wiederholung`);
     if (note.start >= taktLaenge(taktarten[note.takt - 1])) throw new Error(`${hier}: start liegt ausserhalb des Takts`);
-    if (!DAUERN.has(note.dauer)) throw new Error(`${hier}: dauer «${String(r.dauer)}» lässt sich nicht als einzelne Note schreiben`);
-    return note;
+    // Ältere Dateien haben bei jeder Note eine dauer. Was in eine Zählzeit passt, ergibt sich heute aus den Regeln.
+    const lang = r.dauer === undefined ? undefined : wunschLaenge(ausBruch(text(r.dauer, `${hier}, dauer`)), taktarten[note.takt - 1]);
+    return lang ? { ...note, lang } : note;
   });
   return { format: 1, titel: text(roh.titel, 'titel'), taktarten, takte, wiederholungen, key, noten, notiz: roh.notiz === undefined ? '' : text(roh.notiz, 'notiz') };
 }
@@ -153,7 +149,7 @@ export function schreibeKey(key: Key, einzug = ''): string {
 export function schreibeBeat(b: Beat): string {
   const noten = [...b.noten]
     .sort((x, y) => x.takt - y.takt || x.start - y.start)
-    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), dauer: alsBruch(n.dauer) }));
+    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}) }));
   const gleich = b.taktarten.every((t) => gleicheTaktart(t, b.taktarten[0]));
   return `{
   "format": 1,

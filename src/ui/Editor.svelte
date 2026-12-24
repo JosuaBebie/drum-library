@@ -53,6 +53,7 @@
   const getroffen = $derived(beat && ort ? ziel(beat, ort, raster) : null);
   const treffer = $derived(getroffen && 'treffer' in getroffen ? getroffen.treffer : null);
   const geist = $derived(beat && getroffen && 'neu' in getroffen ? { ...beat, noten: [getroffen.neu] } : null);
+  const geistDauer = $derived(getroffen && 'neu' in getroffen ? getroffen.dauer : undefined);
   const abweichend = $derived(!!beat && !!haupt && weichtAb(beat, haupt));
   const fehlende = $derived(beat && haupt ? verwaist(beat, haupt) : []);
 
@@ -112,9 +113,9 @@
   }
   function wiederhole(takte: 1 | 2) {
     if (!beat) return;
-    const neu = setzeWiederholung(beat, takt, takte);
+    const neu = setzeWiederholung(beat, takte);
     if (neu) aendere(neu);
-    else melde(takte === 1 ? 'Für die Wiederholung ist kein Takt frei' : 'Dafür braucht es zwei freie Takte in derselben Zeile', true);
+    else melde(beat.takte < 2 ? 'Davor braucht es zwei Takte' : 'Die zwei Takte passen nicht mehr in diese Zeile. Häng zuerst einen Takt an.', true);
   }
 
   async function speichern() {
@@ -227,7 +228,7 @@
   {/if}
 
   <p class="hinweis" aria-live="off">{hinweis}</p>
-  <Notenbild {beat} fest {geist} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
+  <Notenbild {beat} fest {geist} {geistDauer} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
     onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} />
 
   <label class="notiz">Notiz

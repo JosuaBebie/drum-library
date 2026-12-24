@@ -29,7 +29,7 @@ Seite neu und zeigt sie auf Pages, dort nur zum Ansehen. Einmalig nötig: im Rep
 | `npm run check` | Typen prüfen |
 | `npm run build` | Seite für Pages nach `dist/` bauen; bricht ab, wenn ein Beat ungültig ist |
 
-- `src/lib/`: Logik ohne Oberfläche. `notenbild.ts` rechnet Beats in Zeichenelemente um.
+- `src/lib/`: Logik ohne Oberfläche. `schreibregeln.ts` bestimmt, wie Schläge geschrieben werden, `notenbild.ts` rechnet Beats in Zeichenelemente um.
 - `src/ui/`: Oberfläche (Svelte).
 - `server/`: Dateizugriffe des lokalen Modus.
 - `scripts/glyphen.py`: zieht Symbole aus der Musikschrift Bravura (nur bei neuen Symbolen nötig).

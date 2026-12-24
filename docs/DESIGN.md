@@ -123,16 +123,17 @@ library/
   "takte": 2,
   "key": { "…": "vollständige Kopie des Keys beim Schreiben" },
   "noten": [
-    { "instrument": "hh",    "takt": 1, "start": "0/8", "dauer": "1/8" },
-    { "instrument": "kick",  "takt": 1, "start": "0/8", "dauer": "1/4" },
-    { "instrument": "snare", "takt": 1, "start": "2/8", "dauer": "1/8" }
+    { "instrument": "hh",    "takt": 1, "start": "0" },
+    { "instrument": "kick",  "takt": 1, "start": "0" },
+    { "instrument": "snare", "takt": 1, "start": "1/4" }
   ],
   "notiz": ""
 }
 ```
 
-- `start` und `dauer` sind Brüche einer ganzen Note. Damit sind Triolen (`1/12`) exakt und es gibt keine
-  Rundungsfehler.
+- `start` ist ein Bruch einer ganzen Note. Damit sind Triolen (`1/12`) exakt und es gibt keine Rundungsfehler.
+- Gespeichert wird nur, wo geschlagen wird. `dauer` steht nur bei Noten, die ausdrücklich länger als eine Zählzeit
+  klingen sollen (z. B. `"1/2"`). Kürzere `dauer` aus älteren Dateien werden beim Lesen ignoriert.
 - Sind die Taktarten gemischt, steht statt `taktart` die Liste `"taktarten": [[4,4],[3,4]]`, ein Eintrag pro Takt.
 - `"wiederholungen": [{"takt": 3, "takte": 2}]` (optional): Takt 3 und 4 wiederholen die zwei Takte davor. Solche
   Takte haben keine eigenen Noten und dieselbe Taktart wie ihr Original.
@@ -143,6 +144,30 @@ library/
   zugeordnet. Fehlt eine `id` im Haupt-Key, bleibt das Instrument mit einem Warnhinweis in der Kopie. Es geht
   nichts verloren.
 - „Weicht ab“ bedeutet: Kopie und Haupt-Key sind inhaltlich nicht gleich (Vergleich nach `id`).
+
+## Schreibregeln
+
+Schreiben und Darstellung sind getrennt: Ein Beat sagt nur, wo geschlagen wird. Wie das aussieht, bestimmen allein
+diese Regeln (`src/lib/schreibregeln.ts`). Das Raster, mit dem geklickt wurde, hat keinen Einfluss.
+
+1. Eine Note reicht bis zum nächsten Schlag derselben Stimme, höchstens bis zum Ende ihrer Zählzeit.
+2. Geht das nicht mit einer einzigen Note auf (bei 32teln), endet sie auf der wichtigsten Stelle dazwischen.
+3. Liegt ein Schlag neben dem geraden Raster, ist es eine Triole: die grösste, in die alles passt. Eine Vierteltriole
+   braucht ihren zweiten und dritten Schlag, sonst sind es Achteltriolen.
+4. Länger als eine Zählzeit wird eine Note nur, wenn sie mit einer so langen Notenlänge gesetzt wurde, und nur,
+   solange bis zum nächsten Schlag Platz ist.
+5. Pausen stehen nur, wo Hände und Füsse schweigen, möglichst gross, nie über eine Zählzeit hinaus.
+6. Balken verbinden alles mit Fähnchen innerhalb einer Zählzeit oder Triole.
+
+Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = punktierte Achtel, 𝄽 = Pause davor):
+
+| Muster | Schreibweise | Muster | Schreibweise | Muster | Schreibweise |
+|---|---|---|---|---|---|
+| `x...` | Viertel | `xxx.` | 16 16 8 | `.xx.` | 𝄽 16 8 |
+| `xx..` | 16 8. | `x.xx` | 8 16 16 | `.x.x` | 𝄽 8 16 |
+| `x.x.` | 8 8 | `xx.x` | 16 8 16 | `..xx` | 𝄽 16 16 |
+| `x..x` | 8. 16 | `xxxx` | 16 16 16 16 | `.xxx` | 𝄽 16 16 16 |
+| `.x..` | 𝄽 8. | `..x.` | 𝄽 8 | `...x` | 𝄽 16 |
 
 ## Notenbild
 
@@ -174,26 +199,23 @@ library/
 ```
 
 - **Raster-Knöpfe:** von der ganzen Note bis zur 32tel, dazu ein Triolen-Schalter. Der aktive Knopf ist
-  ausgegraut. Er bestimmt das Einrast-Raster und die Dauer der nächsten Note.
+  ausgegraut. Er bestimmt nur, wo Noten einrasten. Halbe und Ganze (und alles über einer Zählzeit) klingen zusätzlich lang.
 - **Hover:** Die Mausposition rastet auf Raster-Schritt und Linie ein. Dort erscheint eine halbtransparente Note
   mit dem Notenkopf des Instruments für diese Linie.
 - **Klick auf eine leere Stelle:** Setzt das erste Instrument des Keys auf dieser Linie.
 - **Klick auf eine bestehende Note:** Wechselt zum nächsten Instrument auf derselben Linie, z. B.
   Snare → Rimshot → Cross Stick. Nach dem letzten wird die Note gelöscht.
 - **Rechtsklick (oder Alt-Klick):** Löscht die Note sofort.
-- **Überlappung in einer Stimme:** Eine neue Note kürzt die vorherige Note derselben Stimme, sodass sie am neuen
-  Startpunkt endet.
 - **Rückgängig/Wiederherstellen:** ⌘Z / ⇧⌘Z.
 - **Auswahl:** Ziehen mit der linken Maustaste wählt Noten und Wiederholungen aus, die Löschtaste entfernt sie, Esc
   oder ein Klick hebt die Auswahl auf.
 - **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
   diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
-- **Wiederholung (1 oder 2 Takte):** Sie kommt in den ersten freien Takt ab dem gewählten, sonst hinten dran.
-  Geschriebene Noten werden nie überschrieben. Zwei Takte müssen in derselben Zeile stehen. Rechtsklick löscht.
+- **Wiederholung (1 oder 2 Takte):** Sie kommt immer hinter den letzten Takt. Vorhandene Takte bleiben, auch
+  leere. Zwei Takte müssen in derselben Zeile stehen. Rechtsklick löscht.
 - **Zählzahlen:** Unter den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
   Positionen ohne eigene Silbe, etwa 32tel dazwischen, zeigen einen Punkt.
-- **Löschen macht Kürzen rückgängig:** Hat eine Note ihre Vorgängerin gekürzt, wird diese beim Löschen wieder so lang
-  wie vorher (bis zum Schliessen des Editors). Bleibt von einer Triole nur der Schlag, wird er zur normalen Note.
+- **Löschen hinterlässt keine Spur:** Danach sieht alles aus, als wäre die Note nie da gewesen.
 
 **Key-Editor:** Ein eigenes Grid wie in Aered. Zeilen sind Instrumente, die Spaltengruppen sind Linie, Notenkopf,
 Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeichert wird in
@@ -211,11 +233,8 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 
 ## Präzisierungen nach der Prüfung (Claudes Entscheidungen, von Josua noch zu prüfen)
 
-- **Akkorde:** Gleichzeitige Noten einer Stimme bilden einen Akkord mit einem Hals und *einer* Dauer. Wird eine
-  Note in einen bestehenden Akkord gesetzt, bekommt der ganze Akkord die aktuelle Raster-Dauer. Noten auf
-  benachbarten Linien werden wie üblich seitlich versetzt.
-- **Bedeutung von `dauer`:** die notierte Länge. Was danach frei bleibt, wird als Pause
-  gezeichnet, ausser die andere Stimme klingt dort.
+- **Akkorde:** Gleichzeitige Noten einer Stimme bilden einen Akkord mit einem Hals und *einer* Länge. Die
+  zuletzt gesetzte Note bestimmt, ob der ganze Akkord länger als eine Zählzeit klingt. Noten auf benachbarten Linien werden wie üblich seitlich versetzt.
 - **Punktierte Noten:** Es gibt einen Punkt-Schalter neben dem Triolen-Schalter (z. B. punktierte Achtel =
   `3/16`). Haltebögen gibt es nicht, im Schlagzeug fast nie nötig. Eine Note, die über eine Zählzeit
   hinausgeht, wird so gezeichnet, wie sie ist.

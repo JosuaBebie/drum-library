@@ -10,10 +10,11 @@
   import { geometrie, MASS, notenbild, ZEILENBREITE, zeitX, type Element, type Zeile } from '../lib/notenbild.ts';
   import { zaehlung } from '../lib/zeit.ts';
 
-  let { beat, fest = false, geist = null, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onauswahl, ontakt }: {
+  let { beat, fest = false, geist = null, geistDauer, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onauswahl, ontakt }: {
     beat: Beat;
     fest?: boolean;
     geist?: Beat | null;
+    geistDauer?: number;
     treffer?: Note | null;
     markiert?: Set<string>;
     auswahl?: Auswahl;
@@ -29,7 +30,7 @@
   } = $props();
 
   const zeilen = $derived(notenbild(beat, { fest }));
-  const geister = $derived(geist ? notenbild(geist, { fest, nurNoten: true }) : []);
+  const geister = $derived(geist ? notenbild(geist, { fest, nurNoten: true, dauer: geistDauer }) : []);
   // Im Editor wird auf die vorhandenen Takte zugeschnitten und vergrössert, damit sich die Linien gut treffen lassen.
   const breite = $derived(Math.max(...zeilen.map((z) => z.breite)));
   // Sonst sind alle Takte in der ganzen Library gleich breit: ein Viertel der Zeile, auf kleinen Bildschirmen

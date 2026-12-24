@@ -34,6 +34,10 @@ export const zaehlzeit = ([z, n]: Taktart) => (n === 8 && z % 3 === 0 ? 72 : 48)
 
 export const istTriolisch = (dauer: number) => dauer % 3 !== 0;
 
+/** Nur was länger als eine Zählzeit ist, wird als Wunsch gespeichert. Alles andere ergibt sich aus den Schlägen. */
+export const wunschLaenge = (dauer: number, taktart: Taktart) =>
+  (dauer > zaehlzeit(taktart) && DAUERN.has(dauer) && !istTriolisch(dauer) ? dauer : undefined);
+
 /** Wie eine Dauer geschrieben wird: Notenwert, Punkt, Triole. */
 export function schreibweise(dauer: number) {
   if (istTriolisch(dauer)) return { wert: dauer * 1.5, punkt: false, triole: true };

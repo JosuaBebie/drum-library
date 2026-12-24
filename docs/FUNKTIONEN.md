@@ -10,6 +10,7 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Bibliothek | Ordnen | Kapitel und Beats anlegen, umbenennen, verschieben, per Ziehen sortieren, in den Papierkorb legen (nur lokal). |
 | Notenbild | Proportionale Abstände | Gleiche Notenlänge bedeutet gleiche Breite, für ein Gefühl für die Pausen. |
 | Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, immer 4 pro Zeile. |
+| Notenbild | Feste Schreibregeln | Das Notenbild ergibt sich nur daraus, wo geschlagen wird, nicht aus dem Raster beim Schreiben. |
 | Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, automatische Pausen (eine für Hände und Füsse zusammen), Triolen mit Ziffer und Klammer. |
 | Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Schalter für Triole und Punkt. |
 | Editor | Hover und Klick | Hovern zeigt eine Vorschau, ein Klick setzt die Note, ein weiterer Klick wechselt das Instrument auf derselben Linie. |

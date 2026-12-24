@@ -1,7 +1,8 @@
 import { aufLinie, instrumentVon, setzeNote } from './bearbeiten.ts';
-import { wiederholungBei, type Beat, type Note } from './modell.ts';
+import { wiederholungBei, type Beat, type Note, type Stimme } from './modell.ts';
 import { geometrie, linieY } from './notenbild.ts';
-import { taktLaenge } from './zeit.ts';
+import { schreibe } from './schreibregeln.ts';
+import { taktLaenge, wunschLaenge } from './zeit.ts';
 
 export interface Raster { wert: number; art: 'gerade' | 'punkt' | 'triole' }
 
@@ -10,7 +11,7 @@ export const rasterDauer = ({ wert, art }: Raster) => (art === 'punkt' ? wert * 
 export const rasterSchritt = ({ wert, art }: Raster) => (art === 'punkt' ? Math.max(6, wert / 2) : art === 'triole' ? (wert * 2) / 3 : wert);
 
 /** Findet, worauf die Maus zeigt: eine bestehende Note oder der nächste freie Platz im Raster. */
-export function ziel(beat: Beat, ort: { takt: number; ticks: number; linie: number }, raster: Raster): { treffer: Note } | { neu: Note } | null {
+export function ziel(beat: Beat, ort: { takt: number; ticks: number; linie: number }, raster: Raster): { treffer: Note } | { neu: Note; dauer: number } | null {
   if (wiederholungBei(beat, ort.takt)) return null;
   const linien = [...new Set(beat.key.instrumente.flatMap((i) => (i.linie === null ? [] : [i.linie])))];
   const linie = linien.sort((a, b) => Math.abs(a - ort.linie) - Math.abs(b - ort.linie))[0];
@@ -27,8 +28,13 @@ export function ziel(beat: Beat, ort: { takt: number; ticks: number; linie: numb
   const schonDa = aufDerLinie.find((n) => n.start === start);
   if (schonDa) return { treffer: schonDa };
 
-  const neu = { instrument: aufLinie(beat.key, linie)[0].id, takt: ort.takt, start, dauer: rasterDauer(raster) };
-  // Die Vorschau zeigt die Dauer, die nach dem Kürzen wirklich entsteht.
-  const danach = setzeNote(beat, neu)?.noten.find((n) => n.instrument === neu.instrument && n.takt === neu.takt && n.start === start);
-  return danach ? { neu: danach } : null;
+  const art = beat.taktarten[ort.takt - 1];
+  const lang = wunschLaenge(rasterDauer(raster), art);
+  const instrument = aufLinie(beat.key, linie)[0];
+  const neu: Note = { instrument: instrument.id, takt: ort.takt, start, ...(lang ? { lang } : {}) };
+  const danach = setzeNote(beat, neu);
+  if (!danach) return null;
+  // Die Vorschau zeigt die Note so, wie sie nach dem Klick dasteht.
+  const stimme = (s: Stimme) => danach.noten.filter((n) => n.takt === neu.takt && instrumentVon(beat.key, n.instrument)?.stimme === s);
+  return { neu, dauer: schreibe(stimme('oben'), stimme('unten'), art)[instrument.stimme].find((e) => e.start === start)!.dauer };
 }
