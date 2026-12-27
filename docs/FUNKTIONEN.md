@@ -19,7 +19,7 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Editor | Auswahl | Mit der Maus über Noten ziehen, mit der Löschtaste entfernen. |
 | Editor | Kopieren | Auswahl mit ⌘C kopieren, auf eine Stelle zeigen, mit ⌘V einfügen, auch in einem anderen Beat. |
 | Editor | Taktart pro Takt | Jeder Takt hat seine eigene Taktart, auf Wunsch für alle übernehmen. |
-| Editor | Wiederholungen | Zeichen für 1 oder 2 Takte Wiederholung per Knopf. |
+| Editor | Wiederholungen | Zeichen für 1 oder 2 Takte Wiederholung per Knopf, direkt nach dem gewählten Takt. |
 | Editor | Zählzeiten | Zählung über den Noten, passend zur gewählten Notenlänge. Mit «Zählzeiten einblenden» bleiben sie über ausgewählten Noten dauerhaft stehen. |
 | Editor | Notiz pro Takt | Freitext wie Vers oder Chorus, direkt über dem Takt, auch im Export. |
 | Editor | Ablauf | Wiederholungszeichen mit Anzahl, Klammern 1. und 2., Segno, Coda, Fine, D.C. und D.S. mit al Fine und al Coda. |

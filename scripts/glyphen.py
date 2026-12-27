@@ -7,6 +7,7 @@ Nur nötig, wenn ein neues Symbol dazukommt:
 Einheit: 10 pro Zwischenraum im Notensystem.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -34,6 +35,28 @@ GLYPHEN = {
     "knopf12": 0xE1D9, "knopf6": 0xE1DB,
 }
 
+# Der Strich durch schräge Köpfe (Cross Stick) ist in Bravura kurz und in kleinen Noten schlecht zu sehen.
+# Pro Zeichen: Was links und rechts dieser x-Werte liegt, gehört zum Strichende und rückt um (dx, dy) nach aussen.
+LAENGER = {
+    "schraeg": (-2.2, 13.9, 3.3, 2.35),
+    "schraegHalb": (-1.8, 14.5, 3.3, 2.15),
+    "schraegGanz": (0.01, 16.3, 3.0, 1.95),
+}
+
+
+def verlaengere(pfad, links, rechts, dx, dy):
+    def punkt(t):
+        x, y = float(t[1]), float(t[2])
+        if x <= links and y > 2:
+            x, y = x - dx, y + dy
+        elif x >= rechts and y < -2:
+            x, y = x + dx, y - dy
+        else:
+            return t[0]
+        return f"{round(x, 2):g} {round(y, 2):g}"
+    return re.sub(r"(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)", punkt, pfad)
+
+
 font = TTFont(sys.argv[1])
 cmap, glyphs = font.getBestCmap(), font.getGlyphSet()
 k = 40 / font["head"].unitsPerEm
@@ -44,7 +67,10 @@ for name, code in GLYPHEN.items():
     glyph.draw(TransformPen(pfad, (k, 0, 0, -k, 0, 0)))
     grenzen = BoundsPen(glyphs)
     glyph.draw(grenzen)
-    zeilen.append(f"  {name}: {{ breite: {grenzen.bounds[2] * k / 10:.2f}, pfad: {json.dumps(pfad.getCommands())} }},")
+    breite, d = grenzen.bounds[2] * k / 10, pfad.getCommands()
+    if name in LAENGER:
+        breite, d = breite + LAENGER[name][2] / 10, verlaengere(d, *LAENGER[name])
+    zeilen.append(f"  {name}: {{ breite: {breite:.2f}, pfad: {json.dumps(d)} }},")
 
 ziel = Path(__file__).parent.parent / "src/lib/glyphen.ts"
 ziel.write_text(

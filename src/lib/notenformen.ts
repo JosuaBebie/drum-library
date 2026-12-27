@@ -87,6 +87,8 @@ for (let n = 0; n <= 9; n++) AUS_GLYPHEN[`zahl${n}` as Glyph] = { art: 'ziffer',
 
 /** Einfache Zeichen als Striche: Masse in Zehnteln eines Zwischenraums, dazu die Strichdicke. */
 const GEZEICHNET: [Zeichen, string, 'strich'?][] = [
+  // Der schräge Kopf, wie ihn andere Programme zeichnen. Unserer hat einen längeren Strich.
+  [kopf('schraeg'), 'M-3.08 6.36C-3 6.52 -2.8 6.6 -2.64 6.6C-2.52 6.6 -2.4 6.56 -2.32 6.52L1.08 4.12C1.76 4.72 2.76 5 3.88 5C7.44 5 11.8 1.72 11.8 -1.64C11.8 -2.24 11.68 -2.8 11.4 -3.24L14.72 -5.64C14.88 -5.76 15 -5.92 15 -6.08C15 -6.36 14.68 -6.68 14.4 -6.68C14.28 -6.68 14.16 -6.64 14.08 -6.56L10.68 -4.12C9.96 -4.68 9 -5 7.88 -5C3.52 -5 0 -1.76 0 1.72C0 2.28 0.12 2.76 0.36 3.2L-2.96 5.6C-3.08 5.68 -3.2 5.88 -3.2 6.04C-3.2 6.16 -3.16 6.24 -3.08 6.36Z'],
   // Ein Kreuz, das durch Unschärfe dicker geworden ist.
   [kopf('kreuz'), 'M0 1.8L1.8 0L5.5 3.7L9.2 0L11 1.8L7.3 5.5L11 9.2L9.2 11L5.5 7.3L1.8 11L0 9.2L3.7 5.5Z'],
   [{ art: 'akzent' }, 'M0 10L4 0L8 10', 'strich'],

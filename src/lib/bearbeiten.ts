@@ -131,17 +131,22 @@ export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number):
   return neu ? { beat: neu, noten } : 'Hier lägen Noten zu nah beieinander';
 }
 
-/**
- * Fügt nach dem genannten Takt einen leeren mit derselben Taktart ein, alles dahinter rückt einen Takt weiter.
- * Ein Wiederholungszeichen für zwei Takte wird nicht getrennt, der neue Takt kommt dann dahinter.
- */
-export function fuegeTaktEin(beat: Beat, nach: number): Beat {
+/** Nach diesem Takt lässt sich etwas einfügen, ohne ein Wiederholungszeichen für zwei Takte zu trennen. */
+function einfuegestelle(beat: Beat, nach: number): number {
   const w = wiederholungBei(beat, nach);
-  const letzter = w ? w.takt + w.takte - 1 : nach;
-  const rueck = <T extends { takt: number }>(x: T): T => (x.takt > letzter ? { ...x, takt: x.takt + 1 } : x);
-  const taktarten = beat.taktarten.toSpliced(letzter, 0, beat.taktarten[letzter - 1]);
+  return w ? w.takt + w.takte - 1 : nach;
+}
+
+/**
+ * Fügt nach dem genannten Takt leere mit derselben Taktart ein, alles dahinter rückt weiter.
+ * Ein Wiederholungszeichen für zwei Takte wird nicht getrennt, die neuen Takte kommen dann dahinter.
+ */
+export function fuegeTaktEin(beat: Beat, nach: number, anzahl = 1): Beat {
+  const letzter = einfuegestelle(beat, nach);
+  const rueck = <T extends { takt: number }>(x: T): T => (x.takt > letzter ? { ...x, takt: x.takt + anzahl } : x);
+  const taktarten = beat.taktarten.toSpliced(letzter, 0, ...Array<Taktart>(anzahl).fill(beat.taktarten[letzter - 1]));
   // Ohne geänderten Takt gleicht setzeTaktart nur die Wiederholungen an ihr neues Original an.
-  return setzeTaktart({ ...beat, takte: beat.takte + 1, taktarten, noten: beat.noten.map(rueck), wiederholungen: beat.wiederholungen.map(rueck), angaben: beat.angaben.map(rueck) }, [], [4, 4]);
+  return setzeTaktart({ ...beat, takte: beat.takte + anzahl, taktarten, noten: beat.noten.map(rueck), wiederholungen: beat.wiederholungen.map(rueck), angaben: beat.angaben.map(rueck) }, [], [4, 4]);
 }
 
 /**
@@ -173,14 +178,14 @@ export function setzeTaktart(beat: Beat, takte: number[], taktart: Taktart): Bea
 }
 
 /**
- * Hängt ein Wiederholungszeichen hinter den letzten Takt. Vorhandene Takte bleiben, auch leere.
+ * Fügt nach dem genannten Takt ein Wiederholungszeichen ein. Vorhandene Takte bleiben, auch leere, und rücken weiter.
  * null, wenn davor zu wenig Takte stehen.
  */
-export function setzeWiederholung(beat: Beat, takte: 1 | 2): Beat | null {
-  const neu: Wiederholung = { takt: beat.takte + 1, takte };
+export function setzeWiederholung(beat: Beat, takte: 1 | 2, nach = beat.takte): Beat | null {
+  const neu: Wiederholung = { takt: einfuegestelle(beat, nach) + 1, takte };
   if (!passtWiederholung(neu)) return null;
-  const lang = setzeTakte(beat, beat.takte + takte);
-  return setzeTaktart({ ...lang, wiederholungen: [...lang.wiederholungen, neu] }, [], [4, 4]);
+  const lang = fuegeTaktEin(beat, nach, takte);
+  return setzeTaktart({ ...lang, wiederholungen: [...lang.wiederholungen, neu].sort((a, b) => a.takt - b.takt) }, [], [4, 4]);
 }
 
 export const loescheWiederholungen = (beat: Beat, weg: Wiederholung[]): Beat =>

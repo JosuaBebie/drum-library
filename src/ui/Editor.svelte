@@ -202,9 +202,12 @@
   }
   function wiederhole(takte: 1 | 2) {
     if (!beat) return;
-    const neu = setzeWiederholung(beat, takte);
-    if (neu) aendere(neu);
-    else melde('Davor braucht es zwei Takte', true);
+    const neu = setzeWiederholung(beat, takte, takt);
+    if (!neu) return melde('Dafür braucht es zwei Takte davor. Wähl den Takt, nach dem das Zeichen stehen soll.', true);
+    const hinter = wiederholt ? wiederholt.takt + wiederholt.takte - 1 : takt;
+    aendere(neu);
+    // Das neue Zeichen ist gewählt, damit das nächste dahinter kommt.
+    gewaehlterTakt = hinter + takte;
   }
 
   const gibAn = (neu: Partial<Taktangabe>, art = '') => aendere(setzeAngabe(beat!, takt, neu), art);
@@ -366,10 +369,10 @@
         <button onclick={() => aendere(fuegeTaktEin(beat!, takt))} aria-label="Takt nach Takt {nummer} einfügen" title="Takt nach Takt {nummer} einfügen">+</button>
       </div>
       <div class="gruppe" role="group" aria-label="Wiederholung">
-        <button class="note" aria-label="1 Takt wiederholen" title="1 Takt wiederholen" onclick={() => wiederhole(1)}>
+        <button class="note" aria-label="1 Takt wiederholen, nach Takt {nummer}" title="1 Takt wiederholen, nach Takt {nummer}" onclick={() => wiederhole(1)}>
           <Symbol glyph="wiederholung1" hoehe={24} box="-2 -13 25 26" />
         </button>
-        <button class="note" aria-label="2 Takte wiederholen" title="2 Takte wiederholen" onclick={() => wiederhole(2)}>
+        <button class="note" aria-label="2 Takte wiederholen, nach Takt {nummer}" title="2 Takte wiederholen, nach Takt {nummer}" onclick={() => wiederhole(2)}>
           <Symbol glyph="wiederholung2" hoehe={24} box="-2 -13 34.5 26" />
         </button>
       </div>

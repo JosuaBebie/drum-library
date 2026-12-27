@@ -342,6 +342,23 @@ describe('Taktart pro Takt und Wiederholungen', () => {
     expect(hin(zwei)).toEqual(zwei);
     expect(glyphen(zwei, 'wiederholung')).toEqual(['wiederholung2', 'zwei']);
   });
+  it('fügt Wiederholungen nach dem gewählten Takt ein und schiebt den Rest weiter', () => {
+    const b = beat([N('kick', '0'), N('snare', '0', '1/4', 2), N('hihat', '0', '1/4', 3), N('kick', '0', '1/4', 4)], { takte: 4, taktarten: [[4, 4], [3, 4], [4, 4], [4, 4]], angaben: [{ takt: 2, ende: 3 }, { takt: 3, text: 'Vers' }] });
+    const zwei = setzeWiederholung(b, 2, 2)!;
+    expect(zwei.wiederholungen).toEqual([{ takt: 3, takte: 2 }]);
+    expect(zwei.taktarten).toEqual([[4, 4], [3, 4], [4, 4], [3, 4], [4, 4], [4, 4]]);
+    expect(zwei.noten.map((n) => `${n.instrument} ${n.takt}`)).toEqual(['kick 1', 'snare 2', 'hihat 5', 'kick 6']);
+    expect(zwei.angaben).toEqual([{ takt: 2, ende: 3 }, { takt: 5, text: 'Vers' }]);
+    expect(loescheTakt(zwei, 3)).toEqual(b);
+    // Ein Zeichen für zwei Takte bleibt ganz, das neue kommt dahinter. Gespeichert wird in der Reihenfolge der Takte.
+    expect(setzeWiederholung(zwei, 1, 3)!.wiederholungen).toEqual([{ takt: 3, takte: 2 }, { takt: 5, takte: 1 }]);
+    expect(setzeWiederholung(zwei, 1, 1)!.wiederholungen).toEqual([{ takt: 2, takte: 1 }, { takt: 4, takte: 2 }]);
+    expect(setzeWiederholung(b, 2, 1)).toBeNull();
+    for (let t = 1; t <= zwei.takte; t++) for (const art of [1, 2] as const) {
+      const neu = setzeWiederholung(zwei, art, t);
+      if (neu) expect(hin(neu), `${art} nach ${t}`).toEqual(neu);
+    }
+  });
   it('rückt eine 2-Takt-Wiederholung zusammen, statt sie zu trennen', () => {
     const b = setzeWiederholung(beat([], { takte: 3 }), 2)!;
     expect(hin(b)).toEqual(b);
@@ -534,6 +551,21 @@ describe('Angaben zu Takten', () => {
     expect(mit[1].oben).toBe(ohne[1].oben);
     expect(mit[0].oben).toBeLessThan(ohne[0].oben);
     expect(ohne[0].oben - mit[0].oben).toBeLessThan(4);
+  });
+  it('Notizen einer Zeile stehen auf gleicher Höhe, auch neben einer Anzahl und über hohen Noten', () => {
+    const b = lang([{ takt: 1, text: 'Intro' }, { takt: 2, text: 'Vers', ende: 8 }, { takt: 3, text: 'Pre-Chorus', ziel: 'segno' }]);
+    for (const optionen of [{ taktzahlen: true }, { fest: true, proZeile: 3 }]) {
+      const alle = texte(b, optionen);
+      const y = (text: string) => alle.find((t) => t.text === text)!.y;
+      expect(y('Vers')).toBe(y('Intro'));
+      expect(y('Pre-Chorus')).toBe(y('Intro'));
+      expect(y('8×')).toBeGreaterThanOrEqual(y('Vers'));
+    }
+  });
+  it('lange Notizen über kurzen Takten überdecken sich nicht', () => {
+    const b = beat([], { takte: 8, taktart: [2, 4], angaben: [{ takt: 1, text: 'Ein langer Text über dem Takt' }, { takt: 2, text: 'Vers' }] });
+    const [a, c] = texte(b);
+    expect(c.y).toBeLessThan(a.y - a.groesse * 0.7);
   });
   it('Zählzahlen stehen nur über Schlägen, die Notiz weicht ihnen nach oben aus', () => {
     const noten = [N('hihat', '0'), N('snare', '3/16'), N('kick', '1/2')];

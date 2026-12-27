@@ -190,7 +190,8 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **Pausen:** Eine Pause steht nur dort, wo nichts klingt, möglichst gross, aber nicht über eine Zählzeit hinaus.
 
 - **Über den Noten:** Zuunterst stehen die Zählzeiten, genau über dem Hals der Note, darüber Notiz, Segno und Coda (am Taktanfang) und Sprünge (am
-  Taktende), zuoberst die Klammern. Alles sitzt so tief wie möglich und rückt nur hoch, wenn es sich in die Quere
+  Taktende), zuoberst die Klammern. Notizen, Segno und Coda einer Zeile stehen auf gleicher Höhe, die Anzahl («8×») links vom
+  Taktstrich daneben. Notizen sind im Export rund 9 Punkt gross. Alles sitzt so tief wie möglich und rückt nur hoch, wenn es sich in die Quere
   kommt. Nur Zeilen, über denen etwas steht, werden höher.
 - **Ablauf:** Vor D.S., D.C. und nach Fine steht ein Doppelstrich, die Coda unterbricht die Zeile nicht.
 - **4 Plätze pro Zeile, im Editor 3:** Takte bis 5/4 belegen einen Platz, längere so viele, wie sie ganze Noten lang sind.
@@ -269,8 +270,8 @@ Noten sind nicht vorgesehen. Eine Garantie für fehlerfreies Lesen gibt es nicht
   dazu. Solange ⌘ gedrückt ist, zeigt eine Vorschau das Ergebnis, auch ein Klick fügt dann ein. Das geht auch von einem Beat in einen anderen. Wiederholungszeichen werden nicht mitkopiert.
 - **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
   diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
-- **Wiederholung (1 oder 2 Takte):** Sie kommt immer hinter den letzten Takt. Vorhandene Takte bleiben, auch
-  leere. Zwei Takte bleiben immer in derselben Zeile und rücken dafür notfalls zusammen. Rechtsklick löscht.
+- **Wiederholung (1 oder 2 Takte):** Sie kommt direkt nach dem gewählten Takt, das Zeichen ist danach gewählt. Vorhandene Takte bleiben,
+  auch leere, und rücken weiter. Zwei Takte bleiben immer in derselben Zeile und rücken dafür notfalls zusammen. Rechtsklick löscht.
 - **Leiste:** Sie steht über der Zeile mit dem gewählten Takt. Beim Wechsel bleibt die angeklickte Zeile unter der Maus.
 - **Takte:** «+» fügt nach dem gewählten Takt einen leeren ein, «−» entfernt den gewählten.
 - **Zweite Zeile der Leiste:** gilt für den gewählten Takt: Taktart, Takte, Wiederholungen, Klammern, Sprünge und Notiz.

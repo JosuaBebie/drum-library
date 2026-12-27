@@ -136,6 +136,9 @@ const KOPF: Record<Kopf, { viertel: Glyph; halb: Glyph; ganz: Glyph; ansatz: num
   'raute-leer': { viertel: 'rauteLeer', halb: 'rauteHalb', ganz: 'rauteGanz', ansatz: 0 },
 };
 export const kopfGlyph = (kopf: Kopf, wert = 48): Glyph => KOPF[kopf][wert >= 192 ? 'ganz' : wert >= 96 ? 'halb' : 'viertel'];
+/** So weit ragt der Strich eines schrägen Kopfs links und rechts über den Kopf hinaus. */
+const UEBERSTAND = 0.7;
+const istSchraeg = (kopf: Kopf) => kopf === 'schraeg';
 const glyphBreite = (g: Glyph) => (g.startsWith('schraeg') ? MASS.kopfbreite : GLYPHEN[g].breite);
 
 // ---------- Flam ----------
@@ -249,10 +252,11 @@ function zeichneNoten(
         raus.push({ art: 'linie', teil: 'note', note, x1: a.x + dx - 0.4, x2: a.x + dx + breite + 0.4, y1: ly, y2: ly, dicke: LINIENDICKE });
       }
       raus.push({ art: 'glyph', teil: 'note', note, glyph, x, y });
-      if (a.punkt) raus.push({ art: 'glyph', teil: 'note', note, glyph: 'punkt', x: a.x + W + versetzt + (a.noten.some((n) => n.note.akzent === 'leise') ? 1 : 0.35), y: linie % 2 === 0 ? y - 0.5 : y });
+      if (a.punkt) raus.push({ art: 'glyph', teil: 'note', note, glyph: 'punkt', x: a.x + W + versetzt + (a.noten.some((n) => n.note.akzent === 'leise') ? 1 : 0.35) + (a.noten.some((n) => istSchraeg(n.instrument.kopf)) ? 0.45 : 0), y: linie % 2 === 0 ? y - 0.5 : y });
       if (note.akzent === 'leise') {
-        raus.push({ art: 'strich', teil: 'note', note, x: x - 0.4, y, pfad: KLAMMER.links, dicke: 0.15 });
-        raus.push({ art: 'strich', teil: 'note', note, x: x + breite + 0.55, y, pfad: KLAMMER.rechts, dicke: 0.15 });
+        const neben = istSchraeg(instrument.kopf) ? UEBERSTAND - 0.3 : 0;
+        raus.push({ art: 'strich', teil: 'note', note, x: x - 0.4 - neben, y, pfad: KLAMMER.links, dicke: 0.15 });
+        raus.push({ art: 'strich', teil: 'note', note, x: x + breite + 0.55 + neben, y, pfad: KLAMMER.rechts, dicke: 0.15 });
       }
     }
     // Die Vorschlagsnote nimmt sich bis zum Schlag davor so viel Platz, dass ihr Fähnchen frei steht.
@@ -349,9 +353,10 @@ export function zielzeichen(ziel: Ziel, x: number, y: number): Element[] {
   ];
 }
 
-const SCHRIFT = { text: 2.2, zahl: 1.8, klammer: 1.9 };
+/** `notiz` ist auf dem Blatt rund 9 Punkt gross. */
+const SCHRIFT = { notiz: 2.83, text: 2.2, zahl: 1.8, klammer: 1.9 };
 /** Im Editor sind die Noten grösser, die Schrift darüber soll es nicht sein. */
-const SCHRIFT_FEST = { text: 1.75, zahl: 1.35, klammer: 1.6 };
+const SCHRIFT_FEST = { notiz: 2.25, text: 1.75, zahl: 1.35, klammer: 1.6 };
 /** Grob geschätzt, reicht um Überlappungen zu vermeiden. */
 const textbreite = (text: string, groesse: number) => [...text].length * groesse * 0.6;
 
@@ -384,20 +389,26 @@ function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, f
     ({ art: 'text', teil: 'zahl', x, y: hoehe, text, groesse: schrift.zahl, fett: !blass || /\d/.test(text), anker: 'mitte', ort, ...(blass ? { blass } : {}) })));
   if (fest) belegt.push({ x1: -Infinity, x2: Infinity, y1: hoehe - schrift.zahl * 0.72, y2: hoehe });
 
+  // Notizen, Segno und Coda einer Zeile stehen auf derselben Höhe. Nur was sich gegenseitig überdeckt, rückt höher.
+  const notizen = takte.flatMap((takt) => {
+    const { ziel, text = '' } = angabeBei(beat, takt) ?? {};
+    if (!ziel && !text) return [];
+    const vorn = ziel ? 2.6 : 0;
+    const groesse = schrift.notiz * Math.min(1, (grenze - vorn) / textbreite(text, schrift.notiz));
+    const b = vorn + textbreite(text, groesse);
+    return [{ ziel, text, vorn, groesse, b, x: Math.max(0, Math.min(geo.takte[takt - 1].links + 0.4, grenze - b)) }];
+  });
+  const notizhoehe = Math.min(...notizen.map(({ x, b }) => frei(x, x + b)));
+  for (const { ziel, text, vorn, groesse, b, x } of notizen) {
+    const y = Math.min(notizhoehe, frei(x, x + b));
+    lege(...(ziel ? zielzeichen(ziel, x + 1, y - 0.85) : []),
+      ...(text ? [{ art: 'text', teil: 'angabe', x: x + vorn, y, text, groesse, fett: true, anker: 'links' } satisfies Element] : []));
+  }
+
   for (const takt of takte) {
     const a = angabeBei(beat, takt);
     if (!a) continue;
-    const { links, rechts } = geo.takte[takt - 1];
-    if (a.ziel || a.text) {
-      const vorn = a.ziel ? 2.6 : 0;
-      const groesse = schrift.text * Math.min(1, (grenze - vorn) / textbreite(a.text ?? '', schrift.text));
-      const b = vorn + textbreite(a.text ?? '', groesse);
-      const x = Math.max(0, Math.min(links + 0.2, grenze - b));
-      const y = frei(x, x + b);
-      const teile: Element[] = a.ziel ? zielzeichen(a.ziel, x + 1, y - 0.85) : [];
-      if (a.text) teile.push({ art: 'text', teil: 'angabe', x: x + vorn, y, text: a.text, groesse, fett: true, anker: 'links' });
-      lege(...teile);
-    }
+    const { rechts } = geo.takte[takt - 1];
     if (a.sprung) {
       const text = SPRUENGE[a.sprung];
       const hinten = a.sprung === 'zu-coda' ? 2.5 : 0;
@@ -407,7 +418,9 @@ function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, f
     }
     if (a.ende && a.ende > 2) {
       const text = `${a.ende}×`;
-      lege({ art: 'text', teil: 'angabe', x: rechts, y: frei(rechts - textbreite(text, schrift.klammer), rechts), text, groesse: schrift.klammer, fett: true, anker: 'rechts' });
+      // Knapp links vom Taktstrich, damit die Notiz des nächsten Takts daneben Platz hat.
+      const x2 = rechts - 0.4;
+      lege({ art: 'text', teil: 'angabe', x: x2, y: frei(x2 - textbreite(text, schrift.klammer), x2), text, groesse: schrift.klammer, fett: true, anker: 'rechts' });
     }
   }
 
