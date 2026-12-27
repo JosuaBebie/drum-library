@@ -6,10 +6,11 @@ import { anzeigename, BEAT, elternpfad, verbinde, type Eintrag, type Gesperrt } 
 
 const ORDNER_INFO = '_ordner.json';
 const PAPIERKORB = '.papierkorb';
-/** Songs erscheinen öffentlich nur als Liste. Sie liegt in Git, die Songs selbst nicht (siehe .gitignore). */
-const SONGLISTE = '_songs.json';
-const SONGS = 'Songs';
-type Listensong = Gesperrt & { pfad: string };
+/** Fremde Songs, Beats und Fills erscheinen öffentlich nur als Liste. Sie liegt in Git, die Noten nicht (siehe .gitignore). */
+const LISTE = '_platzhalter.json';
+/** Pfade der eigenen Stücke. Nur was hier steht, wird mit Noten veröffentlicht. */
+const EIGENE = '_eigene.json';
+type Platzhalter = Gesperrt & { pfad: string };
 /** Diese Dateien gehören zur Library selbst, sie lassen sich weder verschieben noch löschen. */
 const FEST = ['key.json', EINSTELLUNGEN];
 
@@ -124,50 +125,55 @@ export class Library {
     await rename(this.ort(pfad), path.join(korb, path.basename(pfad)));
   }
 
-  /** Alle Songs in der Reihenfolge der Library. Ein kaputter Beat bricht ab. */
-  private async songs(eintraege: Eintrag[]): Promise<Listensong[]> {
-    const liste: Listensong[] = [];
+  private async liste<T>(datei: string): Promise<T[]> {
+    try { return JSON.parse(await readFile(path.join(this.wurzel, datei), 'utf8')); }
+    catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw e;
+    }
+  }
+
+  /** Alle Beats, die nicht ausdrücklich eigene sind, in der Reihenfolge der Library. Ein kaputter Beat bricht ab. */
+  private async fremde(eintraege: Eintrag[], eigene: Set<string>): Promise<Platzhalter[]> {
+    const liste: Platzhalter[] = [];
     for (const e of eintraege) {
-      if (e.kinder) liste.push(...await this.songs(e.kinder));
+      if (e.kinder) liste.push(...await this.fremde(e.kinder, eigene));
       if (e.art !== 'beat') continue;
       try {
         const { song, takte } = leseBeat(JSON.parse(await readFile(this.ort(e.pfad), 'utf8')));
-        if (song) liste.push({ pfad: e.pfad, interpret: song.interpret, tempo: song.tempo, drummer: song.drummer, takte });
+        const angaben = song && { interpret: song.interpret, tempo: song.tempo, drummer: song.drummer };
+        if (!eigene.has(e.pfad)) liste.push({ pfad: e.pfad, ...angaben, takte });
       } catch (f) { throw new Error(`library/${e.pfad}: ${(f as Error).message}`); }
     }
     return liste;
   }
 
   /** Schreibt die öffentliche Liste: als Daten für die Seite und lesbar für alle, die das Projekt auf GitHub ansehen. */
-  async schreibeSongliste(): Promise<number> {
-    const songs = await this.songs(await this.baum());
-    const zelle = (t: string | number) => String(t).replace(/[\\|<>[\]*_`]/g, '\\$&').replace(/\s+/g, ' ');
-    const zeilen = songs.map((s) => `| ${[anzeigename(path.basename(s.pfad)), s.interpret, s.drummer, s.tempo, s.takte].map(zelle).join(' | ')} |`);
-    await writeFile(path.join(this.wurzel, SONGLISTE), `${JSON.stringify(songs, null, 2)}\n`);
-    await mkdir(path.join(this.wurzel, SONGS), { recursive: true });
-    await writeFile(path.join(this.wurzel, SONGS, 'README.md'), [
-      '# Songs', '', 'An diesen Songs arbeite ich. Die Noten sind wegen des Urheberrechts nicht öffentlich.', '',
-      '| Titel | Interpret | Drummer | Tempo | Takte |', '|---|---|---|---|---|', ...zeilen, '',
+  async schreibeListe(): Promise<{ eigene: string[]; platzhalter: string[] }> {
+    const eigene = await this.liste<string>(EIGENE);
+    const fremde = await this.fremde(await this.baum(), new Set(eigene));
+    const zelle = (t: string | number = '') => String(t).replace(/[\\|<>[\]*_`]/g, '\\$&').replace(/\s+/g, ' ');
+    const zeilen = fremde.map((s) => `| ${[elternpfad(s.pfad).split('/').join(' / '), anzeigename(path.basename(s.pfad)), s.interpret, s.drummer, s.tempo, s.takte].map(zelle).join(' | ')} |`);
+    await writeFile(path.join(this.wurzel, LISTE), `${JSON.stringify(fremde, null, 2)}\n`);
+    await writeFile(path.join(this.wurzel, 'README.md'), [
+      '# Library', '', 'An diesen Stücken arbeite ich. Ihre Noten sind wegen des Urheberrechts nicht öffentlich, eigene Beats und Fills liegen in den Ordnern.', '',
+      '| Kapitel | Titel | Interpret | Drummer | Tempo | Takte |', '|---|---|---|---|---|---|', ...zeilen, '',
     ].join('\n'));
-    return songs.length;
+    return { eigene, platzhalter: fremde.map((s) => s.pfad) };
   }
 
   /**
-   * Für GitHub Pages: prüft alles und kopiert die Library samt Inhaltsverzeichnis. Songs und alles im Kapitel Songs
-   * kommen nie mit, auch wenn sie auf der Platte liegen. An ihrer Stelle steht, was in der Songliste steht.
+   * Für GitHub Pages: prüft alles und kopiert die Library samt Inhaltsverzeichnis. Mit Noten kommen nur eigene Stücke mit,
+   * auch wenn andere auf der Platte liegen. An deren Stelle steht, was in der Liste steht.
    */
   async veroeffentliche(ziel: string) {
+    const eigene = new Set(await this.liste<string>(EIGENE));
     const alles = await this.baum();
-    const privat = new Set((await this.songs(alles)).map((s) => s.pfad));
-    const geheim = (pfad: string) => privat.has(pfad) || pfad.startsWith(`${SONGS}/`);
-    const offen = (eintraege: Eintrag[]): Eintrag[] => eintraege.filter((e) => !geheim(e.pfad))
+    await this.fremde(alles, eigene);
+    const offen = (eintraege: Eintrag[]): Eintrag[] => eintraege.filter((e) => e.kinder || eigene.has(e.pfad))
       .map((e) => (e.kinder ? { ...e, kinder: offen(e.kinder) } : e));
     const baum = offen(alles);
-    const liste: Listensong[] = await readFile(path.join(this.wurzel, SONGLISTE), 'utf8').then(JSON.parse, (e) => {
-      if (e.code === 'ENOENT') return [];
-      throw e;
-    });
-    for (const { pfad, ...gesperrt } of liste) {
+    for (const { pfad, ...gesperrt } of await this.liste<Platzhalter>(LISTE)) {
       let ebene = baum, ort = '';
       for (const datei of elternpfad(pfad).split('/').filter(Boolean)) {
         ort = verbinde(ort, datei);
@@ -178,13 +184,9 @@ export class Library {
       const datei = path.basename(pfad);
       ebene.push({ art: 'beat', name: anzeigename(datei), datei, pfad, gesperrt });
     }
-    await cp(this.wurzel, path.join(ziel, 'library'), {
-      recursive: true,
-      filter: (q) => {
-        const pfad = path.relative(this.wurzel, q).split(path.sep).join('/');
-        return !pfad || (!/^[._]/.test(path.basename(q)) && pfad !== SONGS && !geheim(pfad));
-      },
-    });
+    for (const pfad of [...FEST, ...eigene]) {
+      if (await this.gibtEs(pfad)) await cp(this.ort(pfad), path.join(ziel, 'library', pfad));
+    }
     await writeFile(path.join(ziel, 'library-index.json'), JSON.stringify(baum));
   }
 }

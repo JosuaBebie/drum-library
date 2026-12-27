@@ -33,5 +33,9 @@
     "tempo": 104,
     "drummer": "Test Drummer",
     "takte": 50
+  },
+  {
+    "pfad": "Beats/HiHat-Beats/Ain't Nobody - Chaka Khan.beat.json",
+    "takte": 8
   }
 ]

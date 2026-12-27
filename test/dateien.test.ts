@@ -62,33 +62,35 @@ describe('Library auf der Platte', () => {
     await lib.schreibe('A.beat.json', inhalt, true);
     await lib.schreibe('B.beat.json', inhalt, true);
     await lib.wegwerfen('B.beat.json');
+    await writeFile(path.join(wurzel, '_eigene.json'), '["A.beat.json", "B.beat.json"]');
     await lib.veroeffentliche(ziel);
     expect(await readdir(path.join(ziel, 'library'))).toEqual(['A.beat.json']);
     await writeFile(path.join(wurzel, 'Kaputt.beat.json'), '{');
     await expect(lib.veroeffentliche(ziel)).rejects.toThrow(/Kaputt/);
   });
-  it('veröffentlicht von Songs nur Titel und Angaben, nie die Noten', async () => {
+  it('veröffentlicht mit Noten nur Eigenes, sonst Titel und Angaben', async () => {
     const ziel = await mkdtemp(path.join(tmpdir(), 'dist-'));
     const song = schreibeBeat({ ...neuerBeat('S', { format: 1, instrumente: [] }), song: { interpret: 'Band | Co', tempo: 90, drummer: '', transcriber: 'Ich' } });
     for (const o of ['Songs', 'Songs/Camp', 'Beats']) await lib.neuerOrdner(o);
-    for (const p of ['Songs/Camp/S.beat.json', 'Beats/T.beat.json']) await lib.schreibe(p, song, true);
-    for (const p of ['Songs/Ohne Angaben.beat.json', 'Beats/A.beat.json']) await lib.schreibe(p, inhalt, true);
+    for (const p of ['Songs/Camp/S.beat.json', 'Songs/Eigener.beat.json']) await lib.schreibe(p, song, true);
+    for (const p of ['Beats/Hit - Band.beat.json', 'Beats/Reggae - Classic.beat.json']) await lib.schreibe(p, inhalt, true);
     await lib.lege('Songs/Scan.pdf', 'x', true);
-    expect(await lib.schreibeSongliste()).toBe(2);
-    expect(await readFile(path.join(wurzel, 'Songs/README.md'), 'utf8')).toContain('| S | Band \\| Co |  | 90 | 2 |');
+    await writeFile(path.join(wurzel, '_eigene.json'), JSON.stringify(['Beats/Reggae - Classic.beat.json', 'Songs/Eigener.beat.json']));
+    expect((await lib.schreibeListe()).platzhalter.sort()).toEqual(['Beats/Hit - Band.beat.json', 'Songs/Camp/S.beat.json']);
+    expect(await readFile(path.join(wurzel, 'README.md'), 'utf8')).toContain('| Songs / Camp | S | Band \\| Co |  | 90 | 2 |');
 
     const pruefe = async () => {
       await lib.veroeffentliche(ziel);
-      expect((await readdir(ziel, { recursive: true })).sort()).toEqual(['library', 'library-index.json', 'library/Beats', 'library/Beats/A.beat.json']);
+      expect((await readdir(ziel, { recursive: true })).sort()).toEqual(['library', 'library-index.json', 'library/Beats', 'library/Beats/Reggae - Classic.beat.json', 'library/Songs', 'library/Songs/Eigener.beat.json']);
       const baum = JSON.parse(await readFile(path.join(ziel, 'library-index.json'), 'utf8'));
-      const songs = baum.find((e: { name: string }) => e.name === 'Songs');
-      expect(songs.kinder).toHaveLength(1);
-      expect(songs.kinder[0].kinder).toEqual([{ art: 'beat', name: 'S', datei: 'S.beat.json', pfad: 'Songs/Camp/S.beat.json', gesperrt: { interpret: 'Band | Co', tempo: 90, drummer: '', takte: 2 } }]);
+      const kinder = (name: string, liste = baum) => liste.find((e: { name: string }) => e.name === name).kinder;
+      expect(kinder('Beats').map((e: { name: string; gesperrt?: unknown }) => [e.name, e.gesperrt])).toEqual([['Reggae - Classic', undefined], ['Hit - Band', { takte: 2 }]]);
+      expect(kinder('Camp', kinder('Songs'))).toEqual([{ art: 'beat', name: 'S', datei: 'S.beat.json', pfad: 'Songs/Camp/S.beat.json', gesperrt: { interpret: 'Band | Co', tempo: 90, drummer: '', takte: 2 } }]);
     };
     await pruefe();
-    // Auf GitHub fehlen die Dateien, die Seite sieht trotzdem gleich aus.
-    await rm(path.join(wurzel, 'Songs'), { recursive: true });
-    await rm(path.join(wurzel, 'Beats/T.beat.json'));
+    // Auf GitHub fehlen die fremden Dateien, die Seite sieht trotzdem gleich aus.
+    await rm(path.join(wurzel, 'Songs/Camp'), { recursive: true });
+    await rm(path.join(wurzel, 'Beats/Hit - Band.beat.json'));
     await pruefe();
   });
   it('macht Namen brauchbar', () => {

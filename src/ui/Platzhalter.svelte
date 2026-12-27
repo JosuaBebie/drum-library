@@ -2,13 +2,13 @@
   import type { Gesperrt } from '../lib/pfade.ts';
   import Notensymbol from './Symbol.svelte';
 
-  /** Song auf der öffentlichen Seite: nur Angaben, nie Noten. */
+  /** Fremdes Stück auf der öffentlichen Seite: nur Angaben, nie Noten. */
   let { song }: { song: Gesperrt } = $props();
 </script>
 
 <div class="song">
-  <strong>{song.interpret}</strong>
-  <span class="tempo"><Notensymbol glyph="knopf48" hoehe={20} box="-1 -36 16 43" /> = {song.tempo}</span>
+  {#if song.interpret}<strong>{song.interpret}</strong>{/if}
+  {#if song.tempo}<span class="tempo"><Notensymbol glyph="knopf48" hoehe={20} box="-1 -36 16 43" /> = {song.tempo}</span>{/if}
   {#if song.drummer}<span>Drummer: {song.drummer}</span>{/if}
   <span>{song.takte} {song.takte === 1 ? 'Takt' : 'Takte'}</span>
 </div>

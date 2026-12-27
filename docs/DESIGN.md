@@ -67,9 +67,9 @@ sind, was Bibliotheken schlecht können.
     Editor und Key-Editor sind sichtbar.
   - **Pages** (`npm run build`): Beim Bauen entsteht ein Inhaltsverzeichnis `library-index.json`. Die Seite ist
     nur zum Ansehen, der Editor ist ausgeblendet.
-- **Songs:** Ihre Noten sind urheberrechtlich geschützt und darum weder in Git noch auf Pages. Öffentlich ist nur
-  `library/_songs.json` (Titel, Interpret, Drummer, Tempo, Anzahl Takte), geschrieben von `npm run songliste`. Das Bauen
-  lässt Songs auch dann weg, wenn sie auf der Platte liegen.
+- **Urheberrecht:** Mit Noten öffentlich ist nur, was in `library/_eigene.json` steht. Alles andere liegt weder in Git noch auf
+  Pages, dort steht nur `library/_platzhalter.json` (Titel, Interpret, Drummer, Tempo, Anzahl Takte), geschrieben von
+  `npm run liste`. Ein vergessener Eintrag führt so zu einem Platzhalter, nie zu veröffentlichten fremden Noten.
 - **Veröffentlichen:** Eine GitHub Action baut bei jedem Push auf `main` und stellt auf Pages bereit.
 - **Später als Mac-App:** Mit Tauri verpackbar. Die Daten sind einfache Dateien, es gibt keine Datenbank und
   keine Abhängigkeit von GitHub.
