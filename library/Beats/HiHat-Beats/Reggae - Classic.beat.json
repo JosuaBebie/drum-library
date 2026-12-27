@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "titel": "Reggae - Classic",
+  "taktart": [4, 4],
+  "takte": 2,
+  "notiz": "",
+  "noten": [],
+  "key": {
+    "format": 1,
+    "instrumente": [
+      {"id":"kick","name":"Kick","linie":-3,"kopf":"normal","zeichen":null},
+      {"id":"kick2","name":"Kick 2","linie":null,"kopf":"normal","zeichen":null},
+      {"id":"snare","name":"Snare","linie":1,"kopf":"normal","zeichen":null},
+      {"id":"crossstick","name":"Cross Stick","linie":1,"kopf":"kreuz","zeichen":null},
+      {"id":"tom-sehr-hoch","name":"V. High Tom","linie":null,"kopf":"normal","zeichen":null},
+      {"id":"tom-hoch","name":"High Tom","linie":3,"kopf":"normal","zeichen":null},
+      {"id":"tom-mitte","name":"Mid Tom","linie":2,"kopf":"normal","zeichen":null},
+      {"id":"floortom","name":"Floor Tom","linie":-1,"kopf":"normal","zeichen":null},
+      {"id":"floortom2","name":"Floor Tom 2","linie":-2,"kopf":"normal","zeichen":null},
+      {"id":"rimshot","name":"Rimshot","linie":1,"kopf":"dreieck","zeichen":null},
+      {"id":"hihat","name":"Closed Hi-hat","linie":5,"kopf":"kreuz","zeichen":null},
+      {"id":"hihat-offen","name":"Open Hi-hat","linie":5,"kopf":"kreuz","zeichen":"offen"},
+      {"id":"hihat-halboffen","name":"Half Open HH","linie":5,"kopf":"kreuz","zeichen":"halboffen"},
+      {"id":"hihat-pedal","name":"Hi-hat Pedal","linie":-5,"kopf":"kreuz","zeichen":null},
+      {"id":"hihat-splash","name":"Hi-hat Splash","linie":null,"kopf":"kreuz-kreis","zeichen":null},
+      {"id":"ride","name":"Ride","linie":4,"kopf":"kreuz","zeichen":null},
+      {"id":"ridebell","name":"Ride Bell","linie":3,"kopf":"raute","zeichen":null},
+      {"id":"crash","name":"Crash","linie":5,"kopf":"kreuz-kreis","zeichen":null},
+      {"id":"crash2","name":"Crash 2","linie":4,"kopf":"kreuz-kreis","zeichen":null},
+      {"id":"crash3","name":"Crash 3","linie":3,"kopf":"kreuz-kreis","zeichen":null},
+      {"id":"splash","name":"Splash","linie":null,"kopf":"kreuz","zeichen":null},
+      {"id":"splash2","name":"Splash 2","linie":null,"kopf":"kreuz","zeichen":null},
+      {"id":"china","name":"China","linie":5,"kopf":"dreieck-leer","zeichen":null},
+      {"id":"cowbell","name":"Cowbell","linie":3,"kopf":"kreuz","zeichen":null},
+      {"id":"tambourine","name":"Tambourine","linie":null,"kopf":"kreuz","zeichen":null}
+    ]
+  }
+}
