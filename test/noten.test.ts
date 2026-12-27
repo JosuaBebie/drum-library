@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
-import { ausgeschrieben, geometrie, halsX, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
+import { geometrie, halsX, MASS, notenbild, zeilen, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
 import { einrasten, ziel, type Raster } from '../src/lib/raster.ts';
 import { schreibe } from '../src/lib/schreibregeln.ts';
 import { taktnummern } from '../src/lib/ablauf.ts';
@@ -26,6 +26,7 @@ const kurz = (b: Beat | null) => {
   return hier.map((n) => `${n.instrument} ${alsBruch(n.start)} ${alsBruch(schlaege.find((e) => e.start === n.start)!.dauer)}`).sort();
 };
 const alsText = (e: { start: number; dauer: number }[]) => e.map((p) => `${alsBruch(p.start)}:${alsBruch(p.dauer)}`);
+const anfaenge = (b: Beat, proZeile?: number) => zeilen(b, proZeile).anfaenge;
 const elemente = (b: Beat) => notenbild(b).flatMap((z) => z.elemente);
 const balken = (b: Beat) => elemente(b).filter((e): e is Element & { art: 'flaeche' } => e.teil === 'balken');
 const glyphen = (b: Beat, teil: string) => elemente(b).flatMap((e) => (e.art === 'glyph' && e.teil === teil ? [e.glyph] : []));
@@ -209,14 +210,14 @@ describe('Akzente und Kringel', () => {
 describe('Zeilen im Editor', () => {
   const lang = (takte: number, wiederholungen: Beat['wiederholungen'] = []) => beat([], { takte, wiederholungen });
   it('haben höchstens zwei Takte, die Übersicht vier', () => {
-    expect(zeilenanfaenge(lang(5), 2)).toEqual([1, 3, 5]);
-    expect(zeilenanfaenge(lang(5))).toEqual([1, 5]);
+    expect(anfaenge(lang(5), 2)).toEqual([1, 3, 5]);
+    expect(anfaenge(lang(5))).toEqual([1, 5]);
     expect(notenbild(lang(5), { proZeile: 2 }).map((z) => z.takte)).toEqual([2, 2, 1]);
   });
   it('trennen ein Wiederholungszeichen für zwei Takte nie', () => {
     const b = lang(8, [{ takt: 6, takte: 2 }]);
-    expect(zeilenanfaenge(b, 2)).toEqual([1, 3, 5, 6, 8]);
-    for (const z of notenbild(b, { proZeile: 2, fest: true })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + 2 * MASS.takt + 0.3 + 1e-9);
+    expect(anfaenge(b, 2)).toEqual([1, 3, 5, 8]);
+    for (const z of notenbild(b, { proZeile: 2 })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + 2 * MASS.takt + 0.3 + 1e-9);
   });
   it('bleiben auch bei Taktwechseln in der Breite', () => {
     const b = { ...lang(4), taktarten: [[4, 4], [3, 4], [12, 8], [4, 4]] as Taktart[] };
@@ -341,10 +342,10 @@ describe('Taktart pro Takt und Wiederholungen', () => {
     expect(hin(zwei)).toEqual(zwei);
     expect(glyphen(zwei, 'wiederholung')).toEqual(['wiederholung2', 'zwei']);
   });
-  it('bricht im Editor die Zeile früher um, statt eine 2-Takt-Wiederholung zu trennen', () => {
+  it('rückt eine 2-Takt-Wiederholung zusammen, statt sie zu trennen', () => {
     const b = setzeWiederholung(beat([], { takte: 3 }), 2)!;
     expect(hin(b)).toEqual(b);
-    expect(zeilenanfaenge(b)).toEqual([1, 4]);
+    expect(anfaenge(b)).toEqual([1]);
     expect(setzeWiederholung(beat([], { takte: 1 }), 2)).toBeNull();
   });
   it('fügt nach dem gewählten Takt einen leeren ein und schiebt den Rest weiter', () => {
@@ -519,7 +520,7 @@ describe('Angaben zu Takten', () => {
     expect(setzeTakte(b, 4).angaben).toHaveLength(1);
   });
   it('auch die Coda unterbricht die vier Takte pro Zeile nicht', () => {
-    expect(zeilenanfaenge(lang([{ takt: 7, ziel: 'coda' }]))).toEqual([1, 5]);
+    expect(anfaenge(lang([{ takt: 7, ziel: 'coda' }]))).toEqual([1, 5]);
   });
   it('meldet, was für den Ablauf fehlt', () => {
     expect(fehlendeZeichen(lang([{ takt: 5, sprung: 'ds-coda' }]))).toEqual(['Segno davor', 'To Coda davor', 'Coda danach']);
@@ -627,23 +628,30 @@ describe('Tastenkürzel', () => {
   });
 });
 
-describe('Immer vier Takte pro Zeile', () => {
-  // Takt 1 Auftakt, 2 und 3 das Original, 4+5 und 6+7 und 8+9 wiederholen es, 10 wiederholt Takt 9.
-  const b = beat([N('snare', '3/4'), N('kick', '0', '1/4', 2), { ...N('snare', '1/4', '1/4', 3), flam: true, zahl: true }],
-    { takte: 11, wiederholungen: [{ takt: 4, takte: 2 }, { takt: 6, takte: 2 }, { takt: 8, takte: 2 }, { takt: 10, takte: 1 }] });
-  it('schreibt nur Wiederholungen aus, die auf den Umbruch fallen', () => {
-    expect(notenbild(b).map((z) => z.takte)).toEqual([4, 4, 3]);
-    const a = ausgeschrieben(b);
-    expect(a.wiederholungen).toEqual([{ takt: 6, takte: 2 }, { takt: 10, takte: 1 }]);
-    const takt = (t: number) => a.noten.filter((n) => n.takt === t).map(({ takt: _, ...n }) => n);
-    for (const [kopie, original] of [[4, 2], [5, 3], [8, 2], [9, 3]]) expect(takt(kopie)).toEqual(takt(original));
-    expect(takt(6)).toEqual([]);
+describe('Zeichen für zwei Takte am Zeilenende', () => {
+  // Takt 1 Auftakt, 2 und 3 das Original, 4+5, 6+7 und 8+9 wiederholen es.
+  const b = beat([N('snare', '3/4'), N('kick', '0', '1/4', 2), N('snare', '1/4', '1/4', 3)],
+    { takte: 12, wiederholungen: [{ takt: 4, takte: 2 }, { takt: 6, takte: 2 }, { takt: 8, takte: 2 }] });
+  const breit = (t: number) => { const { links, rechts } = geometrie(b).takte[t - 1]; return rechts - links; };
+  it('teilen sich zwei Takte den letzten Platz, alle anderen bleiben gleich breit', () => {
+    expect(zeilen(b)).toEqual({ anfaenge: [1, 6, 10], eng: new Set([4, 5]) });
+    expect(breit(4) + breit(5)).toBeCloseTo(breit(1), 9);
+    for (const t of [2, 3, 6, 7, 8, 9, 10]) expect(breit(t)).toBeCloseTo(breit(1), 9);
+    const bild = notenbild(b);
+    expect(bild.map((z) => z.takte)).toEqual([5, 4, 3]);
+    expect(bild[0].breite).toBeCloseTo(bild[1].breite, 9);
   });
-  it('lässt den Beat und den Editor in Ruhe', () => {
-    const vorher = JSON.stringify(b);
-    expect(glyphen(b, 'wiederholung')).toEqual(['wiederholung2', 'zwei', 'wiederholung1']);
-    expect(notenbild(b, { fest: true }).flatMap((z) => z.elemente).filter((e) => e.art === 'glyph' && e.glyph === 'wiederholung2')).toHaveLength(3);
-    expect(JSON.stringify(b)).toBe(vorher);
+  it('steht das Zeichen auf dem Strich zwischen den beiden', () => {
+    const [zeichen] = notenbild(b)[0].elemente.filter((e): e is Element & { art: 'glyph' } => e.art === 'glyph' && e.glyph === 'wiederholung2');
+    const mitte = geometrie(b).takte[3].rechts;
+    expect(zeichen.x).toBeLessThan(mitte);
+    expect(2 * mitte - zeichen.x).toBeGreaterThan(mitte);
+    expect(glyphen(b, 'wiederholung').filter((g) => g === 'wiederholung2')).toHaveLength(3);
+  });
+  it('passt auch mit Taktwechseln und mit drei Takten pro Zeile in die Breite', () => {
+    const gemischt = { ...b, taktarten: b.taktarten.map((t, i): Taktart => ([2, 4, 6, 8].includes(i + 1) ? [3, 4] : t)) };
+    for (const n of [2, 3, 4]) for (const x of [b, gemischt])
+      for (const z of notenbild(x, { proZeile: n })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + n * MASS.takt + 0.3 + 1e-9);
   });
 });
 

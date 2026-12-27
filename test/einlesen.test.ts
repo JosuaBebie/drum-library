@@ -83,6 +83,13 @@ it('liest auch Noten, bei denen die Hälse der Füsse nach unten zeigen', async 
   expect(kurz(e.beat)).toEqual(kurz(beat));
   expect(e.unsicher).toEqual([]);
 });
+it('liest auch ein zusammengerücktes Zeichen für zwei Takte', async () => {
+  const eng: Beat = { ...neuerBeat('Eng', key), takte: 6, taktarten: Array(6).fill([4, 4]), noten: [...achtel(1), ...achtel(2), n(kick, 2, 0), ...achtel(3), n(snare, 3, 48), ...achtel(6)], wiederholungen: [{ takt: 4, takte: 2 }], song: beat.song };
+  const pdf = await pdfjs.getDocument({ data: await songPdf(eng, schriften), disableFontFace: true, fontExtraProperties: true, verbosity: 0 }).promise;
+  const e = (await liesNoten(await liesPdf(pdf as never, pdfjs as never), keinBild, key))!;
+  expect(e.beat.wiederholungen).toEqual(eng.wiederholungen);
+  expect(kurz(e.beat)).toEqual(kurz(eng));
+});
 it('liest dasselbe aus einem Bild', async () => {
   const e = (await liesNoten([null], () => scan(), key))!;
   expect(kurz(e.beat)).toEqual(kurz(beat));

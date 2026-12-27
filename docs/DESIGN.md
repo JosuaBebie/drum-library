@@ -194,8 +194,8 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
   Taktende), zuoberst die Klammern. Alles sitzt so tief wie möglich und rückt nur hoch, wenn es sich in die Quere
   kommt. Nur Zeilen, über denen etwas steht, werden höher.
 - **Ablauf:** Vor D.S., D.C. und nach Fine steht ein Doppelstrich, die Coda unterbricht die Zeile nicht.
-- **Immer 4 Takte pro Zeile:** Fiele ein Wiederholungszeichen für zwei Takte auf den Zeilenumbruch, stehen in Übersicht, Blatt
-  und PDF stattdessen die Noten selbst. Die Datei bleibt gleich, und im Editor steht weiterhin das Zeichen.
+- **Immer 4 Plätze pro Zeile:** Fiele ein Wiederholungszeichen für zwei Takte auf den Zeilenumbruch, rücken beide Takte in den
+  letzten Platz der oberen Zeile zusammen, jeder halb so breit wie sonst. Das gilt überall, auch im Editor.
 
 ## A4-Export
 
@@ -270,7 +270,7 @@ Noten sind nicht vorgesehen. Eine Garantie für fehlerfreies Lesen gibt es nicht
 - **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
   diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
 - **Wiederholung (1 oder 2 Takte):** Sie kommt immer hinter den letzten Takt. Vorhandene Takte bleiben, auch
-  leere. Zwei Takte bleiben im Editor immer in derselben Zeile, die dafür notfalls früher umbricht. Rechtsklick löscht.
+  leere. Zwei Takte bleiben immer in derselben Zeile und rücken dafür notfalls zusammen. Rechtsklick löscht.
 - **Leiste:** Sie steht über der Zeile mit dem gewählten Takt. Beim Wechsel bleibt die angeklickte Zeile unter der Maus.
 - **Takte:** «+» fügt nach dem gewählten Takt einen leeren ein, «−» entfernt den gewählten.
 - **Zweite Zeile der Leiste:** gilt für den gewählten Takt: Taktart, Takte, Wiederholungen, Klammern, Sprünge und Notiz.

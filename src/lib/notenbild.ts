@@ -52,37 +52,23 @@ export interface Geometrie {
 }
 
 /**
- * Der erste Takt jeder Zeile. Ein Wiederholungszeichen für zwei Takte steht auf dem Taktstrich dazwischen,
- * darum bricht die Zeile im Editor notfalls einen Takt früher um. Sonst sorgt ausgeschrieben() dafür, dass das nie nötig ist.
+ * Der erste Takt jeder Zeile. Ein Wiederholungszeichen für zwei Takte steht auf dem Taktstrich dazwischen und lässt
+ * sich nicht trennen. Fiele es auf den Umbruch, rücken beide Takte in den letzten Platz der oberen Zeile zusammen:
+ * `eng` nennt sie, jeder ist halb so breit wie sonst.
  */
-export function zeilenanfaenge(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): number[] {
+export function zeilen(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): { anfaenge: number[]; eng: Set<number> } {
+  const zweier = new Set(beat.wiederholungen.filter((w) => w.takte === 2).map((w) => w.takt));
   const anfaenge = [1];
-  for (;;) {
-    const letzter = anfaenge.at(-1)!;
-    let naechster = letzter + proZeile;
-    if (naechster > beat.takte) return anfaenge;
-    if (beat.wiederholungen.some((w) => w.takte === 2 && w.takt === naechster - 1)) naechster--;
-    anfaenge.push(naechster);
+  const eng = new Set<number>();
+  let platz = 0;
+  for (let takt = 1; takt <= beat.takte; ) {
+    if (platz === proZeile) { anfaenge.push(takt); platz = 0; }
+    const zwei = zweier.has(takt);
+    if (zwei && platz === proZeile - 1) eng.add(takt).add(takt + 1);
+    platz += zwei && !eng.has(takt) ? 2 : 1;
+    takt += zwei ? 2 : 1;
   }
-}
-
-/**
- * Fiele ein Wiederholungszeichen für zwei Takte auf den Zeilenumbruch, stehen dort stattdessen die Noten selbst.
- * So hat jede Zeile gleich viele Takte, und niemand muss über den Umbruch zurückblättern. Der Beat bleibt, wie er ist.
- */
-export function ausgeschrieben(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Beat {
-  const getrennt = beat.wiederholungen.filter((w) => w.takte === 2 && w.takt % proZeile === 0);
-  if (!getrennt.length) return beat;
-  const original = (takt: number): number => {
-    const w = wiederholungBei(beat, takt);
-    return w ? original(takt - w.takte) : takt;
-  };
-  return {
-    ...beat,
-    wiederholungen: beat.wiederholungen.filter((w) => !getrennt.includes(w)),
-    noten: [...beat.noten, ...getrennt.flatMap((w) => [w.takt, w.takt + 1]).flatMap((takt) =>
-      beat.noten.filter((n) => n.takt === original(takt)).map((n) => ({ ...n, takt })))],
-  };
+  return { anfaenge, eng };
 }
 
 /**
@@ -90,18 +76,19 @@ export function ausgeschrieben(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): 
  * gleich, sind es auch alle Takte. Sonst ist ein 3/4-Takt drei Viertel so breit wie ein 4/4-Takt daneben.
  */
 export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Geometrie {
-  const anfaenge = zeilenanfaenge(beat, proZeile);
+  const { anfaenge, eng } = zeilen(beat, proZeile);
   const rand = MASS.takt - MASS.innen;
   const takte = beat.taktarten.map((art, i) => {
     const neu = i > 0 && !gleicheTaktart(art, beat.taktarten[i - 1]);
     const vorn = anfaenge.includes(i + 1);
     const flam = angabeBei(beat, i + 1)?.anfang && beat.noten.some((n) => n.flam && n.takt === i + 1 && n.start === 0);
-    return { laenge: taktLaenge(art), wechsel: neu, extra: (neu && !vorn ? MASS.wechsel : 0) + (flam ? MASS.flam : 0) };
+    const teil = eng.has(i + 1) ? 0.5 : 1;
+    return { voll: taktLaenge(art), laenge: taktLaenge(art) * teil, rand: rand * teil, wechsel: neu, extra: (neu && !vorn ? MASS.wechsel : 0) + (flam ? MASS.flam : 0) };
   });
-  let proTick = MASS.innen / Math.max(...takte.map((t) => t.laenge));
+  let proTick = MASS.innen / Math.max(...takte.map((t) => t.voll));
   for (const [i, erster] of anfaenge.entries()) {
     const zeile = takte.slice(erster - 1, (anfaenge[i + 1] ?? Infinity) - 1);
-    const fest = zeile.reduce((s, t) => s + rand + t.extra, 0);
+    const fest = zeile.reduce((s, t) => s + t.rand + t.extra, 0);
     proTick = Math.min(proTick, (proZeile * MASS.takt - fest) / zeile.reduce((s, t) => s + t.laenge, 0));
   }
   let x: number = MASS.kopf;
@@ -109,7 +96,7 @@ export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Geome
     proTick,
     takte: takte.map((t, i) => {
       const links = anfaenge.includes(i + 1) ? MASS.kopf : x;
-      x = links + t.extra + rand + t.laenge * proTick;
+      x = links + t.extra + t.rand + t.laenge * proTick;
       return { links, rechts: x, null: links + t.extra + MASS.randLinks, wechsel: t.wechsel };
     }),
   };
@@ -433,7 +420,7 @@ function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, f
 export interface Optionen {
   /** Höchstens so viele Takte stehen in einer Zeile. */
   proZeile?: number;
-  /** Für den Editor: feste Zeilenhöhe aus dem Key, damit beim Setzen nichts springt, und Wiederholungszeichen bleiben immer stehen. */
+  /** Für den Editor: feste Zeilenhöhe aus dem Key, damit beim Setzen nichts springt. */
   fest?: boolean;
   /** Zeichnet nur diese Noten, ohne System und Pausen, aber so lang wie im ganzen Beat (für die Vorschau beim Hovern). */
   nur?: Note[];
@@ -444,15 +431,15 @@ export interface Optionen {
 }
 
 export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nur, schritt, taktzahlen = false }: Optionen = {}): Zeile[] {
-  const beat = ordne(fest || nur ? eingabe : ausgeschrieben(eingabe, proZeile));
+  const beat = ordne(eingabe);
   const alle = beat.noten.flatMap((note) => {
     const instrument = instrumentVon(beat.key, note.instrument);
     return instrument && instrument.linie !== null ? [{ note, instrument }] : [];
   });
   const proTakt = Map.groupBy(alle, (n) => n.note.takt);
   const geo = geometrie(beat, proZeile);
-  const anfaenge = zeilenanfaenge(beat, proZeile);
-  const zeilen: Zeile[] = [];
+  const { anfaenge } = zeilen(beat, proZeile);
+  const fertig: Zeile[] = [];
 
   for (const [i, erster] of anfaenge.entries()) {
     const takte = (anfaenge[i + 1] ?? beat.takte + 1) - erster;
@@ -518,17 +505,17 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
       }
       el.push(...(nur ? teil.filter((e) => e.teil === 'note' || e.teil === 'balken') : teil));
     }
-    zeilen.push({ ersterTakt: erster, takte, elemente: el, oben: 0, unten: 0, breite: rechts + 0.3 });
+    fertig.push({ ersterTakt: erster, takte, elemente: el, oben: 0, unten: 0, breite: rechts + 0.3 });
   }
 
-  let [oben, unten] = grenzen(zeilen.flatMap((z) => z.elemente));
+  let [oben, unten] = grenzen(fertig.flatMap((z) => z.elemente));
   if (fest) {
     const [festOben, festUnten] = festeGrenzen(beat);
     [oben, unten] = [Math.min(oben, festOben), Math.max(unten, festUnten)];
   }
   // Nur Zeilen, über denen wirklich etwas steht, werden höher.
-  const grenze = Math.max(...zeilen.map((z) => z.breite)) - 0.3;
-  return zeilen.map((z) => {
+  const grenze = Math.max(...fertig.map((z) => z.breite)) - 0.3;
+  return fertig.map((z) => {
     const drueber = nur ? [] : ueberDenNoten(beat, geo, z, oben, fest, schritt, grenze, taktzahlen);
     return { ...z, elemente: [...z.elemente, ...drueber], oben: Math.min(oben, ...drueber.map((e) => kasten(e).y1 - 0.4)), unten };
   });
