@@ -491,6 +491,8 @@
   /* Notenbild.svelte hält die Zeile beim Taktwechsel selbst fest. Dafür braucht es unten etwas Platz zum Scrollen. */
   .editor { overflow-anchor: none; }
   .lang { min-height: calc(100vh + 6rem); }
+  /* Steht die Leiste weiter unten, braucht das Notenblatt selbst den Abstand, den sonst sie hat (.leiste). */
+  .editor > :global(.rolle > .blatt > .papier:first-child) { margin-top: 0.8rem; }
   .zurueck { display: inline-block; margin: 0 0 0.8rem -0.3rem; }
   .oben { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
   .titel { flex: 1; min-width: 0; padding: 0.1rem 0.4rem; margin-left: -0.4rem; border-color: transparent; font-size: 2.1rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
