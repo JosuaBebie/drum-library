@@ -1,7 +1,7 @@
 import { ordne } from './bearbeiten.ts';
 import type { Beat, Instrument, Key } from './modell.ts';
 
-const FELDER = ['name', 'linie', 'kopf', 'zeichen', 'stimme'] as const;
+const FELDER = ['name', 'linie', 'kopf', 'zeichen'] as const;
 const gleich = (a: Instrument, b: Instrument) => FELDER.every((f) => a[f] === b[f]);
 
 /** Instrumente, die der Beat benutzt, die es im Haupt-Key aber nicht (mehr) gibt oder die dort keine Linie haben. */

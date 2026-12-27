@@ -8,9 +8,9 @@
   let { anzahl }: { anzahl: number } = $props();
 
   // Zwei Takte aus dem eigenen Zeichner, darum herum steht, was sich damit machen lässt.
-  const teil = (id: string, linie: number, kopf: Instrument['kopf'], stimme: Instrument['stimme'] = 'oben', zeichen: Instrument['zeichen'] = null): Instrument => ({ id, name: id, linie, kopf, zeichen, stimme });
+  const teil = (id: string, linie: number, kopf: Instrument['kopf'], zeichen: Instrument['zeichen'] = null): Instrument => ({ id, name: id, linie, kopf, zeichen });
   const key = { format: 1 as const, instrumente: [
-    teil('hihat', 5, 'kreuz'), teil('offen', 5, 'kreuz', 'oben', 'offen'), teil('snare', 1, 'normal'), teil('tom', 3, 'normal'), teil('standtom', -1, 'normal'), teil('kick', -3, 'normal', 'unten'),
+    teil('hihat', 5, 'kreuz'), teil('offen', 5, 'kreuz', 'offen'), teil('snare', 1, 'normal'), teil('tom', 3, 'normal'), teil('standtom', -1, 'normal'), teil('kick', -3, 'normal'),
   ] };
   const n = (instrument: string, takt: number, start: number, akzent?: Akzent): Note => ({ instrument, takt, start, ...(akzent ? { akzent } : {}) });
   const neu = n('kick', 1, 120);
@@ -33,10 +33,10 @@
   type Hinweis = { text: string; x: number; y: number; bis?: number; anker: 'start' | 'middle' | 'end' };
   const hinweise: Hinweis[] = [
     { text: 'Notiz zu jedem Takt', x: geo.takte[0].links + 5.5, y: OBEN, bis: hoehe((e) => e.art === 'text' && e.text === 'Chorus') - 2.1, anker: 'middle' },
-    { text: 'Zählzeiten', x: halsX(geo, 1, 120, 'oben'), y: OBEN, bis: hoehe((e) => e.teil === 'zahl') - 1.8, anker: 'middle' },
+    { text: 'Zählzeiten', x: halsX(geo, 1, 120), y: OBEN, bis: hoehe((e) => e.teil === 'zahl') - 1.8, anker: 'middle' },
     { text: 'Akzente', x: x(2, 48), y: OBEN, bis: hoehe((e) => e.art === 'strich' && e.note?.akzent === 'laut') - 0.7, anker: 'middle' },
     { text: 'Wiederholungen und Coda', x: z.breite - 4, y: OBEN, bis: hoehe((e) => e.art === 'text' && e.text.startsWith('D.S.')) - 2.1, anker: 'end' },
-    { text: 'Ein Klick setzt eine Note', x: halsX(geo, 1, 120, 'unten'), y: UNTEN, bis: z.unten - 0.3, anker: 'middle' },
+    { text: 'Ein Klick setzt eine Note', x: halsX(geo, 1, 120), y: UNTEN, bis: z.unten - 0.3, anker: 'middle' },
     { text: 'Songs aus PDFs einlesen und auf A4 exportieren', x: x(2, 90), y: UNTEN, anker: 'middle' },
   ];
   const E = 10;

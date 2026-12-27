@@ -1,3 +1,4 @@
+import { taktnummern } from './ablauf.ts';
 import { ordne } from './bearbeiten.ts';
 import { LINIE_MAX, neuerBeat, SPRUENGE, TEMPO, type Beat, type Instrument, type Key, type Kopf, type Note, type Sprung, type Taktangabe, type Wiederholung } from './modell.ts';
 import { ausSchrift, erkenne, istNotenschrift, type Zeichen } from './notenformen.ts';
@@ -362,12 +363,12 @@ const KOPFNAME: Record<Kopf, string> = { normal: 'Trommel', schraeg: 'Schräger 
 export function erkenneSong(seiten: Seite[], key: Key): Ergebnis {
   const eigene: Key = { ...key, instrumente: [...key.instrumente] };
   const neu: Instrument[] = [];
-  const instrument = (kopf: Kopf, linie: number, zeichen: 'offen' | 'halboffen' | null, stimme: 'oben' | 'unten'): string | null => {
+  const instrument = (kopf: Kopf, linie: number, zeichen: 'offen' | 'halboffen' | null): string | null => {
     if (Math.abs(linie) > LINIE_MAX) return null;
     const passt = eigene.instrumente.filter((i) => i.linie === linie && i.kopf === kopf);
     const da = passt.find((i) => i.zeichen === zeichen);
     if (da) return da.id;
-    const i: Instrument = { id: `pdf-${kopf}-${linie}${zeichen ? `-${zeichen}` : ''}`, name: `${passt[0]?.name ?? `${KOPFNAME[kopf]} (${linie})`}${zeichen ? (zeichen === 'offen' ? ', offen' : ', halb offen') : ''}`, linie, kopf, zeichen, stimme: passt[0]?.stimme ?? stimme };
+    const i: Instrument = { id: `pdf-${kopf}-${linie}${zeichen ? `-${zeichen}` : ''}`, name: `${passt[0]?.name ?? `${KOPFNAME[kopf]} (${linie})`}${zeichen ? (zeichen === 'offen' ? ', offen' : ', halb offen') : ''}`, linie, kopf, zeichen };
     eigene.instrumente.push(i);
     neu.push(i);
     return i.id;
@@ -375,7 +376,7 @@ export function erkenneSong(seiten: Seite[], key: Key): Ergebnis {
 
   const noten: Note[] = [], taktarten: Taktart[] = [], wiederholungen: Wiederholung[] = [], unsicher: number[] = [];
   const angaben = new Map<number, Omit<Taktangabe, 'takt'>>();
-  const notizen: string[] = [];
+  const notizen: { takt: number; text: string }[] = [];
   let art: Taktart = [4, 4];
   let titel = '', interpret = '', drummer = '', tempo: number | undefined;
   const kopfzeilen = new Set<string>();
@@ -428,7 +429,7 @@ export function erkenneSong(seiten: Seite[], key: Key): Ergebnis {
         const mal = /^(?:x\s*(\d)|(\d)\s*(?:x|×|times|mal))$|^play\s*(\d)/i.exec(q.text);
         if (sprung) a.sprung = sprung;
         else if (mal && a.ende) a.ende = Number(mal[1] ?? mal[2] ?? mal[3]);
-        else if (q.text.length > 45) { notizen.push(`Takt ${erster + i}: ${q.text}`); continue; } else a.text = a.text ? `${a.text}, ${q.text}` : q.text;
+        else if (q.text.length > 45) { notizen.push({ takt: erster + i, text: q.text }); continue; } else a.text = a.text ? `${a.text}, ${q.text}` : q.text;
         angaben.set(erster + i, a);
       }
       // Klammern: «1.» mit einer Linie darüber.
@@ -489,7 +490,7 @@ export function erkenneSong(seiten: Seite[], key: Key): Ergebnis {
       const akzent = k.koepfe.length && ueber(k, ['akzent']);
       for (const c of k.koepfe) {
         const becken = c.zeichen.kopf.startsWith('kreuz');
-        const id = instrument(c.zeichen.kopf, c.linie, becken && c === oben(k) && (offen === 'offen' || offen === 'halboffen') ? offen : null, k.stimme === 1 ? 'unten' : 'oben');
+        const id = instrument(c.zeichen.kopf, c.linie, becken && c === oben(k) && (offen === 'offen' || offen === 'halboffen') ? offen : null);
         if (!id) continue;
         const klammer = b.zeichen.some(({ z, k: q }) => z.art === 'klammer' && Math.abs(mitteY(q) - mitteY(c)) < 0.6 * g && mitteX(q) < c.x1 + 0.2 * g && c.x1 - q.x2 < 0.8 * g)
           && b.zeichen.some(({ z, k: q }) => z.art === 'klammer' && Math.abs(mitteY(q) - mitteY(c)) < 0.6 * g && mitteX(q) > c.x2 - 0.2 * g && q.x1 - c.x2 < 0.8 * g);
@@ -502,10 +503,12 @@ export function erkenneSong(seiten: Seite[], key: Key): Ergebnis {
     return kosten < 0.9;
   }
 
-  // Die Stimme eines neuen Instruments richtet sich nach dem Haupt-Key; Noten auf demselben Platz zählen nur einmal.
+  // Noten auf demselben Platz zählen nur einmal.
   const beat = ordne({
     ...neuerBeat(titel || 'Song', eigene), takte: Math.max(1, takt), taktarten: taktarten.length ? taktarten : [art], wiederholungen,
-    angaben: [...angaben].map(([t, a]) => ({ takt: t, ...a })).sort((a, b) => a.takt - b.takt), noten, notiz: notizen.join(' ').slice(0, 500),
+    angaben: [...angaben].map(([t, a]) => ({ takt: t, ...a })).sort((a, b) => a.takt - b.takt), noten, notiz: '',
   });
+  const nummern = taktnummern(beat);
+  beat.notiz = notizen.map((n) => `Takt ${nummern[n.takt - 1]}: ${n.text}`).join(' ').slice(0, 500);
   return { beat, unsicher, titel, interpret, drummer, tempo, neu };
 }

@@ -34,6 +34,14 @@
   }
   const mitDateien = (e: DragEvent) => LOKAL && !!e.dataTransfer?.types.includes('Files');
 
+  const zahl = (n: number, eins: string, viele: string) => (n ? [`${n} ${n === 1 ? eins : viele}`] : []);
+  /** Was in einem Unterkapitel liegt, zum Beispiel «2 Unterkapitel, 5 Songs». */
+  function umfang(e: Eintrag) {
+    const ordner = e.kinder!.filter((k) => k.art === 'ordner').length;
+    const rest = e.kinder!.length - ordner;
+    return [...zahl(ordner, 'Unterkapitel', 'Unterkapitel'), ...(songs ? zahl(rest, 'Song', 'Songs') : zahl(rest, 'Eintrag', 'Einträge'))].join(', ') || 'leer';
+  }
+
   const oeffne = (p: string | null) => { if (p !== null) location.hash = link('ordner', p); };
 </script>
 
@@ -66,6 +74,8 @@
     {#if e.art === 'beat'}<BeatKarte pfad={e.pfad} />{:else}<PdfKarte pfad={e.pfad} name={e.name} />{/if}
   </article>
 {/snippet}
+
+{#snippet einblenden()}<input type="checkbox" bind:checked={alles} /> {pfad ? 'Inhalt der Unterkapitel zeigen' : 'Unterkapitel einblenden'}{/snippet}
 
 {#snippet kapitel(e: Eintrag)}
   <section>
@@ -117,10 +127,22 @@
       </div>
     {/if}
 
-    {#if unterordner.length}
+    {#if unterordner.length && pfad}
+      {#if !alles}
+        <ul class="liste">
+          {#each unterordner as e (e.pfad)}
+            <li><a href={link('ordner', e.pfad)}>
+              <svg viewBox="0 0 20 16" width="20" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h4.2l2 2.4H17a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /></svg>
+              <span>{e.name}</span><small>{umfang(e)}</small>
+            </a></li>
+          {/each}
+        </ul>
+      {/if}
+      <label class="schalter">{@render einblenden()}</label>
+    {:else if unterordner.length}
       <div class="unterkapitel">
         {#if !alles}
-          <ul>
+          <ul class="reihe">
             {#each unterordner as e (e.pfad)}
               <li class={{ ueber: ueber === e.pfad }}
                 ondragover={(ev) => { if (gezogen?.art === 'ordner') { ev.preventDefault(); ueber = e.pfad; } }}
@@ -130,7 +152,7 @@
             {/each}
           </ul>
         {/if}
-        <label class="schalter"><input type="checkbox" bind:checked={alles} /> Unterkapitel einblenden</label>
+        <label class="schalter">{@render einblenden()}</label>
       </div>
     {/if}
 
@@ -152,11 +174,18 @@
   .leiste input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
   .leiste label:focus-within { outline: 3px solid var(--position); outline-offset: 2px; }
   .unterkapitel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.5rem; margin-top: 1.4rem; }
-  ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-  li { display: flex; align-items: center; border-radius: 6px; background: var(--blech); }
-  li a { padding: 0.45rem 0.9rem; text-decoration: none; font-weight: 600; }
-  li a:hover { text-decoration: underline; }
-  li .griff { margin: 0 -0.5rem 0 0.7rem; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  .reihe { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .reihe li { display: flex; align-items: center; border-radius: 6px; background: var(--blech); }
+  .reihe a { padding: 0.45rem 0.9rem; text-decoration: none; font-weight: 600; }
+  .reihe a:hover { text-decoration: underline; }
+  .liste { max-width: 40rem; margin: 1.4rem 0 1rem; border-top: 1px solid var(--blech-dunkel); }
+  .liste a { display: flex; align-items: center; gap: 0.8rem; padding: 0.75rem 0.6rem; border-bottom: 1px solid var(--blech-dunkel); text-decoration: none; }
+  .liste a:hover { background: var(--blech); }
+  .liste svg { flex: none; color: var(--akzent); }
+  .liste span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .liste small { color: var(--grau); font-size: 0.92rem; }
+  .reihe .griff { margin: 0 -0.5rem 0 0.7rem; }
   .schalter { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
   .schalter input { width: 1.1rem; min-height: 0; height: 1.1rem; accent-color: var(--akzent); }
   article { margin-top: 2.2rem; break-inside: avoid; }

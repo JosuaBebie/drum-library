@@ -1,3 +1,4 @@
+import { taktnummern } from './ablauf.ts';
 import { angabeBei, passtWiederholung, wiederholungBei, type Akzent, type Beat, type Instrument, type Key, type Note, type Taktangabe, type Wiederholung } from './modell.ts';
 import { schreibe } from './schreibregeln.ts';
 import { taktLaenge, wunschLaenge, type Taktart } from './zeit.ts';
@@ -5,32 +6,27 @@ import { taktLaenge, wunschLaenge, type Taktart } from './zeit.ts';
 // Alle Funktionen geben einen neuen Beat zurück und verändern den alten nie (wichtig für Rückgängig).
 
 export const instrumentVon = (key: Key, id: string) => key.instrumente.find((i) => i.id === id);
-const stimmeVon = (beat: Beat, n: Note) => instrumentVon(beat.key, n.instrument)?.stimme;
 
 export const aufLinie = (key: Key, linie: number): Instrument[] => key.instrumente.filter((i) => i.linie === linie);
 
-/** Entfernt Doppelte und Noten, die zu nah an der nächsten derselben Stimme liegen, um sie zu schreiben. */
+/** Entfernt Doppelte und Noten, die zu nah an der nächsten liegen, um sie zu schreiben. */
 export function ordne(beat: Beat): Beat {
   const einmalig = [...new Map(beat.noten.map((n) => [`${n.takt}|${n.start}|${n.instrument}`, n])).values()];
   const noten = [...Map.groupBy(einmalig, (n) => n.takt)].flatMap(([takt, alle]) => {
     for (;;) {
-      const zuNah = (['oben', 'unten'] as const).flatMap((stimme) => {
-        const eigene = alle.filter((n) => stimmeVon(beat, n) === stimme);
-        const start = schreibe(eigene, [], beat.taktarten[takt - 1]).oben.find((e) => !e.dauer)?.start;
-        return eigene.filter((n) => n.start === start);
-      });
-      if (!zuNah.length) return alle;
-      alle = alle.filter((n) => !zuNah.includes(n));
+      const zuNah = schreibe(alle, beat.taktarten[takt - 1]).schlaege.find((e) => !e.dauer);
+      if (!zuNah) return alle;
+      alle = alle.filter((n) => n.start !== zuNah.start);
     }
   });
   return { ...beat, noten };
 }
 
-/** Setzt Noten zu den vorhandenen dazu. null, wenn eine zu nah an einer Nachbarnote derselben Stimme läge. */
+/** Setzt Noten zu den vorhandenen dazu. null, wenn eine zu nah an einer Nachbarnote läge. */
 export function setzeNoten(beat: Beat, dazu: Note[]): Beat | null {
   // Ein Akkord hat einen Hals und eine Länge: Die zuletzt gesetzte Note bestimmt, ob er lang klingt.
   const roh = [...beat.noten.map((n) => {
-    const neu = dazu.find((d) => n.takt === d.takt && n.start === d.start && stimmeVon(beat, n) === stimmeVon(beat, d));
+    const neu = dazu.find((d) => n.takt === d.takt && n.start === d.start);
     return neu ? { ...n, lang: neu.lang } : n;
   }), ...dazu];
   const neu = ordne({ ...beat, noten: roh });
@@ -127,7 +123,7 @@ export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number):
       if (s < laenge) break;
       s -= laenge;
     }
-    if (wiederholungBei(ziel, t)) return `In Takt ${t} steht eine Wiederholung. Lösch sie zuerst.`;
+    if (wiederholungBei(ziel, t)) return `In Takt ${taktnummern(ziel)[t - 1]} steht eine Wiederholung. Lösch sie zuerst.`;
     const wunsch = lang && wunschLaenge(lang, ziel.taktarten[t - 1]);
     noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}), ...(akzent ? { akzent } : {}), ...(flam ? { flam } : {}), ...(zahl ? { zahl } : {}) });
   }

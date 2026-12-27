@@ -36,6 +36,15 @@ describe('Library auf der Platte', () => {
     await lib.verschiebe('C.beat.json', 'Z.beat.json');
     expect((await lib.baum()).map((e) => e.name)).toEqual(['Z', 'A', 'B']);
   });
+  it('ordnet Unterkapitel immer alphabetisch und vor dem Inhalt, die obersten Kapitel von Hand', async () => {
+    for (const o of ['Songs', 'Beats', 'Songs/B', 'Songs/A 10', 'Songs/A 2']) await lib.neuerOrdner(o);
+    await lib.schreibe('Songs/A.beat.json', inhalt, true);
+    await lib.setzeReihenfolge('', ['Songs', 'Beats']);
+    await lib.setzeReihenfolge('Songs', ['A.beat.json', 'B', 'A 2']);
+    const baum = await lib.baum();
+    expect(baum.map((e) => e.name)).toEqual(['Songs', 'Beats']);
+    expect(baum[0].kinder!.map((e) => e.name)).toEqual(['A 2', 'A 10', 'B', 'A']);
+  });
   it('verschachtelt, verschiebt und wirft in den Papierkorb', async () => {
     await lib.neuerOrdner('Fills');
     await lib.neuerOrdner('Fills/16tel');

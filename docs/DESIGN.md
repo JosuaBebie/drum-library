@@ -95,10 +95,10 @@ library/
 {
   "format": 1,
   "instrumente": [
-    { "id": "kick",  "name": "Kick",          "linie": -3, "kopf": "normal", "zeichen": null,    "stimme": "unten" },
-    { "id": "snare", "name": "Snare",         "linie": 1,  "kopf": "normal", "zeichen": null,    "stimme": "oben" },
-    { "id": "hh",    "name": "Closed Hi-hat", "linie": 5,  "kopf": "kreuz",  "zeichen": null,    "stimme": "oben" },
-    { "id": "hho",   "name": "Open Hi-hat",   "linie": 5,  "kopf": "kreuz",  "zeichen": "offen", "stimme": "oben" }
+    { "id": "kick",  "name": "Kick",          "linie": -3, "kopf": "normal", "zeichen": null },
+    { "id": "snare", "name": "Snare",         "linie": 1,  "kopf": "normal", "zeichen": null },
+    { "id": "hh",    "name": "Closed Hi-hat", "linie": 5,  "kopf": "kreuz",  "zeichen": null },
+    { "id": "hho",   "name": "Open Hi-hat",   "linie": 5,  "kopf": "kreuz",  "zeichen": "offen" }
   ]
 }
 ```
@@ -108,9 +108,8 @@ library/
 - `kopf`: `normal`, `kreuz`, `kreis`, `kreuz-kreis`, `dreieck`, `dreieck-leer`, `raute`, `raute-leer`, `schraeg`,
   `schraeg-leer` (wie die Spalten im Aered-Grid).
 - `zeichen`: `offen` (o), `halboffen` (ø) oder `null`. Erweiterbar. Es steht immer oben, über den Balken.
-- `akzent` an einer Note (freiwillig): `laut` (^, immer oben, auch bei Noten mit Hals nach unten; pro Schlag nur eines) oder `leise` (Klammern um den Kopf).
-- `stimme`: `oben` (Hände, Hals nach oben) oder `unten` (Füsse, Hals nach unten). Das ist nötig für Balken und
-  Pausen. Standard: Kick und Hi-hat-Pedal unten, alles andere oben.
+- `akzent` an einer Note (freiwillig): `laut` (^, immer oben; pro Schlag nur eines) oder `leise` (Klammern um den Kopf).
+- `stimme` in älteren Dateien wird ignoriert: Hände und Füsse sind eine Stimme, alle Hälse zeigen nach oben.
 - `id` bleibt fest, auch wenn der Name geändert wird. Beats verweisen auf die `id`.
 
 **Beat** (`*.beat.json`):
@@ -143,7 +142,7 @@ library/
   `klammer: [1]` (erster, zweiter … Durchgang), `ziel` (`segno`, `coda`), `sprung` (`zu-coda`, `fine`, `dc`, `dc-fine`,
   `dc-coda`, `ds`, `ds-fine`, `ds-coda`).
 - `song` (freiwillig) macht einen Beat zum Song: `interpret` und `tempo` sind Pflicht, `drummer` und `transcriber` nicht.
-- Pausen werden nicht gespeichert. Sie ergeben sich beim Zeichnen aus den Lücken, in denen keine Stimme klingt.
+- Pausen werden nicht gespeichert. Sie ergeben sich beim Zeichnen aus den Lücken, in denen nichts klingt.
 - Ein Beat zeigt immer seine eigene `key`-Kopie, nie den Haupt-Key. Das garantiert das Anti-Ziel „alter Beat
   ändert sich“.
 - **„Haupt-Key übernehmen“:** Die Kopie wird durch den Haupt-Key ersetzt, und Noten werden über ihre `id`
@@ -156,7 +155,7 @@ library/
 Schreiben und Darstellung sind getrennt: Ein Beat sagt nur, wo geschlagen wird. Wie das aussieht, bestimmen allein
 diese Regeln (`src/lib/schreibregeln.ts`). Das Raster, mit dem geklickt wurde, hat keinen Einfluss.
 
-1. Eine Note reicht bis zum nächsten Schlag derselben Stimme, höchstens bis zum Ende ihrer Zählzeit.
+1. Eine Note reicht bis zum nächsten Schlag, egal auf welchem Instrument, höchstens bis zum Ende ihrer Zählzeit.
 2. Geht das nicht mit einer einzigen Note auf (bei 32teln), endet sie auf der wichtigsten Stelle dazwischen.
 3. Liegt ein Schlag neben dem geraden Raster, ist es eine Triole: die grösste, in die alles passt. Eine Vierteltriole
    braucht ihren zweiten und dritten Schlag, sonst sind es Achteltriolen.
@@ -185,12 +184,11 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
   Note ergibt sich aus der Taktbreite und der Taktart. Für Taktstrich und Rand gibt es einen festen Abstand,
   der nicht von der Zeit abhängt.
 - Die Breite skaliert mit dem Bildschirm. Auch auf dem Handy bleiben es 4 Takte pro Zeile, nur kleiner.
-- **Hälse:** Stimme oben → Hals nach oben, Stimme unten → Hals nach unten. Gleichzeitige Noten einer Stimme
-  teilen sich einen Hals.
+- **Hälse:** Alle zeigen nach oben, auch die der Füsse (Entscheid vom 27.12.2026). Was zusammen klingt, teilt sich einen Hals und
+  einen Balken. So steht der ganze Rhythmus in einer Linie. Der Import liest weiterhin auch PDFs mit Hälsen nach unten.
 - **Balken** (Phase 5): Gruppiert wird nach Zählzeit, bei 4/4 pro Viertel, bei 6/8 pro punktierter Viertel. Bis
   dahin gibt es Fähnchen.
-- **Pausen:** Hände und Füsse teilen sich die Pausen. Eine Pause steht nur dort, wo keine der beiden Stimmen klingt,
-  möglichst gross, aber nicht über eine Zählzeit hinaus.
+- **Pausen:** Eine Pause steht nur dort, wo nichts klingt, möglichst gross, aber nicht über eine Zählzeit hinaus.
 
 - **Über den Noten:** Zuunterst stehen die Zählzeiten, genau über dem Hals der Note, darüber Notiz, Segno und Coda (am Taktanfang) und Sprünge (am
   Taktende), zuoberst die Klammern. Alles sitzt so tief wie möglich und rückt nur hoch, wenn es sich in die Quere
@@ -203,7 +201,8 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 
 Songs lassen sich als PDF herunterladen, auch auf der Webseite. Seite 1: Titel gross in der Mitte, darunter der
 Interpret, links «Viertelnote = Tempo», rechts Drummer und Transcriber (nur wenn angegeben). Unten steht «1/4».
-Die Notiz zum Song steht unter dem Tempo. Über dem Schlüssel jeder Zeile steht dünn die Nummer ihres ersten Takts. 4 Takte füllen die Seitenbreite.
+Die Notiz zum Song steht unter dem Tempo. Über dem Schlüssel jeder Zeile steht dünn die Nummer ihres ersten Takts.
+Gezählt wird, wie gespielt wird (`src/lib/ablauf.ts`): Wiederholungen, Klammern und Sprünge zur Coda zählen mit. Der Editor zeigt dieselben Nummern. 4 Takte füllen die Seitenbreite.
 In der Bibliothek zeigt ein Song diese Blätter klein nebeneinander, ein Klick zeigt sie gross. `src/lib/blatt.ts` verteilt
 den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Die Schrift für Titel und Interpret steht in den Einstellungen. Alles ist als Form gezeichnet,
 auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
@@ -281,8 +280,8 @@ Noten sind nicht vorgesehen. Eine Garantie für fehlerfreies Lesen gibt es nicht
   Positionen ohne eigene Silbe, etwa 32tel dazwischen, zeigen einen Punkt.
 - **Löschen hinterlässt keine Spur:** Danach sieht alles aus, als wäre die Note nie da gewesen.
 
-**Key-Editor:** Ein eigenes Grid wie in Aered. Zeilen sind Instrumente, die Spaltengruppen sind Linie, Notenkopf,
-Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeichert wird in
+**Key-Editor:** Ein eigenes Grid wie in Aered. Zeilen sind Instrumente, die Spaltengruppen sind Linie, Notenkopf
+und Zeichen. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeichert wird in
 `library/key.json`.
 
 ## Bibliothek-Ansicht
@@ -297,7 +296,7 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 
 ## Präzisierungen nach der Prüfung (Claudes Entscheidungen, von Josua noch zu prüfen)
 
-- **Akkorde:** Gleichzeitige Noten einer Stimme bilden einen Akkord mit einem Hals und *einer* Länge. Die
+- **Akkorde:** Gleichzeitige Noten bilden einen Akkord mit einem Hals und *einer* Länge. Die
   zuletzt gesetzte Note bestimmt, ob der ganze Akkord länger als eine Zählzeit klingt. Noten auf benachbarten Linien werden wie üblich seitlich versetzt.
 - **Punktierte Noten:** Es gibt einen Punkt-Schalter neben dem Triolen-Schalter (z. B. punktierte Achtel =
   `3/16`). Haltebögen gibt es nicht, im Schlagzeug fast nie nötig. Eine Note, die über eine Zählzeit
@@ -308,7 +307,7 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 - **Kleine Bildschirme:** 4 Takte pro Zeile bleiben. Unterschreitet die Zeile eine Mindestbreite (ca. 900 px),
   scrollt sie waagrecht, statt Noten zu überlappen. Das Hauptgerät zum Üben ist das iPad quer.
 - **Key-Kopie in jedem Beat:** Die paar KB pro Beat sind gewollt, es gibt keine Verweise.
-- **„Haupt-Key übernehmen“:** Hat ein Instrument im Haupt-Key eine andere Linie, Notenkopf oder Stimme, ändert
+- **„Haupt-Key übernehmen“:** Hat ein Instrument im Haupt-Key eine andere Linie, oder einen anderen Notenkopf, ändert
   sich die Note entsprechend. Genau das zeigt die Vorschau vorher, mit den betroffenen Noten markiert.
   Instrumente, die es im Haupt-Key nicht mehr gibt, bleiben mit Warnhinweis und lassen sich danach einzeln
   löschen.
@@ -323,7 +322,6 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
   selbst wird nicht geladen.
 - **Instrumente ohne Linie** (`"linie": null`) sind im Key vorhanden, aber nicht benutzt, wie die grauen Zeilen in Aered.
 - **Leerer Takt:** Er zeigt eine ganze Pause.
-- **Triole in beiden Stimmen:** Die Klammer steht nur einmal, oben.
 - **Triolenklammer:** Sie entfällt, wenn ein Balken genau die Gruppe zeigt. Dann steht nur die «3» darüber. Klammer und Ziffer
   richten sich nach den Hälsen.
 - **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien

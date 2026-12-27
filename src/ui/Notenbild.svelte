@@ -6,9 +6,10 @@
 
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
+  import { taktnummern } from '../lib/ablauf.ts';
   import { selbe } from '../lib/bearbeiten.ts';
   import { GLYPHEN } from '../lib/glyphen.ts';
-  import type { Beat, Note, Wiederholung } from '../lib/modell.ts';
+  import { angabeBei, type Beat, type Note, type Wiederholung } from '../lib/modell.ts';
   import { geometrie, MASS, notenbild, ZEILENBREITE, type Element, type Zeile } from '../lib/notenbild.ts';
   import Zeichnung from './Zeichnung.svelte';
 
@@ -46,6 +47,12 @@
     ? `width: 100%; min-width: ${breite * 8}px; max-width: ${breite * 12}px`
     : `width: max(${anteil * 100}%, ${anteil * 900}px)`);
   const geo = $derived(geometrie(beat, proZeile));
+  const nummern = $derived(taktnummern(beat));
+  /** Ein Takt, der sich allein wiederholt, zeigt alle seine Nummern, sonst wirkt der Sprung zum nächsten wie ein Fehler. */
+  const nummer = (t: number) => {
+    const a = angabeBei(beat, t);
+    return a?.anfang && a.ende ? `${nummern[t - 1]}–${nummern[t - 1] + a.ende - 1}` : nummern[t - 1];
+  };
   // Im Editor steht zuoberst die Taktnummer.
   const oben = $derived(ontakt ? 2.4 : 0);
   const takte = (z: Zeile) => Array.from({ length: z.takte }, (_, i) => z.ersterTakt + i);
@@ -131,11 +138,11 @@
 </script>
 
 {#snippet taktkopf(t: number, y: number, g: { links: number; rechts: number })}
-  <g class={{ taktkopf: true, aktiv: t === takt }} role="button" tabindex="0" aria-label="Takt {t} wählen" aria-pressed={t === takt}
+  <g class={{ taktkopf: true, aktiv: t === takt }} role="button" tabindex="0" aria-label="Takt {nummer(t)} wählen" aria-pressed={t === takt}
     onclick={(e) => { if (gezogen) return; e.stopPropagation(); void waehle(t, e.currentTarget.closest('svg')); }}
     onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void waehle(t, e.currentTarget.closest('svg')); } }}>
     <rect x={(g.links + 0.3) * E} y={(y - 2.3) * E} width={(g.rechts - g.links - 0.6) * E} height={2 * E} rx="4" />
-    <text x={(g.links + 1.1) * E} y={(y - 0.85) * E}>Takt {t}</text>
+    <text x={(g.links + 1.1) * E} y={(y - 0.85) * E}>Takt {nummer(t)}</text>
   </g>
 {/snippet}
 

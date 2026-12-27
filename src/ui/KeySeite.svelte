@@ -22,7 +22,7 @@
   $effect(() => { zustand.ungespeichert = geaendert; });
 
   function neu() {
-    instrumente.push({ id: `neu-${crypto.randomUUID().slice(0, 8)}`, name: 'Neues Instrument', linie: null, kopf: 'normal', zeichen: null, stimme: 'oben' });
+    instrumente.push({ id: `neu-${crypto.randomUUID().slice(0, 8)}`, name: 'Neues Instrument', linie: null, kopf: 'normal', zeichen: null });
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('tbody tr:last-child input')?.select());
   }
   function schiebe(i: number, um: number) {
@@ -73,8 +73,6 @@
           {#each LINIEN as l (l)}<th scope="col" title={linienName(l)}>{@render notenlinien(l)}</th>{/each}
           {#each KOEPFE as k, i (k)}<th scope="col" class={{ neu: i === 0 }} title={KOPFNAMEN[k]}><svg viewBox="-3 -8 18 16" height="20" aria-hidden="true"><path d={GLYPHEN[kopfGlyph(k)].pfad} fill="currentColor" /></svg></th>{/each}
           {#each ZEICHEN as z, i (z)}<th scope="col" class={{ neu: i === 0 }} title={z === 'offen' ? 'Offen' : 'Halb offen'}>{@render zusatz(z)}</th>{/each}
-          <th scope="col" class="neu" title="Hals nach oben (Hände)">↑</th>
-          <th scope="col" title="Hals nach unten (Füsse)">↓</th>
           <th scope="col" class="neu"><span class="versteckt">Aktionen</span></th>
         </tr>
       </thead>
@@ -90,9 +88,6 @@
             {/each}
             {#each ZEICHEN as z, j (z)}
               <td class={{ neu: j === 0 }}><button class="feld kopf" aria-pressed={ins.zeichen === z} aria-label="{ins.name}: {z}" onclick={() => (ins.zeichen = ins.zeichen === z ? null : z)}></button></td>
-            {/each}
-            {#each ['oben', 'unten'] as const as s, j (s)}
-              <td class={{ neu: j === 0 }}><button class="feld hals" aria-pressed={ins.stimme === s} aria-label="{ins.name}: Hals nach {s}" onclick={() => (ins.stimme = s)}></button></td>
             {/each}
             <td class="neu tun">
               <button class="leise" disabled={i === 0} onclick={() => schiebe(i, -1)} aria-label="{ins.name} nach oben">↑</button>
@@ -125,9 +120,8 @@
   .feld:hover:not(:disabled) { background: var(--blech-dunkel); border-color: var(--papier); }
   .position[aria-pressed='true'], .position[aria-pressed='true']:hover { background: var(--position); }
   .kopf[aria-pressed='true'], .kopf[aria-pressed='true']:hover { background: var(--kopf); }
-  .hals[aria-pressed='true'], .hals[aria-pressed='true']:hover { background: var(--lack); }
   .aus input { color: var(--grau); }
-  .aus .kopf[aria-pressed='true'], .aus .hals[aria-pressed='true'] { opacity: 0.35; }
+  .aus .kopf[aria-pressed='true'] { opacity: 0.35; }
   .feld:focus-visible { position: relative; z-index: 2; }
   .tun { white-space: nowrap; }
   .dazu { margin-top: 1rem; }

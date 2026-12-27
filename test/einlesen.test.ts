@@ -76,6 +76,13 @@ it('liest Noten, Taktarten und Wiederholungen aus den Zeichnungen', async () => 
   expect(e.beat.angaben).toEqual(expect.arrayContaining([expect.objectContaining({ takt: 5, anfang: true }), expect.objectContaining({ takt: 6, ende: 2 })]));
   expect(e).toMatchObject({ unsicher: [], neu: [], ausBild: false });
 });
+it('liest auch Noten, bei denen die Hälse der Füsse nach unten zeigen', async () => {
+  // Mit Version 0.10.1 exportiert, als es noch zwei Stimmen gab. So drucken es auch viele Verlage.
+  const pdf = await pdfjs.getDocument({ data: new Uint8Array(readFileSync('test/daten/haelse-nach-unten.pdf')), disableFontFace: true, fontExtraProperties: true, verbosity: 0 }).promise;
+  const e = (await liesNoten(await liesPdf(pdf as never, pdfjs as never), keinBild, key))!;
+  expect(kurz(e.beat)).toEqual(kurz(beat));
+  expect(e.unsicher).toEqual([]);
+});
 it('liest dasselbe aus einem Bild', async () => {
   const e = (await liesNoten([null], () => scan(), key))!;
   expect(kurz(e.beat)).toEqual(kurz(beat));

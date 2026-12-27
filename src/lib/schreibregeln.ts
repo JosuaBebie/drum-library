@@ -3,12 +3,12 @@ import { GRUNDWERTE, istTriolisch, kuerze, taktLaenge, zaehlzeit, type Taktart }
 // Das Regelwerk der Darstellung. Hinein geht nur, WO geschlagen wird, heraus kommt, wie man es schreibt.
 // Womit im Editor geschrieben wurde (16tel-Raster, Triolen-Raster …), spielt hier keine Rolle.
 //
-//  1. Eine Note reicht bis zum nächsten Schlag derselben Stimme, höchstens bis zum Ende ihrer Zählzeit.
+//  1. Eine Note reicht bis zum nächsten Schlag, egal auf welchem Instrument, höchstens bis zum Ende ihrer Zählzeit.
 //  2. Geht das nicht mit einer einzigen Note auf, endet sie auf der wichtigsten Stelle dazwischen.
 //  3. Liegt ein Schlag neben dem geraden Raster, ist es eine Triole: die grösste, in die alles passt.
 //     Über mehrere Zählzeiten (Vierteltriole) geht sie nur, wenn ihr zweiter und dritter Schlag da sind.
 //  4. Länger als eine Zählzeit wird eine Note nur auf Wunsch (`lang`) und nur, solange Platz ist.
-//  5. Pausen stehen nur, wo beide Stimmen schweigen, so gross wie möglich, nie über eine Zählzeit hinaus.
+//  5. Pausen stehen nur, wo nichts klingt, so gross wie möglich, nie über eine Zählzeit hinaus.
 //  6. Balken verbinden alles mit Fähnchen innerhalb einer Zählzeit oder Triole.
 
 export interface Einsatz { start: number; lang?: number }
@@ -16,10 +16,8 @@ export interface Ereignis { start: number; dauer: number }
 /** Eine Triole. einheit = ein Drittel davon. */
 export interface Fenster { start: number; ende: number; einheit: number }
 
-const sortiert = (werte: number[]) => [...new Set(werte)].sort((a, b) => a - b);
-
-/** Regel 3 für eine Stimme. `andere` sind die Schläge der anderen Stimme: Eine Vierteltriole kann auf beide verteilt sein. */
-export function triolen(eigene: number[], andere: number[], taktart: Taktart): Fenster[] {
+/** Regel 3 */
+export function triolen(starts: number[], taktart: Taktart): Fenster[] {
   const ende = taktLaenge(taktart);
   const ohneBedingung = zaehlzeit(taktart) === 72 ? 24 : 48;
   const fertig: Fenster[] = [];
@@ -27,12 +25,9 @@ export function triolen(eigene: number[], andere: number[], taktart: Taktart): F
     const einheit = laenge / 3;
     for (let start = 0; start + laenge <= ende; start += laenge) {
       if (fertig.some((f) => start < f.ende && start + laenge > f.start)) continue;
-      const drin = (alle: number[]) => alle.filter((t) => t >= start && t < start + laenge).map((t) => t - start);
-      const passt = (alle: number[]) => alle.every((t) => t % einheit === 0);
-      const [e, a] = [drin(eigene), drin(andere)];
-      if (!e.some((t) => t % 3) || !passt(e)) continue;
-      const zusammen = passt(a) ? [...e, ...a] : e;
-      if (laenge > ohneBedingung && !(zusammen.includes(einheit) && zusammen.includes(2 * einheit))) continue;
+      const drin = starts.filter((t) => t >= start && t < start + laenge).map((t) => t - start);
+      if (!drin.some((t) => t % 3) || drin.some((t) => t % einheit)) continue;
+      if (laenge > ohneBedingung && !(drin.includes(einheit) && drin.includes(2 * einheit))) continue;
       fertig.push({ start, ende: start + laenge, einheit });
     }
   }
@@ -43,7 +38,7 @@ const GERADE = GRUNDWERTE.flatMap((w) => (w > 6 ? [w * 1.5, w] : [w]));
 /** Wie wichtig eine Stelle im Takt ist: Schlag vor Achtel vor 16tel. */
 const gewicht = (t: number) => { let g = 3; while (t % (g * 2) === 0 && g < 192) g *= 2; return g; };
 
-/** Regeln 1, 2 und 4 für eine Stimme. dauer 0 heisst: Der Schlag liegt zu nah am nächsten, um ihn zu schreiben. */
+/** Regeln 1, 2 und 4. dauer 0 heisst: Der Schlag liegt zu nah am nächsten, um ihn zu schreiben. */
 export function dauern(einsaetze: Einsatz[], fenster: Fenster[], taktart: Taktart): Ereignis[] {
   const ende = taktLaenge(taktart);
   const zz = zaehlzeit(taktart);
@@ -65,9 +60,7 @@ export function dauern(einsaetze: Einsatz[], fenster: Fenster[], taktart: Taktar
   });
 }
 
-/**
- * Regel 5. `ereignisse` und `fenster` beider Stimmen zusammen, nach start geordnet.
- */
+/** Regel 5. `ereignisse` und `fenster` nach start geordnet. */
 export function pausen(ereignisse: Ereignis[], fenster: Fenster[], taktart: Taktart): Ereignis[] {
   const ende = taktLaenge(taktart);
   const zz = zaehlzeit(taktart);
@@ -122,37 +115,13 @@ export function balkengruppen<T extends Ereignis & { fahnen: number }>(akkorde: 
   return gruppen;
 }
 
-export interface Schrift {
-  oben: Ereignis[];
-  unten: Ereignis[];
-  triolenOben: Fenster[];
-  triolenUnten: Fenster[];
-  /** Die Klammern unten: Spielen beide Stimmen dieselbe Triole, reicht die Klammer oben. */
-  klammernUnten: Fenster[];
-  pausen: Ereignis[];
-}
+export interface Schrift { schlaege: Ereignis[]; triolen: Fenster[]; pausen: Ereignis[] }
 
-/** Wie ein Takt geschrieben wird. Noten derselben Stimme am selben Ort gelten als ein Schlag. */
-export function schreibe(oben: Einsatz[], unten: Einsatz[], taktart: Taktart): Schrift {
-  const stimme = (alle: Einsatz[]) => {
-    const orte = Map.groupBy(alle, (e) => e.start);
-    return sortiert([...orte.keys()]).map((start): Einsatz => {
-      const wuensche = orte.get(start)!.map((e) => e.lang ?? 0);
-      return { start, lang: Math.min(...wuensche) || undefined };
-    });
-  };
-  const [o, u] = [stimme(oben), stimme(unten)];
-  const [so, su] = [o, u].map((e) => e.map((x) => x.start));
-  const triolenOben = triolen(so, su, taktart);
-  const triolenUnten = triolen(su, so, taktart);
-  const klammernUnten = triolenUnten.filter((f) => !triolenOben.some((h) => h.start <= f.start && h.ende >= f.ende));
-  const eo = dauern(o, triolenOben, taktart), eu = dauern(u, triolenUnten, taktart);
-  return {
-    oben: eo, unten: eu, triolenOben, triolenUnten, klammernUnten,
-    pausen: pausen(
-      [...eo, ...eu].sort((a, b) => a.start - b.start),
-      [...triolenOben, ...klammernUnten].sort((a, b) => a.start - b.start || b.ende - a.ende),
-      taktart,
-    ),
-  };
+/** Wie ein Takt geschrieben wird. Hände und Füsse sind eine Stimme, was am selben Ort steht, ist ein Schlag. */
+export function schreibe(alle: Einsatz[], taktart: Taktart): Schrift {
+  const einsaetze = [...Map.groupBy(alle, (e) => e.start)].sort(([a], [b]) => a - b)
+    .map(([start, hier]): Einsatz => ({ start, lang: Math.min(...hier.map((e) => e.lang ?? 0)) || undefined }));
+  const fenster = triolen(einsaetze.map((e) => e.start), taktart);
+  const schlaege = dauern(einsaetze, fenster, taktart);
+  return { schlaege, triolen: fenster, pausen: pausen(schlaege, fenster, taktart) };
 }

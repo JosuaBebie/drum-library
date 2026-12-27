@@ -23,7 +23,6 @@ export type Zeichen = (typeof ZEICHEN)[number];
 export type Akzent = (typeof AKZENTE)[number];
 export type Ziel = (typeof ZIELE)[number];
 export type Sprung = keyof typeof SPRUENGE;
-export type Stimme = 'oben' | 'unten';
 
 export interface Instrument {
   id: string;
@@ -32,7 +31,6 @@ export interface Instrument {
   linie: number | null;
   kopf: Kopf;
   zeichen: Zeichen | null;
-  stimme: Stimme;
 }
 export interface Key { format: 1; instrumente: Instrument[] }
 /** Ein Schlag: was und wo. Wie er aussieht, bestimmen die Regeln in schreibregeln.ts. start in Ticks, takt ab 1. */
@@ -119,7 +117,6 @@ export function leseKey(daten: unknown, wo = 'Key'): Key {
       linie: r.linie === null ? null : ganzzahl(r.linie, `${hier}, linie`, -LINIE_MAX, LINIE_MAX),
       kopf: eines(r.kopf, `${hier}, kopf`, KOEPFE),
       zeichen: eines(r.zeichen, `${hier}, zeichen`, [null, ...ZEICHEN]),
-      stimme: eines(r.stimme, `${hier}, stimme`, ['oben', 'unten'] as const),
     };
   });
   return { format: 1, instrumente };

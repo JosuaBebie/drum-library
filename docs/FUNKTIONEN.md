@@ -11,7 +11,7 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Notenbild | Proportionale Abstände | Gleiche Notenlänge bedeutet gleiche Breite, für ein Gefühl für die Pausen. |
 | Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, in Übersicht und Export immer 4 pro Zeile, im Editor höchstens 3. Eine 2-Takt-Wiederholung, die auf den Umbruch fiele, wird dort ausgeschrieben. |
 | Notenbild | Feste Schreibregeln | Das Notenbild ergibt sich nur daraus, wo geschlagen wird, nicht aus dem Raster beim Schreiben. |
-| Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, automatische Pausen (eine für Hände und Füsse zusammen), Triolen mit Ziffer und Klammer. |
+| Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, alle Hälse nach oben, automatische Pausen, Triolen mit Ziffer und Klammer. |
 | Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Schalter für Triole und Punkt. |
 | Editor | Hover und Klick | Hovern zeigt eine Vorschau, ein Klick setzt die Note, ein weiterer Klick wechselt das Instrument auf derselben Linie. |
 | Editor | Akzente | Rechtsklick auf eine Note: `^` für laut, `( )` für leise, dann wieder ohne. |
@@ -26,8 +26,8 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Songs | Angaben | Titel, Interpret und Tempo sind Pflicht, Drummer und Transcriber freiwillig. |
 | Songs | Blätter | In der Bibliothek erscheinen Songs als kleine A4-Seiten, ein Klick zeigt sie gross. |
 | Editor | Automatisch speichern | Kurz nach jeder Änderung, ohne Knopf. |
-| Songs | Export | A4-PDF mit Titelkopf, Tempo und Seitenzahl. Über jeder Zeile steht die Nummer ihres ersten Takts. Es enthält auch die Noten selbst und lässt sich darum ohne Verlust wieder importieren. |
-| Key | Notation Key als Grid | Linie, Notenkopf, Zeichen und Stimme pro Instrument, erweiterbar. |
+| Songs | Export | A4-PDF mit Titelkopf, Tempo und Seitenzahl. Über jeder Zeile steht die Nummer ihres ersten Takts, Wiederholungen mitgezählt. Es enthält auch die Noten selbst und lässt sich darum ohne Verlust wieder importieren. |
+| Key | Notation Key als Grid | Linie, Notenkopf und Zeichen pro Instrument, erweiterbar. |
 | Key | Kopie pro Beat | Alte Beats ändern sich nie von selbst. Ein Hinweis erscheint bei Abweichung, „Haupt-Key übernehmen“ mit einem Klick. |
 | Einstellungen | Dark Mode | Hell, Dunkel oder wie das Gerät. Takte und Blätter bleiben weiss. |
 | Einstellungen | Schrift | Acht Schriften für Titel und Interpret, getrennt wählbar, gleich in Vorschau und PDF. |

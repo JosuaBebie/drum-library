@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, ordne, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
 import { ausgeschrieben, geometrie, halsX, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
 import { einrasten, ziel, type Raster } from '../src/lib/raster.ts';
 import { schreibe } from '../src/lib/schreibregeln.ts';
+import { taktnummern } from '../src/lib/ablauf.ts';
 import { aktionVon, anzeige, einwand, kuerzelVon, leseTasten, STANDARDTASTEN } from '../src/lib/tasten.ts';
 import { alsBruch, ausBruch, kuerze, wunschLaenge, zaehlung, type Taktart } from '../src/lib/zeit.ts';
 
@@ -20,10 +21,9 @@ const beat = (noten: Beat['noten'], { taktart = [4, 4], takte = 1, ...rest }: Pa
 /** Takt 1, wie er geschrieben wird: Instrument, Ort, notierte Länge. */
 const kurz = (b: Beat | null) => {
   if (!b) return undefined;
-  const stimme = (art: string) => b.noten.filter((n) => n.takt === 1 && b.key.instrumente.find((i) => i.id === n.instrument)!.stimme === art);
-  const schrift = schreibe(stimme('oben'), stimme('unten'), b.taktarten[0]);
-  return (['oben', 'unten'] as const).flatMap((art) => stimme(art).map((n) =>
-    `${n.instrument} ${alsBruch(n.start)} ${alsBruch(schrift[art].find((e) => e.start === n.start)!.dauer)}`)).sort();
+  const hier = b.noten.filter((n) => n.takt === 1);
+  const { schlaege } = schreibe(hier, b.taktarten[0]);
+  return hier.map((n) => `${n.instrument} ${alsBruch(n.start)} ${alsBruch(schlaege.find((e) => e.start === n.start)!.dauer)}`).sort();
 };
 const alsText = (e: { start: number; dauer: number }[]) => e.map((p) => `${alsBruch(p.start)}:${alsBruch(p.dauer)}`);
 const elemente = (b: Beat) => notenbild(b).flatMap((z) => z.elemente);
@@ -58,9 +58,9 @@ describe('Datei', () => {
 });
 
 describe('Noten setzen', () => {
-  it('kürzt die vorherige Note derselben Stimme, nicht die der anderen', () => {
+  it('kürzt die vorherige Note, auf jedem Instrument', () => {
     const b = beat([N('hihat', '0', '1/4'), N('kick', '0', '1/4')]);
-    expect(kurz(setzeNote(b, N('snare', '1/8', '1/8')))).toEqual(['hihat 0 1/8', 'kick 0 1/4', 'snare 1/8 1/8']);
+    expect(kurz(setzeNote(b, N('snare', '1/8', '1/8')))).toEqual(['hihat 0 1/8', 'kick 0 1/8', 'snare 1/8 1/8']);
   });
   it('gibt einem Akkord eine gemeinsame Dauer', () => {
     expect(kurz(setzeNote(beat([N('hihat', '0', '1/2')]), N('snare', '0', '1/8')))).toEqual(['hihat 0 1/4', 'snare 0 1/4']);
@@ -225,8 +225,8 @@ describe('Zeilen im Editor', () => {
 });
 
 describe('Schreibregeln', () => {
-  const linie = (starts: number[], art: Taktart = [4, 4], andere: number[] = []) => schreibe(starts.map((start) => ({ start })), andere.map((start) => ({ start })), art);
-  const laengen = (starts: string[], art?: Taktart) => linie(starts.map(ausBruch), art).oben.map((e) => alsBruch(e.dauer)).join(' ');
+  const linie = (starts: number[], art: Taktart = [4, 4]) => schreibe(starts.map((start) => ({ start })), art);
+  const laengen = (starts: string[], art?: Taktart) => linie(starts.map(ausBruch), art).schlaege.map((e) => alsBruch(e.dauer)).join(' ');
 
   it('das Raster beim Schreiben ändert das Notenbild nicht (Josuas Beispiel vom 24.12.)', () => {
     const mit = (raster: Raster) => {
@@ -245,8 +245,8 @@ describe('Schreibregeln', () => {
     const [achtel, sechzehntel, zweiunddreissigstel] = [24, 12, 6].map((wert) => mit({ wert, art: 'gerade' }));
     expect(schreibeBeat(sechzehntel)).toBe(schreibeBeat(achtel));
     expect(schreibeBeat(zweiunddreissigstel)).toBe(schreibeBeat(achtel));
-    expect(balken(sechzehntel)).toHaveLength(5); // vier Hihat-Paare und ein Kick-Paar, nirgends ein zweiter Balken
-    expect(glyphen(sechzehntel, 'note').filter((g) => g.startsWith('fahne'))).toEqual(['fahne1unten']);
+    expect(balken(sechzehntel)).toHaveLength(4); // vier Achtelpaare, nirgends ein zweiter Balken
+    expect(glyphen(sechzehntel, 'note').filter((g) => g.startsWith('fahne'))).toEqual([]);
   });
   it('kennt alle 16tel-Muster einer Zählzeit', () => {
     const tafel: Record<string, string> = {
@@ -270,10 +270,10 @@ describe('Schreibregeln', () => {
       const zz = art[1] === 8 && art[0] % 3 === 0 ? 72 : 48;
       for (let m = 1; m < 2 ** (zz / 6); m++) {
         const starts = Array.from({ length: zz / 6 }, (_, i) => i * 6).filter((_, i) => m & (1 << i));
-        const { oben, pausen } = linie(starts, art);
-        expect(oben.map((e) => e.start)).toEqual(starts);
+        const { schlaege, pausen } = linie(starts, art);
+        expect(schlaege.map((e) => e.start)).toEqual(starts);
         let t = 0;
-        for (const e of [...oben, ...pausen].sort((a, b) => a.start - b.start)) {
+        for (const e of [...schlaege, ...pausen].sort((a, b) => a.start - b.start)) {
           expect(e.start).toBe(t);
           expect(e.dauer).toBeGreaterThan(0);
           t += e.dauer;
@@ -294,14 +294,13 @@ describe('Schreibregeln', () => {
     expect(leseBeat(roh).noten).toEqual([{ instrument: 'kick', takt: 1, start: 0, lang: 96 }, { instrument: 'snare', takt: 1, start: 24 }]);
   });
   it('erkennt die Gruppen', () => {
-    const f = (...starts: number[]) => linie(starts).triolenOben.map((w) => [w.start, w.ende]);
+    const f = (...starts: number[]) => linie(starts).triolen.map((w) => [w.start, w.ende]);
     expect(f(0, 16, 32)).toEqual([[0, 48]]);
     expect(f(0, 32)).toEqual([[0, 48]]); // Shuffle
     expect(f(0, 32, 48, 80)).toEqual([[0, 48], [48, 96]]); // zweimal Shuffle
     expect(f(0, 32, 64)).toEqual([[0, 96]]); // Vierteltriole
     expect(f(24, 32, 40)).toEqual([[24, 48]]); // 16tel-Triole
     expect(f(0, 24, 48)).toEqual([]);
-    expect(linie([32], [4, 4], [0, 64]).triolenOben.map((w) => [w.start, w.ende])).toEqual([[0, 96]]); // auf beide Stimmen verteilt
   });
 });
 
@@ -399,7 +398,7 @@ describe('Zählzahlen', () => {
 });
 
 describe('Pausen', () => {
-  const p = (starts: string[], art: Taktart = [4, 4]) => alsText(schreibe(starts.map((x) => ({ start: ausBruch(x) })), [], art).pausen);
+  const p = (starts: string[], art: Taktart = [4, 4]) => alsText(schreibe(starts.map((x) => ({ start: ausBruch(x) })), art).pausen);
   it('gehen nicht über eine Zählzeit hinaus', () => {
     expect(p(['0'])).toEqual(['1/4:1/4', '1/2:1/4', '3/4:1/4']);
     expect(p(['3/16']).slice(0, 2)).toEqual(['0:1/8', '1/8:1/16']);
@@ -485,11 +484,10 @@ describe('Haupt-Key', () => {
     expect(weichtAb(danach, neu)).toBe(false);
     expect(leseBeat(JSON.parse(schreibeBeat(danach)))).toBeTruthy();
   });
-  it('ordnet neu, wenn ein Instrument die Stimme wechselt', () => {
-    const neu = mit((k) => (k.instrumente.find((i) => i.id === 'kick')!.stimme = 'oben'));
-    const c = beat([N('kick', '0', '1/4'), N('hihat', '0', '1/8'), N('hihat', '1/8', '1/8')]);
-    expect(kurz(uebernehmeKey(c, neu))).toContain('kick 0 1/8');
-    expect(ordne(c).noten).toHaveLength(3);
+  it('liest alte Keys mit Stimmen und vergisst diese', () => {
+    const alt = { ...key, instrumente: key.instrumente.map((i) => ({ ...i, stimme: i.id === 'kick' ? 'unten' : 'oben' })) };
+    expect(leseKey(alt)).toEqual(key);
+    expect(schreibeBeat(beat([]))).not.toContain('stimme');
   });
 });
 
@@ -659,7 +657,7 @@ describe('Ausrichtung an den Hälsen', () => {
       const hier = haelse(b).filter((h) => h.note!.start === z.ort!.start).map((h) => h.x1);
       expect(hier.some((x) => Math.abs(x - z.x) < 1e-9), z.text).toBe(true);
     }
-    expect(zahlen(b)[0].x).toBeCloseTo(halsX(geometrie(b), 1, 0, 'oben'), 9);
+    expect(zahlen(b)[0].x).toBeCloseTo(halsX(geometrie(b), 1, 0), 9);
   });
   it('bei 32steln stossen die Zahlen nie zusammen', () => {
     const noten = Array.from({ length: 32 }, (_, i) => N(i % 2 ? 'kick' : 'hihat', `${i}/32`, '1/32'));
@@ -667,10 +665,62 @@ describe('Ausrichtung an den Hälsen', () => {
     expect(x).toHaveLength(32);
     for (let i = 1; i < x.length; i++) expect(x[i] - x[i - 1]).toBeGreaterThan(1.1);
   });
-  it('die 3 mit Klammer steht unter dem mittleren Hals', () => {
+  it('die 3 mit Klammer steht über dem mittleren Hals', () => {
     const b = beat(['0', '1/6', '1/3'].map((s) => N('kick', s, '1/6')));
     const drei = elemente(b).find((e) => e.teil === 'triole' && e.art === 'glyph') as Element & { art: 'glyph' };
     expect(elemente(b).filter((e) => e.teil === 'triole')).toHaveLength(5);
     expect(drei.x + 0.63).toBeCloseTo(haelse(b)[1].x1, 9);
+  });
+});
+
+it('alle Hälse zeigen nach oben, was zusammen klingt, teilt sich einen', () => {
+  const b = beat([...Array.from({ length: 8 }, (_, i) => N('hihat', `${i}/8`)), N('kick', '0'), N('kick', '3/8'), N('snare', '1/4'), N('hihat-pedal', '3/4'), { ...N('kick', '1/2'), flam: true }], { takte: 2 });
+  const haelse = elemente(b).filter((e): e is Element & { art: 'linie' } => e.art === 'linie' && e.teil === 'note' && e.x1 === e.x2);
+  expect(haelse).toHaveLength(9); // acht Schläge und der Vorschlag
+  for (const h of haelse) expect(h.y2).toBeLessThan(h.y1);
+  expect(balken(b)).toHaveLength(4);
+  for (const f of balken(b)) expect(f.y).toBeLessThan(-2.5);
+  expect(elemente(b).some((e) => e.art === 'glyph' && /^fahne\dunten$/.test(e.glyph))).toBe(false);
+});
+
+describe('Taktnummern', () => {
+  const nr = (takte: number, angaben: Beat['angaben']) => taktnummern(beat([], { takte, angaben })).join(' ');
+  it('zählen Wiederholungen mit (Josuas Beispiel vom 27.12.)', () => {
+    expect(nr(4, [])).toBe('1 2 3 4');
+    expect(nr(4, [{ takt: 1, anfang: true, ende: 2 }, { takt: 2, anfang: true, ende: 8 }])).toBe('1 3 11 12');
+    expect(nr(5, [{ takt: 2, anfang: true }, { takt: 3, ende: 3 }])).toBe('1 2 3 8 9');
+    expect(nr(3, [{ takt: 2, ende: 2 }])).toBe('1 2 5'); // ohne Anfangszeichen ab Beginn
+  });
+  it('zählen Klammern nur in ihrem Durchgang', () => {
+    // 1 2 | 1 3 | 4
+    expect(nr(4, [{ takt: 1, anfang: true }, { takt: 2, klammer: [1], ende: 2 }, { takt: 3, klammer: [2] }])).toBe('1 2 4 5');
+    // 1 2 | 1 2 | 1 3 | 4
+    expect(nr(4, [{ takt: 1, anfang: true }, { takt: 2, klammer: [1, 2], ende: 3 }, { takt: 3, klammer: [3] }])).toBe('1 2 6 7');
+    // drei Schlüsse, überall steht nur 2×: 1 2 | 1 3 | 1 4 | 5
+    expect(nr(5, [{ takt: 1, anfang: true }, { takt: 2, klammer: [1], ende: 2 }, { takt: 3, klammer: [2], ende: 2 }, { takt: 4, klammer: [3] }])).toBe('1 2 4 6 7');
+    // zwei solche Abschnitte hintereinander
+    expect(nr(6, [{ takt: 1, anfang: true }, { takt: 2, klammer: [1], ende: 2 }, { takt: 3, klammer: [2] }, { takt: 4, anfang: true }, { takt: 5, klammer: [1], ende: 2 }, { takt: 6, klammer: [2] }])).toBe('1 2 4 5 6 8');
+  });
+  it('zählen den Weg vom Segno zur Coda', () => {
+    // 1 2 3 4 5 | 2 3 | Coda
+    expect(nr(7, [{ takt: 2, ziel: 'segno' }, { takt: 3, sprung: 'zu-coda' }, { takt: 5, sprung: 'ds-coda' }, { takt: 6, ziel: 'coda' }])).toBe('1 2 3 4 5 8 9');
+    expect(nr(3, [{ takt: 2, sprung: 'dc-fine' }])).toBe('1 2 3');
+  });
+  it('enden bei jeder Mischung von Zeichen, auch bei unsinniger', () => {
+    let z = 7;
+    const zufall = (n: number) => (z = (z * 48271) % 2147483647) % n;
+    for (let i = 0; i < 400; i++) {
+      const angaben = Array.from({ length: 8 }, (_, t) => ({
+        takt: t + 1, ...(zufall(3) ? {} : { anfang: true as const }), ...(zufall(3) ? {} : { ende: 2 + zufall(4) }), ...(zufall(3) ? {} : { klammer: [1 + zufall(3)] }),
+        ...(zufall(5) ? {} : { ziel: 'segno' as const }), ...(zufall(5) ? {} : { sprung: (['ds', 'dc', 'ds-coda', 'zu-coda'] as const)[zufall(4)] }),
+      }));
+      // Ohne Vergleich mit dem Takt davor: Steht Klammer 2 vor Klammer 1, kommt der spätere Takt wirklich früher dran.
+      for (const x of taktnummern(beat([], { takte: 8, angaben }))) expect(x, JSON.stringify(angaben)).toBeGreaterThan(0);
+    }
+  });
+  it('stehen auch im Export', () => {
+    const b = beat([], { takte: 6, angaben: [{ takt: 1, anfang: true, ende: 2 }] });
+    const texte = notenbild(b, { taktzahlen: true }).flatMap((x) => x.elemente).flatMap((e) => (e.art === 'text' && e.x === 0 ? [e.text] : []));
+    expect(texte).toEqual(['1', '6']);
   });
 });

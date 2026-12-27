@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
+  import { taktnummern } from '../lib/ablauf.ts';
   import { fehlendeZeichen, fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, naechstesInstrument, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
@@ -118,6 +119,9 @@
   const gemischt = $derived(!!beat && beat.taktarten.some((t) => !gleicheTaktart(t, beat!.taktarten[0])));
   const angabe = $derived(beat ? angabeBei(beat, takt) : undefined);
   const zeichenFehlen = $derived(beat ? fehlendeZeichen(beat) : []);
+  const nummern = $derived(beat ? taktnummern(beat) : []);
+  /** So heisst der gewählte Takt für Menschen, Wiederholungen mitgezählt. */
+  const nummer = $derived(nummern[takt - 1]);
   const wiederholt = $derived(beat ? wiederholungBei(beat, takt) : undefined);
   const wiederholungHier = $derived(beat && ort ? wiederholungBei(beat, ort.takt) : undefined);
 
@@ -346,7 +350,7 @@
       </div>
       <div class="umbruch"></div>
       <div class="gruppe">
-        <label title={wiederholt ? 'Eine Wiederholung hat die Taktart ihres Originals' : undefined}>Taktart Takt {takt}
+        <label title={wiederholt ? 'Eine Wiederholung hat die Taktart ihres Originals' : undefined}>Taktart Takt {nummer}
           <select value={taktart} disabled={!!wiederholt}
             onchange={(e) => aendere(setzeTaktart(beat!, [takt], e.currentTarget.value.split('/').map(Number) as Taktart))}>
             {#each new Set([...TAKTARTEN, taktart]) as t (t)}<option>{t}</option>{/each}
@@ -357,9 +361,9 @@
         {/if}
       </div>
       <div class="gruppe" role="group" aria-label="Anzahl Takte">
-        <button onclick={() => aendere(loescheTakt(beat!, takt))} disabled={beat.takte <= 1} aria-label="Takt {takt} entfernen" title="Takt {takt} entfernen">−</button>
+        <button onclick={() => aendere(loescheTakt(beat!, takt))} disabled={beat.takte <= 1} aria-label="Takt {nummer} entfernen" title="Takt {nummer} entfernen">−</button>
         <span class="takte">{beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}</span>
-        <button onclick={() => aendere(fuegeTaktEin(beat!, takt))} aria-label="Takt nach Takt {takt} einfügen" title="Takt nach Takt {takt} einfügen">+</button>
+        <button onclick={() => aendere(fuegeTaktEin(beat!, takt))} aria-label="Takt nach Takt {nummer} einfügen" title="Takt nach Takt {nummer} einfügen">+</button>
       </div>
       <div class="gruppe" role="group" aria-label="Wiederholung">
         <button class="note" aria-label="1 Takt wiederholen" title="1 Takt wiederholen" onclick={() => wiederhole(1)}>
@@ -370,10 +374,10 @@
         </button>
       </div>
       <div class="gruppe" role="group" aria-label="Wiederholungszeichen">
-        <button class="note" aria-pressed={!!angabe?.anfang} aria-label="Wiederholung beginnt vor Takt {takt}" title="Wiederholung beginnt vor Takt {takt}" onclick={() => gibAn({ anfang: angabe?.anfang ? undefined : true })}>
+        <button class="note" aria-pressed={!!angabe?.anfang} aria-label="Wiederholung beginnt vor Takt {nummer}" title="Wiederholung beginnt vor Takt {nummer}" onclick={() => gibAn({ anfang: angabe?.anfang ? undefined : true })}>
           {@render bild(wiederholungsstrich('anfang', 0))}
         </button>
-        <button class="note" aria-pressed={!!angabe?.ende} aria-label="Wiederholung endet nach Takt {takt}" title="Wiederholung endet nach Takt {takt}" onclick={() => gibAn({ ende: angabe?.ende ? undefined : 2 })}>
+        <button class="note" aria-pressed={!!angabe?.ende} aria-label="Wiederholung endet nach Takt {nummer}" title="Wiederholung endet nach Takt {nummer}" onclick={() => gibAn({ ende: angabe?.ende ? undefined : 2 })}>
           {@render bild(wiederholungsstrich('ende', 0))}
         </button>
         {#if angabe?.ende}
@@ -390,7 +394,7 @@
       </div>
       <div class="gruppe" role="group" aria-label="Sprünge">
         {#each ZIELE as ziel (ziel)}
-          <button class="note" aria-pressed={angabe?.ziel === ziel} aria-label="{ZIELNAMEN[ziel]} über Takt {takt}" title="{ZIELNAMEN[ziel]} über Takt {takt}" onclick={() => gibAn({ ziel: angabe?.ziel === ziel ? undefined : ziel })}>
+          <button class="note" aria-pressed={angabe?.ziel === ziel} aria-label="{ZIELNAMEN[ziel]} über Takt {nummer}" title="{ZIELNAMEN[ziel]} über Takt {nummer}" onclick={() => gibAn({ ziel: angabe?.ziel === ziel ? undefined : ziel })}>
             {@render bild(zielzeichen(ziel, 0, 0), 0)}
           </button>
         {/each}
@@ -401,7 +405,7 @@
           </select>
         </label>
       </div>
-      <label class="taktnotiz">Notiz Takt {takt}
+      <label class="taktnotiz">Notiz Takt {nummer}
         <input value={angabe?.text ?? ''} maxlength="40" placeholder="Vers, Chorus, Bridge …" oninput={(e) => gibAn({ text: e.currentTarget.value }, `text${takt}`)} />
       </label>
       {#if zeichenFehlen.length}<span class="fehlt">Für den Ablauf fehlt noch: {zeichenFehlen.join(', ')}</span>{/if}
@@ -452,8 +456,8 @@
   {#if pruefen.length}
     <div class="abweichung">
       <span>Beim Einlesen unsicher, bitte mit dem Original vergleichen. Takt:</span>
-      {#each pruefen as t (t)}<button onclick={() => springe(t)} aria-pressed={takt === t}>{t}</button>{/each}
-      {#if pruefen.includes(takt) && pruefen.length > 1}<button onclick={() => geprueft(pruefen.filter((t) => t !== takt))}>Takt {takt} stimmt</button>{/if}
+      {#each pruefen as t (t)}<button onclick={() => springe(t)} aria-pressed={takt === t}>{nummern[t - 1]}</button>{/each}
+      {#if pruefen.includes(takt) && pruefen.length > 1}<button onclick={() => geprueft(pruefen.filter((t) => t !== takt))}>Takt {nummer} stimmt</button>{/if}
       <button onclick={() => geprueft([])}>Alles geprüft</button>
     </div>
   {/if}

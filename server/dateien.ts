@@ -49,7 +49,12 @@ export class Library {
       if (/\.pdf$/i.test(d.name)) return { art: 'pdf', ...basis };
       return null;
     }));
-    const platz = (e: Eintrag) => { const i = folge.indexOf(e.datei); return i < 0 ? Infinity : i; };
+    // Unterkapitel stehen immer alphabetisch, von Hand ordnen lassen sich die obersten Kapitel und was darin liegt.
+    const platz = (e: Eintrag) => {
+      if (pfad && e.art === 'ordner') return -1;
+      const i = folge.indexOf(e.datei);
+      return i < 0 ? Infinity : i;
+    };
     return eintraege.filter((e) => e !== null).sort((a, b) =>
       (platz(a) === platz(b) ? a.name.localeCompare(b.name, 'de', { numeric: true }) : platz(a) - platz(b)));
   }

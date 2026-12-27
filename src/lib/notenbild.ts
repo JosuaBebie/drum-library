@@ -1,6 +1,7 @@
+import { taktnummern } from './ablauf.ts';
 import { instrumentVon, ordne, selbe } from './bearbeiten.ts';
 import { GLYPHEN, type Glyph } from './glyphen.ts';
-import { angabeBei, SPRUENGE, TAKTE_PRO_ZEILE, wiederholungBei, type Beat, type Instrument, type Kopf, type Note, type Stimme, type Wiederholung, type Ziel } from './modell.ts';
+import { angabeBei, SPRUENGE, TAKTE_PRO_ZEILE, wiederholungBei, type Beat, type Instrument, type Kopf, type Note, type Wiederholung, type Ziel } from './modell.ts';
 import { balkengruppen, schreibe, type Ereignis, type Fenster } from './schreibregeln.ts';
 import { gleicheTaktart, schreibweise, taktLaenge, zaehlsilbe, zaehlung, zaehlzeit, type Taktart } from './zeit.ts';
 
@@ -116,9 +117,8 @@ export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Geome
 
 export const zeitX = (g: Geometrie, takt: number, ticks: number) => g.takte[takt - 1].null + ticks * g.proTick;
 
-/** Hier steht der Hals einer Note: bei den Händen rechts vom Kopf, bei den Füssen links. */
-export const halsX = (g: Geometrie, takt: number, ticks: number, stimme: Stimme) =>
-  zeitX(g, takt, ticks) + (stimme === 'oben' ? MASS.kopfbreite - HALSDICKE / 2 : HALSDICKE / 2);
+/** Alle Hälse zeigen nach oben und stehen rechts vom Kopf. */
+export const halsX = (g: Geometrie, takt: number, ticks: number) => zeitX(g, takt, ticks) + MASS.kopfbreite - HALSDICKE / 2;
 
 export const linieY = (linie: number) => -linie / 2;
 
@@ -145,29 +145,27 @@ const KLEIN = 0.62;
 
 /**
  * Kleine Achtel mit Strich durch den Hals, links von der Hauptnote und auf derselben Linie. Ein Bindebogen fehlt
- * mit Absicht: Am Schlagzeug ist er nicht nötig, und zwischen Händen und Füssen wäre er im Weg.
+ * mit Absicht: Am Schlagzeug ist er nicht nötig.
  * abstand ist der Weg vom linken Rand der kleinen Note zur Hauptnote.
  */
-function flam(note: Note, { kopf, linie }: Instrument, auf: boolean, x: number, abstand: number): Element[] {
+function flam(note: Note, { kopf, linie }: Instrument, x: number, abstand: number): Element[] {
   const glyph = kopfGlyph(kopf);
   const b = glyphBreite(glyph) * KLEIN;
-  const r = auf ? -1 : 1;
   const [links, y] = [x - abstand, linieY(linie!)];
-  const hals = auf ? links + b - 0.05 : links + 0.05;
-  // Nach unten zeigt das Fähnchen zurück zum Kopf und braucht dafür einen längeren Hals.
-  const ende = y + r * (auf ? 2.1 : 2.7);
+  const hals = links + b - 0.05;
+  const ende = y - 2.1;
   const strich = (x1: number, y1: number, x2: number, y2: number, dicke: number): Element => ({ art: 'linie', teil: 'note', note, x1, y1, x2, y2, dicke });
   const hilfslinien = Array.from({ length: Math.max(0, Math.floor(Math.abs(linie!) / 2) - 2) }, (_, i) => linieY(Math.sign(linie!) * (6 + 2 * i)));
   return [
     ...hilfslinien.map((ly) => strich(links - 0.2, ly, links + b + 0.2, ly, LINIENDICKE)),
     { art: 'glyph', teil: 'note', note, glyph, x: links, y, skala: KLEIN },
-    strich(hals, y + r * KOPF[kopf].ansatz * KLEIN, hals, ende, 0.09),
-    { art: 'glyph', teil: 'note', note, glyph: auf ? 'fahne1oben' : 'fahne1unten', x: hals - 0.045, y: ende, skala: KLEIN },
-    strich(hals - 0.45, ende - r * 1.2, hals + 0.6, ende - r * 0.45, 0.1),
+    strich(hals, y - KOPF[kopf].ansatz * KLEIN, hals, ende, 0.09),
+    { art: 'glyph', teil: 'note', note, glyph: 'fahne1oben', x: hals - 0.045, y: ende, skala: KLEIN },
+    strich(hals - 0.45, ende + 1.2, hals + 0.6, ende + 0.45, 0.1),
   ];
 }
 
-// ---------- Stimmen ----------
+// ---------- Noten eines Takts ----------
 
 interface Akkord extends Ereignis {
   noten: { note: Note; instrument: Instrument }[];
@@ -178,18 +176,15 @@ interface Akkord extends Ereignis {
   punkt: boolean;
   fahnen: number;
   halsX: number;
+  /** Bis hier hinauf reicht der Hals. */
   halsEnde: number;
 }
 const FAHNEN: Record<number, number> = { 24: 1, 12: 2, 6: 3 };
 
-function zeichneStimme(
-  raus: Element[], geo: Geometrie, taktart: Taktart, takt: number, stimme: Stimme, noten: { note: Note; instrument: Instrument }[],
-  ereignisse: Ereignis[], fenster: Fenster[], klammern: Fenster[], einsaetze: number[], versatz: (start: number) => number,
-  /** Noten beider Stimmen, deren Kringel und ^ über dieser Stimme stehen. */
-  marken: { note: Note; instrument: Instrument }[] = [],
+function zeichneNoten(
+  raus: Element[], geo: Geometrie, taktart: Taktart, takt: number, noten: { note: Note; instrument: Instrument }[],
+  ereignisse: Ereignis[], fenster: Fenster[], einsaetze: number[],
 ) {
-  const auf = stimme === 'oben';
-  const r = auf ? -1 : 1;
   const W = MASS.kopfbreite;
 
   const akkorde = ereignisse
@@ -197,13 +192,13 @@ function zeichneStimme(
       const gruppe = noten.filter((n) => n.note.start === start);
       const { wert, punkt } = schreibweise(dauer);
       const ys = gruppe.map((n) => linieY(n.instrument.linie!));
-      const x = zeitX(geo, takt, start) + versatz(start);
+      const x = zeitX(geo, takt, start);
       const fahnen = FAHNEN[wert] ?? 0;
       const hoch = Math.min(...ys), tief = Math.max(...ys);
       return {
         start, dauer, noten: gruppe, x, hoch, tief, wert, punkt, fahnen,
-        halsX: auf ? x + W - HALSDICKE / 2 : x + HALSDICKE / 2,
-        halsEnde: (auf ? hoch : tief) + r * (HALS + Math.max(0, fahnen - 2) * BALKENABSTAND),
+        halsX: halsX(geo, takt, start),
+        halsEnde: hoch - HALS - Math.max(0, fahnen - 2) * BALKENABSTAND,
       };
     });
 
@@ -212,11 +207,11 @@ function zeichneStimme(
   // Balken
   for (const g of gruppen) {
     if (g.length === 1) continue;
-    const y = auf ? Math.min(...g.map((a) => a.halsEnde)) : Math.max(...g.map((a) => a.halsEnde));
+    const y = Math.min(...g.map((a) => a.halsEnde));
     g.forEach((a) => (a.halsEnde = y));
     const balken = (x1: number, x2: number, ebene: number) => raus.push({
       art: 'flaeche', teil: 'balken', x: x1 - HALSDICKE / 2, b: x2 - x1 + HALSDICKE, h: BALKEN,
-      y: auf ? y + ebene * BALKENABSTAND : y - ebene * BALKENABSTAND - BALKEN,
+      y: y + ebene * BALKENABSTAND,
     });
     balken(g[0].halsX, g.at(-1)!.halsX, 0);
     for (let ebene = 1; ebene < 3; ebene++) {
@@ -235,7 +230,7 @@ function zeichneStimme(
 
   // Köpfe, Hälse, Fähnchen
   for (const a of akkorde) {
-    const sortiert = [...a.noten].sort((m, n) => (auf ? m.instrument.linie! - n.instrument.linie! : n.instrument.linie! - m.instrument.linie!));
+    const sortiert = [...a.noten].sort((m, n) => m.instrument.linie! - n.instrument.linie!);
     let vorher = { linie: Infinity, versetzt: true };
     let versetzt = 0;
     for (const { note, instrument } of sortiert) {
@@ -246,9 +241,9 @@ function zeichneStimme(
       vorher = { linie, versetzt: anders };
       const glyph = kopfGlyph(instrument.kopf, a.wert);
       const breite = glyphBreite(glyph);
-      const dx = anders ? r * -(W - HALSDICKE) : 0;
-      if (anders && auf) versetzt = W;
-      const x = a.x + dx + (auf && a.wert < 192 && !anders ? W - breite : 0);
+      const dx = anders ? W - HALSDICKE : 0;
+      if (anders) versetzt = W;
+      const x = a.x + dx + (a.wert < 192 && !anders ? W - breite : 0);
       for (let l = 6; l <= Math.abs(linie); l += 2) {
         const ly = linieY(Math.sign(linie) * l);
         raus.push({ art: 'linie', teil: 'note', note, x1: a.x + dx - 0.4, x2: a.x + dx + breite + 0.4, y1: ly, y2: ly, dicke: LINIENDICKE });
@@ -266,24 +261,23 @@ function zeichneStimme(
     for (const { note, instrument } of sortiert) {
       if (!note.flam) continue;
       const klammer = note.akzent === 'leise' ? 0.45 : 0;
-      raus.push(...flam(note, instrument, auf, a.x, Math.max(0.85 + klammer, Math.min(1.5 + klammer, platz))));
+      raus.push(...flam(note, instrument, a.x, Math.max(0.85 + klammer, Math.min(1.5 + klammer, platz))));
     }
     if (a.wert >= 192) continue;
     const { note, instrument } = sortiert[0];
     raus.push({
       art: 'linie', teil: 'note', note, x1: a.halsX, x2: a.halsX, dicke: HALSDICKE,
-      y1: (auf ? a.tief : a.hoch) + r * KOPF[instrument.kopf].ansatz, y2: a.halsEnde,
+      y1: a.tief - KOPF[instrument.kopf].ansatz, y2: a.halsEnde,
     });
     if (a.fahnen && !mitBalken.has(a))
-      raus.push({ art: 'glyph', teil: 'note', note, glyph: `fahne${a.fahnen}${auf ? 'oben' : 'unten'}` as Glyph, x: a.halsX - HALSDICKE / 2, y: a.halsEnde });
+      raus.push({ art: 'glyph', teil: 'note', note, glyph: `fahne${a.fahnen}oben` as Glyph, x: a.halsX - HALSDICKE / 2, y: a.halsEnde });
   }
 
-  // Kringel und ^ stehen immer oben, über Hälsen, Balken und Notenlinien, auch wenn die Note den Hals nach unten hat.
+  // Kringel und ^ stehen über Hälsen, Balken und Notenlinien.
   const raender = new Map(akkorde.map((a) => [a.start, a.halsEnde]));
-  for (const [start, gruppe] of Map.groupBy(marken, (m) => m.note.start)) {
-    const akkord = akkorde.find((a) => a.start === start);
-    // Schlagen nur die Füsse, steht das Zeichen über allen Balken des Takts, nicht zwischen den Köpfen der Hände.
-    const hals = !akkord ? Math.min(...akkorde.map((a) => a.halsEnde)) : akkord.wert >= 192 ? akkord.hoch - 0.6 : akkord.halsEnde;
+  for (const [start, gruppe] of Map.groupBy(noten.filter((n) => n.instrument.zeichen || n.note.akzent === 'laut'), (m) => m.note.start)) {
+    const akkord = akkorde.find((a) => a.start === start)!;
+    const hals = akkord.wert >= 192 ? akkord.hoch - 0.6 : akkord.halsEnde;
     let y = Math.min(-2.2, hals, ...gruppe.map((m) => linieY(m.instrument.linie!) - 0.6));
     const mx = zeitX(geo, takt, start) + W / 2;
     for (const { note, instrument } of gruppe) {
@@ -303,15 +297,15 @@ function zeichneStimme(
   }
 
   // Triolen: Ziffer, dazu eine Klammer, wenn nicht schon genau ein Balken die Gruppe zeigt.
-  for (const f of klammern) {
+  for (const f of fenster) {
     const drin = akkorde.filter((a) => a.start >= f.start && a.start < f.ende);
-    // Noten der anderen Stimme und Pausen gehören mit in die Klammer.
+    // Pausen gehören mit in die Klammer.
     const letzte = Math.max(...einsaetze.filter((s) => s >= f.start && s < f.ende));
     // Klammer und Ziffer richten sich nach den Hälsen, nicht nach den Köpfen daneben.
-    const x1 = halsX(geo, takt, f.start, stimme);
-    const x2 = halsX(geo, takt, letzte, stimme);
+    const x1 = halsX(geo, takt, f.start);
+    const x2 = halsX(geo, takt, letzte);
     const enden = [...raender].flatMap(([start, y]) => (start >= f.start && start < f.ende ? [y] : []));
-    const y = (auf ? Math.min(-2.5, ...enden) : Math.max(2.5, ...enden)) + r * 1.05;
+    const y = Math.min(-2.5, ...enden) - 1.05;
     const lueckenlos = drin.reduce((s, a) => s + a.dauer, 0) === f.ende - f.start;
     const einBalken = lueckenlos && gruppen.some((g) => g.length === drin.length && g.every((a, i) => a === drin[i]));
     const m = einBalken ? (drin[0].halsX + drin.at(-1)!.halsX) / 2 : (x1 + x2) / 2;
@@ -319,10 +313,10 @@ function zeichneStimme(
     if (einBalken) continue;
     const l = (ax: number, ay: number, bx: number, by: number) =>
       raus.push({ art: 'linie', teil: 'triole', x1: ax, y1: ay, x2: bx, y2: by, dicke: 0.12 });
-    l(x1, y - r * 0.6, x1, y);
+    l(x1, y + 0.6, x1, y);
     l(x1, y, m - 0.95, y);
     l(m + 0.95, y, x2, y);
-    l(x2, y, x2, y - r * 0.6);
+    l(x2, y, x2, y + 0.6);
   }
 }
 
@@ -374,28 +368,15 @@ function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, f
   const takte = Array.from({ length: zeile.takte }, (_, i) => zeile.ersterTakt + i);
 
   // Über dem Schlüssel ist fast immer frei. Dünn, damit sie nicht wie eine Zählzahl aussieht.
-  if (taktzahlen) lege({ art: 'text', teil: 'angabe', x: 0, y: -2.75, text: String(zeile.ersterTakt), groesse: 1.9, fett: false, anker: 'links' });
+  if (taktzahlen) lege({ art: 'text', teil: 'angabe', x: 0, y: -2.75, text: String(taktnummern(beat)[zeile.ersterTakt - 1]), groesse: 1.9, fett: false, anker: 'links' });
 
-  const stimmen = new Map<string, Set<Stimme>>();
-  for (const n of beat.noten) {
-    const i = instrumentVon(beat.key, n.instrument);
-    if (!i || i.linie === null) continue;
-    const ort = `${n.takt} ${n.start}`;
-    stimmen.set(ort, (stimmen.get(ort) ?? new Set()).add(i.stimme));
-  }
   const zahlen = takte.flatMap((takt) => {
     const art = beat.taktarten[takt - 1];
     const bleibend = new Set(beat.noten.filter((n) => n.takt === takt && n.zahl).map((n) => n.start));
     const raster = schritt && !wiederholungBei(beat, takt) ? zaehlung(art, schritt).filter((z) => !bleibend.has(z.start)) : [];
-    // Die Zahl steht über dem Hals. Klingen nur die Füsse, ist das der linke, ausser sie stiesse dort an die Zahl davor.
-    let davor = -Infinity;
-    return [...[...bleibend].map((start) => ({ start, text: zaehlsilbe(art, start) })), ...raster].sort((a, b) => a.start - b.start).map(({ start, text }) => {
-      const hier = stimmen.get(`${takt} ${start}`);
-      const links = halsX(geo, takt, start, 'unten');
-      const x = hier?.size === 1 && hier.has('unten') && links - davor >= schrift.zahl * 0.7 ? links : halsX(geo, takt, start, 'oben');
-      davor = x;
-      return { ort: { takt, start }, text, blass: !bleibend.has(start), x };
-    });
+    return [...[...bleibend].map((start) => ({ start, text: zaehlsilbe(art, start) })), ...raster].map(({ start, text }) => ({
+      ort: { takt, start }, text, blass: !bleibend.has(start), x: halsX(geo, takt, start),
+    }));
   });
   // Im Editor bleibt die Höhe beim Setzen gleich, solange nichts so hoch hinaufragt.
   const hoehe = Math.min(fest ? oben + 1.4 : Infinity, ...zahlen.map(({ x }) => frei(x - 0.6, x + 0.6)));
@@ -509,8 +490,6 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
 
     for (let takt = erster; takt < erster + takte; takt++) {
       const noten = proTakt.get(takt) ?? [];
-      let oben = noten.filter((n) => n.instrument.stimme === 'oben');
-      let unten = noten.filter((n) => n.instrument.stimme === 'unten');
       const teil: Element[] = [];
       const { links, rechts: strich } = geo.takte[takt - 1];
       const wiederholung = wiederholungBei(beat, takt);
@@ -525,21 +504,11 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
       }
       if (noten.length) {
         const art = beat.taktarten[takt - 1];
-        const einsaetzeVon = (stimme: typeof noten) => stimme.map(({ note }) => ({ start: note.start, lang: note.lang }));
-        const schrift = schreibe(einsaetzeVon(oben), einsaetzeVon(unten), art);
-        if (nur) {
-          const gezeigt = (stimme: typeof noten) => stimme.filter(({ note }) => nur.some((n) => selbe(n, note)));
-          [oben, unten] = [gezeigt(oben), gezeigt(unten)];
-          schrift.oben = schrift.oben.filter((e) => oben.some((n) => n.note.start === e.start));
-          schrift.unten = schrift.unten.filter((e) => unten.some((n) => n.note.start === e.start));
-        }
-        const einsaetze = [...schrift.oben, ...schrift.unten, ...schrift.pausen].map((e) => e.start);
-
-        const marken = [...oben, ...unten].filter((n) => n.instrument.zeichen || n.note.akzent === 'laut');
-        if (oben.length || marken.length) zeichneStimme(teil, geo, art, takt, 'oben', oben, schrift.oben, schrift.triolenOben, schrift.triolenOben, einsaetze, () => 0, marken);
-        if (unten.length) zeichneStimme(teil, geo, art, takt, 'unten', unten, schrift.unten, schrift.triolenUnten, schrift.klammernUnten, einsaetze, (start) =>
-          oben.some((o) => o.note.start === start && unten.some((u) => u.note.start === start && Math.abs(u.instrument.linie! - o.instrument.linie!) <= 1))
-            ? MASS.kopfbreite + 0.05 : 0);
+        const schrift = schreibe(noten.map(({ note }) => note), art);
+        const einsaetze = [...schrift.schlaege, ...schrift.pausen].map((e) => e.start);
+        const gezeigt = nur ? noten.filter(({ note }) => nur.some((n) => selbe(n, note))) : noten;
+        const schlaege = schrift.schlaege.filter((e) => gezeigt.some((n) => n.note.start === e.start));
+        if (gezeigt.length) zeichneNoten(teil, geo, art, takt, gezeigt, schlaege, schrift.triolen, einsaetze);
         for (const p of schrift.pausen) {
           const { wert, punkt } = schreibweise(p.dauer === 3 ? 6 : p.dauer);
           const x = zeitX(geo, takt, p.start);
@@ -567,7 +536,7 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
 
 function festeGrenzen(beat: Beat): [number, number] {
   const linien = beat.key.instrumente.flatMap((i) => (i.linie === null ? [] : [i.linie]));
-  return [linieY(Math.max(4, ...linien)) - 6.5, linieY(Math.min(-4, ...linien)) + 6.9];
+  return [linieY(Math.max(4, ...linien)) - 6.5, linieY(Math.min(-4, ...linien)) + 2.4];
 }
 
 function kasten(e: Element): { x1: number; x2: number; y1: number; y2: number } {
