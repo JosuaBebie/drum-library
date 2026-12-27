@@ -85,7 +85,7 @@
     const drin = [...blatt.querySelectorAll<SVGSVGElement>('svg.zeile')].flatMap((svg, i) => {
       const a = punktIn(svg, x1, y1), c = punktIn(svg, x2, y2);
       return zeilen[i].elemente.filter((el) => {
-        if (el.art !== 'glyph' || el.glyph.startsWith('fahne') || el.glyph === 'punkt') return false;
+        if (el.art !== 'glyph' || el.skala || el.glyph.startsWith('fahne') || el.glyph === 'punkt') return false;
         const mx = el.x + GLYPHEN[el.glyph].breite / 2;
         return mx >= a.x && mx <= c.x && el.y >= a.y && el.y <= c.y;
       });

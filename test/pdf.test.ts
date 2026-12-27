@@ -67,3 +67,12 @@ it('setzt jede wählbare Schrift ins PDF, lange Titel passen aufs Blatt', async 
     await songPdf(b, { ...schriften, titel: dateien(titel), interpret: dateien(interpret) }, { titel: id, interpret: id });
   }
 });
+it('schreibt auf jedes Blatt über jede Zeile die Nummer ihres ersten Takts, ohne andere Texte zu berühren', () => {
+  const b: Beat = { ...song(30), angaben: [{ takt: 1, text: 'Ein sehr langer Text, der über die ganze Zeile geht und noch weiter und weiter und weiter und weiter und weiter und weiter und weiter' }, { takt: 7, ziel: 'coda' }] };
+  for (const { zeile } of blaetter(b).flatMap((s) => s.zeilen)) {
+    const texte = zeile.elemente.filter((e) => e.art === 'text');
+    const nummer = texte.find((e) => e.x === 0 && e.text === String(zeile.ersterTakt))!;
+    expect(nummer, `Takt ${zeile.ersterTakt}`).toBeTruthy();
+    for (const t of texte) if (t !== nummer && t.x < 4) expect(t.y).toBeLessThan(nummer.y - nummer.groesse * 0.7);
+  }
+});

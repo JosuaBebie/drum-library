@@ -1,5 +1,6 @@
 import { leseBeat, leseKey, type Beat, type Key } from '../lib/modell.ts';
 import { EINSTELLUNGEN, leseEinstellungen, STANDARD, type Einstellungen } from '../lib/schriften.ts';
+import { anzeige, leseTasten, type Aktion, type Tasten } from '../lib/tasten.ts';
 import { elternpfad, type Eintrag } from '../lib/pfade.ts';
 
 /** Schreiben geht nur auf dem eigenen Mac (npm run dev). Auf GitHub Pages ist alles nur zum Ansehen. */
@@ -18,6 +19,7 @@ export const zustand = $state({
   geladen: false,
   seite: leseHash() as Seite,
   schriften: STANDARD,
+  tasten: gemerkteTasten(),
   meldung: null as null | { text: string; fehler: boolean },
   frage: null as Frage | null,
   ungespeichert: false,
@@ -88,6 +90,18 @@ export async function ladeBaum() {
 }
 export const ladeBeat = async (pfad: string): Promise<Beat> => leseBeat(await holeJson(dateiUrl(pfad)));
 export const ladeHauptKey = async (): Promise<Key> => leseKey(await holeJson(dateiUrl('key.json')), 'key.json');
+
+/** Tastenkürzel gelten für dieses Gerät, darum stehen sie nicht in der Library. */
+function gemerkteTasten(): Tasten {
+  try { return leseTasten(JSON.parse(localStorage.getItem('tasten') ?? '{}')); } catch { return leseTasten({}); }
+}
+export function setzeTasten(neu: Tasten) {
+  zustand.tasten = neu;
+  localStorage.setItem('tasten', JSON.stringify(neu));
+}
+export const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+export const taste = (aktion: Aktion) => anzeige(zustand.tasten[aktion], MAC);
+export const BEFEHL = MAC ? '⌘' : 'Ctrl';
 
 export async function ladeEinstellungen() {
   try { zustand.schriften = leseEinstellungen(await holeJson(dateiUrl(EINSTELLUNGEN))); }

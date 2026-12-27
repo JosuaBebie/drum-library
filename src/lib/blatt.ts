@@ -52,7 +52,7 @@ export function blaetter(beat: Beat, wahl: Einstellungen = STANDARD): Blatt[] {
   notiz.forEach((text, i) => kopf.push({ text, x: RAND, y: 130 + i * 12, groesse: 9, schrift: 'normal', anker: 'links' }));
 
   // Vier 4/4-Takte füllen die Seite. Macht ein langer Takt alle Zeilen schmaler, wird dafür alles etwas grösser.
-  const zeilen = notenbild(beat);
+  const zeilen = notenbild(beat, { taktzahlen: true });
   const punkte = INNEN / Math.max(ZEILENBREITE / 1.3, ...zeilen.map((z) => z.breite));
   const seiten: Blatt[] = [{ punkte, zeilen: [], texte: kopf, tempo: { x: RAND, y: 112, punkte: 3.6 } }];
   let y = 122 + (notiz.length ? notiz.length * 12 + 4 : 0);

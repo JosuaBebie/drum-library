@@ -15,6 +15,7 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Schalter für Triole und Punkt. |
 | Editor | Hover und Klick | Hovern zeigt eine Vorschau, ein Klick setzt die Note, ein weiterer Klick wechselt das Instrument auf derselben Linie. |
 | Editor | Akzente | Rechtsklick auf eine Note: `^` für laut, `( )` für leise, dann wieder ohne. |
+| Editor | Flam | Maus auf eine Note und F drücken: kleine durchgestrichene Vorschlagsnote davor. Nochmals F entfernt sie. Geht auch für eine Auswahl. |
 | Editor | Auswahl | Mit der Maus über Noten ziehen, mit der Löschtaste entfernen. |
 | Editor | Kopieren | Auswahl mit ⌘C kopieren, auf eine Stelle zeigen, mit ⌘V einfügen, auch in einem anderen Beat. |
 | Editor | Taktart pro Takt | Jeder Takt hat seine eigene Taktart, auf Wunsch für alle übernehmen. |
@@ -25,9 +26,10 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Songs | Angaben | Titel, Interpret und Tempo sind Pflicht, Drummer und Transcriber freiwillig. |
 | Songs | Blätter | In der Bibliothek erscheinen Songs als kleine A4-Seiten, ein Klick zeigt sie gross. |
 | Editor | Automatisch speichern | Kurz nach jeder Änderung, ohne Knopf. |
-| Songs | Export | A4-PDF mit Titelkopf, Tempo und Seitenzahl. Es enthält auch die Noten selbst und lässt sich darum ohne Verlust wieder importieren. |
+| Songs | Export | A4-PDF mit Titelkopf, Tempo und Seitenzahl. Über jeder Zeile steht die Nummer ihres ersten Takts. Es enthält auch die Noten selbst und lässt sich darum ohne Verlust wieder importieren. |
 | Key | Notation Key als Grid | Linie, Notenkopf, Zeichen und Stimme pro Instrument, erweiterbar. |
 | Key | Kopie pro Beat | Alte Beats ändern sich nie von selbst. Ein Hinweis erscheint bei Abweichung, „Haupt-Key übernehmen“ mit einem Klick. |
 | Einstellungen | Dark Mode | Hell, Dunkel oder wie das Gerät. Takte und Blätter bleiben weiss. |
 | Einstellungen | Schrift | Acht Schriften für Titel und Interpret, getrennt wählbar, gleich in Vorschau und PDF. |
+| Einstellungen | Tastenkürzel | Alle Kürzel des Editors ändern oder zurücksetzen. Doppelte und vom Browser belegte werden abgelehnt. |
 | Veröffentlichen | GitHub Pages | Ansehen überall, schreiben lokal am Mac, ein Push veröffentlicht. |

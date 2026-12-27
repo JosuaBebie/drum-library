@@ -2,6 +2,7 @@
   import { GLYPHEN } from '../lib/glyphen.ts';
   import { KOEPFE, LINIE_MAX, schreibeKey, ZEICHEN, type Instrument, type Kopf } from '../lib/modell.ts';
   import { kopfGlyph } from '../lib/notenbild.ts';
+  import { aktionVon } from '../lib/tasten.ts';
   import { api, ladeHauptKey, melde, tue, zustand } from './zustand.svelte.ts';
 
   const LINIEN = Array.from({ length: 2 * LINIE_MAX + 1 }, (_, i) => LINIE_MAX - i);
@@ -35,7 +36,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); void speichern(); } }} />
+<svelte:window onkeydown={(e) => { if (aktionVon(e, zustand.tasten) === 'speichern' && (e.metaKey || e.ctrlKey || !(e.target instanceof HTMLInputElement))) { e.preventDefault(); void speichern(); } }} />
 <svelte:head><title>Notation Key</title></svelte:head>
 
 {#snippet notenlinien(linie: number | null, inhalt?: Instrument)}

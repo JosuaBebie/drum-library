@@ -9,7 +9,7 @@
 
 {#each elemente as el}
   {#if el.art === 'glyph'}
-    <path d={GLYPHEN[el.glyph].pfad} transform="translate({el.x * E} {el.y * E})" class={klasse(el)} />
+    <path d={GLYPHEN[el.glyph].pfad} transform="translate({el.x * E} {el.y * E}){el.skala ? ` scale(${el.skala})` : ''}" class={klasse(el)} />
   {:else if el.art === 'linie'}
     <line x1={el.x1 * E} y1={el.y1 * E} x2={el.x2 * E} y2={el.y2 * E} stroke-width={el.dicke * E} class={klasse(el)} />
   {:else if el.art === 'flaeche'}

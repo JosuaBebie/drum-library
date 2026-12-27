@@ -63,7 +63,7 @@ export async function songPdf(beat: Beat, schriften: Schriften, wahl: Einstellun
     // Glyphen und Striche rechnen in Zehnteln eines Zwischenraums.
     const scale = punkte / 10;
     switch (el.art) {
-      case 'glyph': return seite.drawSvgPath(GLYPHEN[el.glyph].pfad, { x: X(el.x), y: Y(el.y), scale, color: TINTE });
+      case 'glyph': return seite.drawSvgPath(GLYPHEN[el.glyph].pfad, { x: X(el.x), y: Y(el.y), scale: scale * (el.skala ?? 1), color: TINTE });
       case 'strich': return seite.drawSvgPath(el.pfad, { x: X(el.x), y: Y(el.y), scale, borderColor: TINTE, borderWidth: el.dicke * 10 });
       case 'linie': return seite.drawLine({ start: { x: X(el.x1), y: Y(el.y1) }, end: { x: X(el.x2), y: Y(el.y2) }, thickness: el.dicke * punkte, color: TINTE, lineCap: LineCapStyle.Butt });
       case 'flaeche': return seite.drawRectangle({ x: X(el.x), y: Y(el.y + el.h), width: el.b * punkte, height: el.h * punkte, color: TINTE });

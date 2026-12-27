@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SCHRIFT_IDS, SCHRIFTEN, type SchriftId } from '../lib/schriften.ts';
-  import { LOKAL, setzeSchriften, zustand } from './zustand.svelte.ts';
+  import { AKTION_IDS, AKTIONEN, einwand, kuerzelVon, STANDARDTASTEN, type Aktion } from '../lib/tasten.ts';
+  import { BEFEHL, LOKAL, setzeSchriften, setzeTasten, taste, zustand } from './zustand.svelte.ts';
   import { leseThema, setzeThema, THEMEN, type Thema } from './thema.ts';
 
   let thema = $state(leseThema());
@@ -10,7 +11,36 @@
     const s = SCHRIFTEN[id];
     return `font-family: '${s.familie}'; font-weight: ${s[teil]}; font-size: ${px * s.mass}px`;
   };
+
+  /** Für diese Aktion wird gerade auf eine neue Taste gewartet. */
+  let wartet = $state<Aktion | null>(null);
+  let grund = $state('');
+  function merke(aktion: Aktion, kuerzel: string) {
+    grund = einwand(kuerzel, aktion, zustand.tasten);
+    if (grund) return;
+    setzeTasten({ ...zustand.tasten, [aktion]: kuerzel });
+    wartet = null;
+  }
+  function druck(e: KeyboardEvent) {
+    if (!wartet || e.key === 'Tab') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const kuerzel = kuerzelVon(e);
+    if (!kuerzel || e.repeat) return;
+    // Esc bricht ab, ausser dort, wo es selbst das Kürzel ist.
+    if (kuerzel === 'escape' && STANDARDTASTEN[wartet] !== 'escape') { wartet = null; grund = ''; return; }
+    merke(wartet, kuerzel);
+  }
+  const FEST = [
+    ['Klick', 'Note setzen, auf einer Note das Instrument wechseln'],
+    ['Rechtsklick', 'Akzent wechseln, auf einem Wiederholungszeichen löschen'],
+    ['Alt-Klick', 'Note löschen'],
+    ['Ziehen', 'Mehrere Noten auswählen'],
+    [`${BEFEHL} halten`, 'Vorschau des Kopierten, ein Klick fügt es ein'],
+  ];
 </script>
+
+<svelte:window onkeydowncapture={druck} />
 
 <svelte:head><title>Einstellungen</title></svelte:head>
 <h1>Einstellungen</h1>
@@ -47,6 +77,27 @@
       </tbody>
     </table>
   </section>
+
+  <section>
+    <h2>Tastenkürzel im Editor</h2>
+    <p>Klick auf ein Kürzel und drück dann die neue Taste. Gilt nur für dieses Gerät.</p>
+    <table class="tasten">
+      <tbody>
+        {#each AKTION_IDS as a (a)}
+          <tr>
+            <th scope="row">{AKTIONEN[a].name}{#if AKTIONEN[a].wo}<small>{AKTIONEN[a].wo}</small>{/if}{#if wartet === a && grund}<small class="grund" role="alert">{grund}</small>{/if}</th>
+            <td class="zurueck">{#if zustand.tasten[a] !== STANDARDTASTEN[a]}<button class="leise" onclick={() => { wartet = a; merke(a, STANDARDTASTEN[a]); }}>Zurücksetzen</button>{/if}</td>
+            <td><button class={{ kuerzel: true, wartet: wartet === a }} aria-label="{AKTIONEN[a].name}: {taste(a)}, ändern"
+              onclick={(e) => { e.currentTarget.focus(); wartet = wartet === a ? null : a; grund = ''; }} onblur={() => { if (wartet === a) { wartet = null; grund = ''; } }}>{wartet === a ? 'Taste drücken' : taste(a)}</button></td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <h3>Mit der Maus, nicht änderbar</h3>
+    <table class="tasten">
+      <tbody>{#each FEST as [was, wozu] (was)}<tr><th scope="row">{wozu}</th><td class="maus">{was}</td></tr>{/each}</tbody>
+    </table>
+  </section>
 {/if}
 
 <style>
@@ -64,4 +115,12 @@
   tbody th { height: 2.9rem; line-height: 1.1; }
   td { padding: 0; }
   td label { display: grid; place-items: center; height: 2.9rem; cursor: pointer; }
+  h3 { margin-top: 1.6rem; font-size: 1rem; }
+  .tasten tbody th { height: 2.9rem; padding: 0.35rem 0; line-height: 1.3; }
+  .tasten td { width: 1%; padding-left: 0.8rem; text-align: right; white-space: nowrap; }
+  small { display: block; color: var(--grau); font-size: 0.88rem; }
+  .grund { color: var(--fehler); }
+  .kuerzel { min-width: 4.4rem; font-weight: 600; }
+  .wartet { border-color: var(--position); font-weight: 400; }
+  .maus { color: var(--grau); }
 </style>

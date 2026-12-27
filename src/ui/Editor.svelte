@@ -5,13 +5,14 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
-  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, naechstesInstrument, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
+  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, naechstesInstrument, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
   import { angabeBei, schreibeBeat, SPRUENGE, TEMPO, wiederholungBei, ZIELE, type Beat, type Key, type Sprung, type Taktangabe } from '../lib/modell.ts';
   import { wiederholungsstrich, zielzeichen, type Element } from '../lib/notenbild.ts';
   import { anzeigename, elternpfad } from '../lib/pfade.ts';
   import { einrasten, rasterSchritt, ziel, type Raster } from '../lib/raster.ts';
+  import { aktionVon, type Aktion } from '../lib/tasten.ts';
   import { gleicheTaktart, GRUNDWERTE, type Taktart } from '../lib/zeit.ts';
   import { benenneBeatUm } from './aktionen.ts';
   import KeyVergleich from './KeyVergleich.svelte';
@@ -19,7 +20,7 @@
   import { exportiere } from './export.ts';
   import Symbol from './Symbol.svelte';
   import Zeichnung from './Zeichnung.svelte';
-  import { api, ersetzeAdresse, ladeBaum, ladeBeat, ladeHauptKey, link, melde, merkePruefen, pruefListe, zustand } from './zustand.svelte.ts';
+  import { api, BEFEHL, ersetzeAdresse, ladeBaum, ladeBeat, ladeHauptKey, link, melde, merkePruefen, pruefListe, taste, zustand } from './zustand.svelte.ts';
 
   let { pfad }: { pfad: string } = $props();
 
@@ -121,14 +122,14 @@
   const wiederholungHier = $derived(beat && ort ? wiederholungBei(beat, ort.takt) : undefined);
 
   const hinweis = $derived.by(() => {
-    if (fuegtEin) return typeof einfuegung === 'string' ? einfuegung : `⌘V oder Klick: ${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} einfügen`;
-    if (anzahl) return `${anzahl} ausgewählt. ⌘C kopiert, ⌘V fügt bei der Maus ein (⌘ halten zeigt die Vorschau), die Löschtaste entfernt, Esc hebt die Auswahl auf.`;
+    if (fuegtEin) return typeof einfuegung === 'string' ? einfuegung : `${taste('einfuegen')} oder Klick: ${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} einfügen`;
+    if (anzahl) return `${anzahl} ausgewählt. ${taste('kopieren')} kopiert, ${taste('einfuegen')} fügt bei der Maus ein (${BEFEHL} halten zeigt die Vorschau), ${taste('loeschen')} entfernt, ${taste('flam')} macht Flams, ${taste('aufheben')} hebt die Auswahl auf.`;
     if (wiederholungHier) return 'Wiederholung. Rechtsklick löscht sie.';
     if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick setzt einen Akzent. Ziehen wählt mehrere aus.';
     if ('neu' in getroffen) return `Klick: ${instrumentVon(beat.key, getroffen.neu.instrument)!.name} setzen`;
     const n = naechstesInstrument(beat, getroffen.treffer);
     const akzent = { laut: '^ für laut', leise: '( ) für leise' }[naechsterAkzent(beat, getroffen.treffer)!] ?? 'ohne Akzent';
-    return `${instrumentVon(beat.key, getroffen.treffer.instrument)!.name}. Klick: ${n ? `zu ${n.name} wechseln` : 'löschen'}. Rechtsklick: ${akzent}. Alt-Klick: löschen`;
+    return `${instrumentVon(beat.key, getroffen.treffer.instrument)!.name}. Klick: ${n ? `zu ${n.name} wechseln` : 'löschen'}. Rechtsklick: ${akzent}. ${taste('flam')}: ${getroffen.treffer.flam ? 'kein Flam' : 'Flam'}. Alt-Klick: löschen`;
   });
 
   // Beim Tippen soll ⌘Z das ganze Wort zurücknehmen, nicht jeden Buchstaben.
@@ -141,7 +142,7 @@
     vor = [];
     beat = neu;
     auswahl = NICHTS;
-    if (weg > 1) melde(`${weg} Noten entfernt. ⌘Z holt sie zurück.`);
+    if (weg > 1) melde(`${weg} Noten entfernt. ${taste('rueckgaengig')} holt sie zurück.`);
   }
   function rueckgaengig() {
     if (!beat || !zurueck.length) return;
@@ -184,7 +185,7 @@
     if (!beat) return;
     if (!auswahl.noten.length) return melde('Wiederholungszeichen lassen sich nicht kopieren, nimm dafür die Knöpfe', true);
     kopie = kopiere(beat, auswahl.noten);
-    melde(`${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} kopiert${auswahl.wiederholungen.length ? ', ohne Wiederholungszeichen' : ''}. ⌘V fügt sie bei der Maus ein.`);
+    melde(`${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} kopiert${auswahl.wiederholungen.length ? ', ohne Wiederholungszeichen' : ''}. ${taste('einfuegen')} fügt sie bei der Maus ein.`);
   }
   function einfuegen() {
     if (!beat || !kopie.length) return;
@@ -270,21 +271,37 @@
 
   // Auch bei jeder Mausbewegung, falls das Drücken oder Loslassen in einem anderen Fenster geschah.
   function merkeBefehl(e: KeyboardEvent | PointerEvent) { befehl = e.metaKey || e.ctrlKey; }
-  function taste(e: KeyboardEvent) {
+  function flam() {
+    if (!beat) return;
+    const behalten = auswahl;
+    if (anzahl) { aendere(wechsleFlam(beat, auswahl.noten)); auswahl = behalten; }
+    else if (treffer) aendere(wechsleFlam(beat, [treffer]));
+  }
+  function druck(e: KeyboardEvent) {
     merkeBefehl(e);
     if (vergleich) return;
-    const imFeld = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
-    if (anzahl && !imFeld) {
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return loescheAuswahl(); }
-      if (e.key === 'Escape') { auswahl = NICHTS; return; }
-    }
-    if (!(e.metaKey || e.ctrlKey)) return;
-    const k = e.key.toLowerCase();
-    if (k === 'c' && anzahl && !imFeld) { e.preventDefault(); kopiereAuswahl(); }
-    if (k === 'v' && !imFeld) { e.preventDefault(); einfuegen(); }
-    if (k === 's') { e.preventDefault(); void speichern(); }
-    // In Textfeldern gehört ⌘Z dem Textfeld.
-    if (k === 'z' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); if (e.shiftKey) wiederherstellen(); else rueckgaengig(); }
+    const aktion = aktionVon(e, zustand.tasten);
+    if (!aktion) return;
+    const mitBefehl = e.metaKey || e.ctrlKey;
+    const imText = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox';
+    const imFeld = imText || e.target instanceof HTMLSelectElement;
+    // Ohne ⌘ gehört die Taste dem Feld. Nach der Wahl in einer Liste zeigt die Maus aber wieder auf Noten.
+    if (!mitBefehl && (imText || (imFeld && !treffer))) return;
+    const tun: Record<Aktion, (() => void) | false> = {
+      flam: !imText && (!!treffer || auswahl.noten.length > 0) && (() => { if (!e.repeat) flam(); }),
+      loeschen: !imFeld && anzahl > 0 && loescheAuswahl,
+      aufheben: !imFeld && anzahl > 0 && (() => { auswahl = NICHTS; }),
+      kopieren: !imFeld && anzahl > 0 && kopiereAuswahl,
+      einfuegen: !imFeld && einfuegen,
+      speichern: () => void speichern(),
+      // In Textfeldern gehört ⌘Z dem Textfeld.
+      rueckgaengig: !imText && rueckgaengig,
+      wiederherstellen: !imText && wiederherstellen,
+    };
+    const los = tun[aktion];
+    if (!los) return;
+    e.preventDefault();
+    los();
   }
 
   const artMoeglich = (art: Raster['art'], wert: number) => art === 'gerade' || (wert < 192 && !(art === 'punkt' && wert === 6));
@@ -292,7 +309,7 @@
   function schalte(art: 'punkt' | 'triole') { raster = { ...raster, art: raster.art === art ? 'gerade' : art }; }
 </script>
 
-<svelte:window onkeydown={taste} onkeyup={merkeBefehl} onpointermove={merkeBefehl} onblur={() => (befehl = false)} />
+<svelte:window onkeydown={druck} onkeyup={merkeBefehl} onpointermove={merkeBefehl} onblur={() => (befehl = false)} />
 <svelte:head><title>{titel || anzeigename(pfad.split('/').at(-1)!)}</title></svelte:head>
 
 <a class="leise zurueck" href={link('ordner', elternpfad(pfad))}>Zurück zu {elternpfad(pfad).split('/').at(-1) || 'Alle Kapitel'}</a>
@@ -324,8 +341,8 @@
           title="Über den ausgewählten Noten steht dann dauerhaft 1 e + a">Zählzeiten {mitZahl(beat, auswahl.noten) ? 'ausblenden' : 'einblenden'}</button>
       </div>
       <div class="gruppe">
-        <button onclick={rueckgaengig} disabled={!zurueck.length} title="⌘Z">Rückgängig</button>
-        <button onclick={wiederherstellen} disabled={!vor.length} title="⇧⌘Z">Wiederherstellen</button>
+        <button onclick={rueckgaengig} disabled={!zurueck.length} title={taste('rueckgaengig')}>Rückgängig</button>
+        <button onclick={wiederherstellen} disabled={!vor.length} title={taste('wiederherstellen')}>Wiederherstellen</button>
       </div>
       <div class="umbruch"></div>
       <div class="gruppe">

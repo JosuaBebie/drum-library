@@ -201,7 +201,7 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 
 Songs lassen sich als PDF herunterladen, auch auf der Webseite. Seite 1: Titel gross in der Mitte, darunter der
 Interpret, links «Viertelnote = Tempo», rechts Drummer und Transcriber (nur wenn angegeben). Unten steht «1/4».
-Die Notiz zum Song steht unter dem Tempo. 4 Takte füllen die Seitenbreite.
+Die Notiz zum Song steht unter dem Tempo. Über dem Schlüssel jeder Zeile steht dünn die Nummer ihres ersten Takts. 4 Takte füllen die Seitenbreite.
 In der Bibliothek zeigt ein Song diese Blätter klein nebeneinander, ein Klick zeigt sie gross. `src/lib/blatt.ts` verteilt
 den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Die Schrift für Titel und Interpret steht in den Einstellungen. Alles ist als Form gezeichnet,
 auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
@@ -214,6 +214,9 @@ Im PDF liegt der Song zusätzlich als Anhang `drum-notebook.beat.json`.
 - **Schrift für Titel und Interpret:** acht freie Schriften (`src/lib/schriften.ts`), getrennt wählbar, für alle Songs.
   Die Wahl liegt in `library/einstellungen.json`, damit die Webseite dieselbe zeigt. Schriften vom Gerät gibt es bewusst nicht:
   Der Browser gibt die Schriftdatei meist nicht her, das PDF braucht sie aber, und auf anderen Geräten fehlt die Schrift.
+
+- **Tastenkürzel:** `src/lib/tasten.ts` kennt alle Aktionen mit ihrem Standard. Geänderte liegen im localStorage, gelten also pro
+  Gerät. ⌘ und Ctrl zählen gleich. Mausaktionen und das Halten von ⌘ sind fest.
 
 ## PDF-Import
 
@@ -253,6 +256,10 @@ Noten sind nicht vorgesehen. Eine Garantie für fehlerfreies Lesen gibt es nicht
   Snare → Rimshot → Cross Stick. Nach dem letzten wird die Note gelöscht.
 - **Rechtsklick auf eine Note:** Setzt einen Akzent: `^` für laut, dann `( )` für leise, dann wieder ohne.
 - **Alt-Klick:** Löscht die Note sofort.
+- **Flam:** F macht aus der Note unter der Maus (oder aus der Auswahl) einen Flam, nochmals F entfernt ihn. In der Datei steht
+  `flam: true` bei der Note. Gezeichnet wird eine kleine Achtel mit Strich durch den Hals, links von der Hauptnote, mit demselben
+  Kopf und auf derselben Linie. Der Bindebogen fehlt mit Absicht, in Schlagzeugnoten ist er nicht nötig. Die Abstände der
+  Schläge bleiben gleich, nur nach einem Wiederholungszeichen bekommt der Flam zusätzlich Platz.
 - **Rückgängig/Wiederherstellen:** ⌘Z / ⇧⌘Z.
 - **Auswahl:** Ziehen mit der linken Maustaste wählt Noten und Wiederholungen aus, die Löschtaste entfernt sie, Esc
   oder ein Klick hebt die Auswahl auf.

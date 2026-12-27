@@ -44,6 +44,8 @@ export interface Note {
   lang?: number;
   /** laut = ^ über dem Balken, leise = Klammern um den Kopf (Ghost Note). */
   akzent?: Akzent;
+  /** Kleine durchgestrichene Vorschlagsnote davor, auf derselben Trommel. */
+  flam?: true;
   /** Über diesem Schlag steht dauerhaft seine Zählzahl. */
   zahl?: true;
 }
@@ -205,7 +207,7 @@ export function leseBeat(daten: unknown): Beat {
     // Ältere Dateien haben bei jeder Note eine dauer. Was in eine Zählzeit passt, ergibt sich heute aus den Regeln.
     const lang = r.dauer === undefined ? undefined : wunschLaenge(ausBruch(text(r.dauer, `${hier}, dauer`)), taktarten[note.takt - 1]);
     const akzent = r.akzent === undefined ? undefined : eines(r.akzent, `${hier}, akzent`, AKZENTE);
-    return { ...note, ...(lang ? { lang } : {}), ...(akzent ? { akzent } : {}), ...(r.zahl === true ? { zahl: true } : {}) };
+    return { ...note, ...(lang ? { lang } : {}), ...(akzent ? { akzent } : {}), ...(r.flam === true ? { flam: true } : {}), ...(r.zahl === true ? { zahl: true } : {}) };
   });
   const angaben = leseAngaben(roh.angaben ?? [], takte);
   const song = roh.song === undefined ? {} : { song: leseSong(roh.song) };
@@ -223,7 +225,7 @@ export function schreibeKey(key: Key, einzug = ''): string {
 export function schreibeBeat(b: Beat): string {
   const noten = [...b.noten]
     .sort((x, y) => x.takt - y.takt || x.start - y.start)
-    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.zahl ? { zahl: true } : {}) }));
+    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.flam ? { flam: true } : {}), ...(n.zahl ? { zahl: true } : {}) }));
   const angaben = [...b.angaben].sort((x, y) => x.takt - y.takt);
   const gleich = b.taktarten.every((t) => gleicheTaktart(t, b.taktarten[0]));
   return `{

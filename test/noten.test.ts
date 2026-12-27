@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, ordne, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, ordne, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
 import { geometrie, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
 import { einrasten, ziel, type Raster } from '../src/lib/raster.ts';
 import { schreibe } from '../src/lib/schreibregeln.ts';
+import { aktionVon, anzeige, einwand, kuerzelVon, leseTasten, STANDARDTASTEN } from '../src/lib/tasten.ts';
 import { alsBruch, ausBruch, kuerze, wunschLaenge, zaehlung, type Taktart } from '../src/lib/zeit.ts';
 
 const key = leseKey(JSON.parse(readFileSync('library/key.json', 'utf8')));
@@ -568,4 +569,63 @@ it('die 3 einer Triole steht in der Mitte ihres Balkens', () => {
     const drei = el.find((e) => e.teil === 'triole') as Element & { art: 'glyph' };
     expect(drei.x + 0.63).toBeCloseTo(b.x + b.b / 2, 5);
   }
+});
+
+describe('Flam', () => {
+  const b = beat([N('hihat', '0', '1/8'), N('snare', '0', '1/8'), N('snare', '1/16', '1/16'), N('kick', '1/2')]);
+  const kleine = (x: Beat) => elemente(x).filter((e) => e.art === 'glyph' && e.skala);
+  it('schaltet ein und wieder aus, bei gemischter Auswahl zuerst alle ein', () => {
+    const eins = wechsleFlam(b, [b.noten[1]]);
+    expect(eins.noten.map((n) => !!n.flam)).toEqual([false, true, false, false]);
+    const alle = wechsleFlam(eins, b.noten);
+    expect(alle.noten.every((n) => n.flam)).toBe(true);
+    expect(wechsleFlam(alle, b.noten)).toEqual(b);
+  });
+  it('überlebt Schreiben, Lesen, Kopieren und den Wechsel des Instruments', () => {
+    const f = wechsleFlam(b, [b.noten[1]]);
+    expect(leseBeat(JSON.parse(schreibeBeat(f)))).toEqual(f);
+    expect(kopiere(f, [f.noten[1]])[0].flam).toBe(true);
+    const neu = fuegeEin(beat([]), kopiere(f, [f.noten[1]]), 1, 48);
+    expect(typeof neu !== 'string' && neu.noten[0].flam).toBe(true);
+    expect(wechsleNote(f, f.noten[1]).noten.filter((n) => n.start === 0).some((n) => n.flam)).toBe(true);
+  });
+  it('steht links von der Note, auf ihrer Linie, und verschiebt nichts anderes', () => {
+    const f = wechsleFlam(b, [b.noten[1], b.noten[3]]);
+    const [vorschlag] = kleine(f);
+    const kopf = elemente(f).find((e) => e.art === 'glyph' && !e.skala && e.note?.instrument === 'snare' && e.note.start === 0)!;
+    expect('y' in vorschlag && 'y' in kopf && vorschlag.y === kopf.y && vorschlag.x < kopf.x - 0.7).toBe(true);
+    expect(kleine(f)).toHaveLength(4); // je ein Kopf und ein Fähnchen
+    expect(geometrie(f)).toEqual(geometrie(b));
+  });
+  it('bekommt nach einem Wiederholungszeichen eigenen Platz', () => {
+    const f = { ...wechsleFlam(b, [b.noten[1]]), angaben: [{ takt: 1, anfang: true as const }] };
+    const x = Math.min(...kleine(f).map((e) => ('x' in e ? e.x : 0)));
+    expect(x).toBeGreaterThan(geometrie(f).takte[0].links + 1.06);
+  });
+});
+
+describe('Tastenkürzel', () => {
+  const druck = (key: string, m: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey', boolean>> = {}) => ({ key, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...m });
+  it('erkennt die Standardkürzel, ⌘ und Ctrl gleich', () => {
+    expect(aktionVon(druck('f'), STANDARDTASTEN)).toBe('flam');
+    expect(aktionVon(druck('f', { metaKey: true }), STANDARDTASTEN)).toBeUndefined();
+    expect(aktionVon(druck('z', { ctrlKey: true }), STANDARDTASTEN)).toBe('rueckgaengig');
+    expect(aktionVon(druck('Z', { metaKey: true, shiftKey: true }), STANDARDTASTEN)).toBe('wiederherstellen');
+    expect(aktionVon(druck('Delete'), STANDARDTASTEN)).toBe('loeschen');
+    expect(kuerzelVon(druck('Meta', { metaKey: true }))).toBeNull();
+    expect(kuerzelVon(druck('?', { shiftKey: true }))).toBe('?');
+    expect(anzeige('befehl+shift+z')).toBe('⇧⌘Z');
+  });
+  it('lehnt doppelte und vom Browser belegte ab', () => {
+    expect(einwand('befehl+c', 'flam', STANDARDTASTEN)).toMatch(/Auswahl kopieren/);
+    expect(einwand('befehl+w', 'flam', STANDARDTASTEN)).toMatch(/Browser/);
+    expect(einwand('enter', 'flam', STANDARDTASTEN)).toMatch(/Browser/);
+    expect(einwand('g', 'flam', STANDARDTASTEN)).toBe('');
+    expect(Object.entries(STANDARDTASTEN).filter(([a, k]) => einwand(k, a as 'flam', STANDARDTASTEN))).toEqual([]);
+  });
+  it('liest Gemerktes und verwirft Kaputtes', () => {
+    expect(leseTasten({ flam: 'g' })).toEqual({ ...STANDARDTASTEN, flam: 'g' });
+    expect(leseTasten({ flam: 'befehl+c' })).toEqual(STANDARDTASTEN);
+    expect(leseTasten(null)).toEqual(STANDARDTASTEN);
+  });
 });
