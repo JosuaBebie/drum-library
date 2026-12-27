@@ -28,7 +28,7 @@
   .ring { fill: none; stroke-width: 1.4; }
   text { fill: currentColor; stroke: none; pointer-events: none; }
   .treffer { color: var(--position); }
-  .markiert { color: var(--kopf); }
+  .markiert { color: var(--rot); }
   .blass { color: var(--grau); opacity: 0.75; }
   .hier { color: var(--position); opacity: 1; font-weight: 700; }
   path.treffer, path.markiert { fill: currentColor; }

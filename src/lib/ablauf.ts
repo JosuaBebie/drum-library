@@ -41,3 +41,14 @@ export function taktnummern(beat: Beat): number[] {
   nummern.forEach((n, i) => { if (!n) nummern[i] = (nummern[i - 1] ?? 0) + 1; });
   return nummern;
 }
+
+/** Fasst Takte zu Bereichen zusammen, beschriftet mit ihren Nummern: 1, 2, 3 und 7 werden zu «1–3» und «7». */
+export function taktbereiche(beat: Beat, takte: number[]): { takt: number; text: string }[] {
+  const nummern = taktnummern(beat);
+  const bereiche: [number, number][] = [];
+  for (const t of [...new Set(takte)].sort((a, b) => a - b)) {
+    if (bereiche.at(-1)?.[1] === t - 1) bereiche.at(-1)![1] = t;
+    else bereiche.push([t, t]);
+  }
+  return bereiche.map(([von, bis]) => ({ takt: von, text: von === bis ? `${nummern[von - 1]}` : `${nummern[von - 1]}–${nummern[bis - 1]}` }));
+}

@@ -13,13 +13,18 @@
   import { geometrie, MASS, notenbild, ZEILENBREITE, type Element, type Zeile } from '../lib/notenbild.ts';
   import Zeichnung from './Zeichnung.svelte';
 
-  let { beat, fest = false, proZeile, geist = null, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, onauswahl, ontakt, leiste }: {
+  let { beat: vorhanden, fest = false, proZeile, geist = null, einfuegung = null, taktzahlen = false, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, onauswahl, ontakt, leiste }: {
     beat: Beat;
     fest?: boolean;
     proZeile?: number;
     /** Vorschau: der Beat, wie er danach wäre, und die Noten, die neu dazukämen. */
     geist?: { beat: Beat; noten: Note[] } | null;
+    /** Vorschau beim Einfügen: Der ganze Beat, wie er danach aussieht, ersetzt das Notenbild. Die neuen Noten sind blau. */
+    einfuegung?: { beat: Beat; noten: Note[] } | null;
+    /** Nummer des ersten Takts über jeder Zeile. */
+    taktzahlen?: boolean;
     treffer?: Note | null;
+    /** Instrumente, deren Noten rot sind. */
     markiert?: Set<string>;
     auswahl?: Auswahl;
     /** Der Takt, für den Taktart und Wiederholung gelten. */
@@ -36,7 +41,8 @@
     leiste?: Snippet;
   } = $props();
 
-  const zeilen = $derived(notenbild(beat, { fest, proZeile, schritt }));
+  const beat = $derived(einfuegung?.beat ?? vorhanden);
+  const zeilen = $derived(notenbild(beat, { fest, proZeile, schritt, taktzahlen }));
   const geister = $derived(geist ? notenbild(geist.beat, { fest, proZeile, nur: geist.noten }) : []);
   // Im Editor wird auf die vorhandenen Takte zugeschnitten und vergrössert, damit sich die Linien gut treffen lassen.
   const breite = $derived(Math.max(...zeilen.map((z) => z.breite)));
@@ -65,7 +71,8 @@
   function ortVon(e: MouseEvent, z: Zeile): Ort | null {
     const { x, y } = punktIn(e.currentTarget as SVGSVGElement, e.clientX, e.clientY);
     const takt = takte(z).find((t) => x >= geo.takte[t - 1].links && x < geo.takte[t - 1].rechts);
-    if (!takt) return null;
+    // Die Vorschau beim Einfügen kann Takte zeigen, die es noch nicht gibt.
+    if (!takt || takt > vorhanden.takte) return null;
     return { takt, ticks: (x - geo.takte[takt - 1].null - MASS.kopfbreite / 2) / geo.takte[takt - 1].proTick, linie: -y * 2 };
   }
 
@@ -127,12 +134,13 @@
   const klasse = (el: Element) => {
     if (el.art === 'text' && el.ort) {
       const { takt: t, start } = el.ort;
-      return geist?.noten.some((n) => n.takt === t && n.start === start) ? 'hier' : el.blass ? 'blass' : undefined;
+      return (einfuegung ?? geist)?.noten.some((n) => n.takt === t && n.start === start) ? 'hier' : el.blass ? 'blass' : undefined;
     }
-    if (el.wiederholung) return auswahl?.wiederholungen.some((w) => w.takt === el.wiederholung!.takt) ? 'treffer' : undefined;
+    if (el.wiederholung) return !einfuegung && auswahl?.wiederholungen.some((w) => w.takt === el.wiederholung!.takt) ? 'treffer' : undefined;
     if (!el.note) return undefined;
     if (treffer && selbe(treffer, el.note)) return 'treffer';
-    if (auswahl?.noten.some((n) => selbe(n, el.note!))) return 'treffer';
+    // In der Vorschau ist nur das Neue blau, nicht auch noch die kopierte Auswahl.
+    if ((einfuegung ?? auswahl)?.noten.some((n) => selbe(n, el.note!))) return 'treffer';
     return markiert?.has(el.note.instrument) ? 'markiert' : undefined;
   };
 </script>
@@ -159,6 +167,7 @@
       <svg
         viewBox="0 {(z.oben - oben) * E} {breite * E} {(z.unten - z.oben + oben) * E}"
         class={{ zeile: true, bedienbar: !!onort }}
+        data-takt={z.ersterTakt}
         onpointerdown={onauswahl && druecke}
         onpointermove={onort && ((e) => { if (!rahmen) onort(ortVon(e, z)); })}
         onpointerleave={onort && (() => onort(null))}

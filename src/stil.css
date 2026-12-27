@@ -10,6 +10,8 @@
   --position: #2e69c8;
   --kopf: #b9561f;
   --fehler: #9d2317;
+  /* Rote Noten: kräftiger als --fehler, damit auch ein einzelner Kopf auffällt. */
+  --rot: #d11a1a;
   /* Petrol als Schrift, Rand und Häkchen; --lack ist die Fläche mit weisser Schrift darauf. */
   --akzent: #123f45;
   color-scheme: light;

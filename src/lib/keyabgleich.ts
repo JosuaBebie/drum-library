@@ -26,12 +26,38 @@ export function weichtAb(beat: Beat, haupt: Key): boolean {
     || beat.key.instrumente.some((i) => !neu.has(i.id) || !gleich(i, neu.get(i.id)!));
 }
 
-/** Benutzte Instrumente, deren Noten nach der Übernahme anders aussehen. */
-export function sichtbarGeaendert(beat: Beat, haupt: Key): Set<string> {
-  const neu = new Map(haupt.instrumente.map((i) => [i.id, i]));
-  const fehlt = new Set(verwaist(beat, haupt).map((i) => i.id));
-  const benutzt = new Set(beat.noten.map((n) => n.instrument));
-  return new Set(beat.key.instrumente
-    .filter((i) => benutzt.has(i.id) && !fehlt.has(i.id) && !gleich({ ...i, name: '' }, { ...neu.get(i.id)!, name: '' }))
-    .map((i) => i.id));
+export interface Keyaenderung {
+  id: string;
+  name: string;
+  was: ((typeof FELDER)[number] | 'neu' | 'weg')[];
+  noten: number;
+  takte: number[];
+  /** Sehen Noten in diesem Beat danach anders aus? */
+  sichtbar: boolean;
+}
+
+/** Alles, was sich mit «Haupt-Key übernehmen» ändert, auch bei Instrumenten, die dieser Beat nicht benutzt. */
+export function keyaenderungen(beat: Beat, haupt: Key): Keyaenderung[] {
+  const alt = new Map(beat.key.instrumente.map((i) => [i.id, i]));
+  const neu = new Map(uebernehmeKey(beat, haupt).key.instrumente.map((i) => [i.id, i]));
+  return [...new Set([...alt.keys(), ...neu.keys()])].flatMap((id) => {
+    const [a, n] = [alt.get(id), neu.get(id)];
+    const was: Keyaenderung['was'] = !a ? ['neu'] : !n ? ['weg'] : FELDER.filter((f) => a[f] !== n[f]);
+    if (!was.length) return [];
+    const noten = beat.noten.filter((x) => x.instrument === id);
+    return [{ id, name: (n ?? a)!.name, was, noten: noten.length, takte: noten.map((x) => x.takt), sichtbar: noten.length > 0 && was.some((w) => w !== 'name') }];
+  });
+}
+
+/**
+ * Gibt alle Noten eines Instruments, das im Haupt-Key fehlt, einem anderen, oder löscht sie (null). Das Instrument
+ * verschwindet damit auch aus dem Key des Beats.
+ */
+export function ersetzeInstrument(beat: Beat, id: string, durch: Instrument | null): Beat {
+  const uebrig = beat.key.instrumente.filter((i) => i.id !== id);
+  const da = uebrig.find((i) => i.id === durch?.id);
+  // Kennt der Beat das neue Instrument schon, behält es hier sein Aussehen, sonst änderten sich andere Noten mit.
+  const instrumente = !durch || (da && da.linie !== null) ? uebrig : [...uebrig.filter((i) => i !== da), { ...durch }];
+  const noten = durch ? beat.noten.map((n) => (n.instrument === id ? { ...n, instrument: durch.id } : n)) : beat.noten.filter((n) => n.instrument !== id);
+  return ordne({ ...beat, key: { ...beat.key, instrumente }, noten });
 }

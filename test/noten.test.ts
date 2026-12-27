@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
-import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
+import { ersetzeInstrument, keyaenderungen, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
 import { geometrie, halsX, MASS, notenbild, zeilen, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
 import { einrasten, ziel, type Raster } from '../src/lib/raster.ts';
 import { schreibe } from '../src/lib/schreibregeln.ts';
-import { taktnummern } from '../src/lib/ablauf.ts';
+import { taktbereiche, taktnummern } from '../src/lib/ablauf.ts';
 import { aktionVon, anzeige, einwand, kuerzelVon, leseTasten, STANDARDTASTEN } from '../src/lib/tasten.ts';
 import { alsBruch, ausBruch, kuerze, wunschLaenge, zaehlung, type Taktart } from '../src/lib/zeit.ts';
 
@@ -195,6 +195,19 @@ describe('Akzente und Kringel', () => {
     expect(dach).toHaveLength(3);
     expect(Math.max(...dach) + 1.1).toBeLessThan(Math.min(...kreise) - 0.72);
     expect(ziffer.y).toBeLessThan(Math.min(...dach));
+  });
+  it('alle Hälse einer Zeile enden auf gleicher Höhe, der oberste Balken auch', () => {
+    const b = beat([
+      N('crash', '0', '1/8'), N('hihat', '1/8', '1/8'), N('snare', '1/4', '1/16'), N('snare', '5/16', '1/16'), N('kick', '1/2'), N('kick', '3/4', '1/8'),
+      N('snare', '0', '1/32', 2), N('snare', '1/32', '1/32', 2), N('snare', '1/2', '1/2', 2), N('kick', '0', '1/8', 5), N('kick', '1/8', '1/8', 5)], { takte: 5 });
+    const [erste, zweite] = notenbild(b);
+    const enden = (z: typeof erste) => z.elemente.flatMap((e) => (e.art === 'linie' && e.teil === 'note' && e.x1 === e.x2 ? [Math.min(e.y1, e.y2)] : []));
+    const oben = (z: typeof erste) => Math.min(...z.elemente.flatMap((e) => (e.art === 'flaeche' ? [e.y] : [])));
+    expect(enden(erste)).toHaveLength(9);
+    expect(new Set([...enden(erste), oben(erste)]).size).toBe(1);
+    // Jede Zeile für sich: Ohne hohe Noten liegen die Balken tiefer.
+    expect(new Set([...enden(zweite), oben(zweite)]).size).toBe(1);
+    expect(oben(zweite)).toBeGreaterThan(oben(erste));
   });
   it('auch bei den Füssen oben, über Linien und Balken der Hände', () => {
     const dach = (b: Beat) => (elemente(b).find((e) => e.art === 'strich') as Element & { art: 'strich' }).y;
@@ -491,8 +504,35 @@ describe('Haupt-Key', () => {
     expect(weichtAb(b, mit((k) => k.instrumente.reverse()))).toBe(false);
     expect(weichtAb(b, neu)).toBe(true);
     expect(JSON.stringify(notenbild(b))).toBe(vorher);
-    expect([...sichtbarGeaendert(b, neu)]).toEqual(['snare']);
+    expect(keyaenderungen(b, neu)).toEqual([{ id: 'snare', name: 'Snare', was: ['linie'], noten: 1, takte: [1], sichtbar: true }]);
     expect(uebernehmeKey(b, neu).key.instrumente.find((i) => i.id === 'snare')!.linie).toBe(2);
+  });
+  it('nennt auch Änderungen, die in diesem Beat niemand sieht', () => {
+    const neu = mit((k) => {
+      k.instrumente.find((i) => i.id === 'rimshot')!.kopf = 'raute';
+      k.instrumente.find((i) => i.id === 'snare')!.name = 'Kleine Trommel';
+      k.instrumente = k.instrumente.filter((i) => i.id !== 'crossstick');
+      k.instrumente.push({ id: 'gong', name: 'Gong', linie: 7, kopf: 'kreis', zeichen: null });
+    });
+    expect(keyaenderungen(b, neu).map((a) => [a.id, a.was, a.sichtbar])).toEqual([
+      ['snare', ['name'], false], ['crossstick', ['weg'], false], ['rimshot', ['kopf'], false], ['gong', ['neu'], false]]);
+    expect(keyaenderungen(b, key)).toEqual([]);
+  });
+  it('ersetzt oder löscht ein Instrument, das im Haupt-Key fehlt, ohne dass danach etwas abweicht', () => {
+    const fremd = { id: 'pdf-1', name: 'Becken (6)', linie: 6, kopf: 'kreuz', zeichen: null } as const;
+    const c: Beat = { ...b, key: { ...key, instrumente: [...key.instrumente, fremd] }, noten: [...b.noten, { ...N('pdf-1', '1/2'), akzent: 'laut' }, N('pdf-1', '0'), N('snare', '1/2')] };
+    const snare = key.instrumente.find((i) => i.id === 'snare')!;
+    const neu = ersetzeInstrument(c, 'pdf-1', snare);
+    expect(neu.noten.map((n) => `${n.instrument} ${alsBruch(n.start)}`).sort()).toEqual(['cowbell 1/4', 'snare 0', 'snare 1/2']);
+    expect([verwaist(neu, key), weichtAb(neu, key)]).toEqual([[], false]);
+    expect(leseBeat(JSON.parse(schreibeBeat(neu)))).toBeTruthy();
+    expect(weichtAb(ersetzeInstrument(c, 'pdf-1', null), key)).toBe(false);
+    const gong = { id: 'gong', name: 'Gong', linie: 7, kopf: 'kreis', zeichen: null } as const;
+    expect(ersetzeInstrument(c, 'pdf-1', gong).key.instrumente.at(-1)).toEqual(gong);
+  });
+  it('fasst Takte zu Bereichen zusammen und zählt Wiederholungen mit', () => {
+    const c = beat([], { takte: 8, angaben: [{ takt: 1, anfang: true, ende: 7 }] });
+    expect(taktbereiche(c, [5, 2, 3, 3, 4, 8]).map((x) => [x.takt, x.text])).toEqual([[2, '8–11'], [8, '14']]);
   });
   it('behält Instrumente, die im Haupt-Key fehlen', () => {
     const neu = mit((k) => (k.instrumente = k.instrumente.filter((i) => i.id !== 'cowbell')));

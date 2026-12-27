@@ -6,9 +6,9 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { taktnummern } from '../lib/ablauf.ts';
-  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, naechstesInstrument, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
+  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, naechstesInstrument, schalteZahlen, selbe, setzeAngabe, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
-  import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
+  import { ersetzeInstrument, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
   import { angabeBei, schreibeBeat, SPRUENGE, TEMPO, wiederholungBei, ZIELE, type Beat, type Key, type Sprung, type Taktangabe } from '../lib/modell.ts';
   import { wiederholungsstrich, zielzeichen, type Element } from '../lib/notenbild.ts';
   import { anzeigename, elternpfad } from '../lib/pfade.ts';
@@ -20,6 +20,7 @@
   import Notenbild, { type Auswahl, type Ort } from './Notenbild.svelte';
   import { exportiere } from './export.ts';
   import Symbol from './Symbol.svelte';
+  import Taktliste from './Taktliste.svelte';
   import Zeichnung from './Zeichnung.svelte';
   import { api, BEFEHL, ersetzeAdresse, ladeBaum, ladeBeat, ladeHauptKey, link, melde, merkePruefen, pruefListe, taste, zustand } from './zustand.svelte.ts';
 
@@ -103,16 +104,20 @@
   const fuegtEin = $derived(befehl && !!einfuegung);
   const treffer = $derived(!fuegtEin && getroffen && 'treffer' in getroffen ? getroffen.treffer : null);
   // Mit einer Auswahl setzt ein Klick keine Note, also gibt es auch keine Vorschau.
-  const geist = $derived.by(() => {
-    if (fuegtEin) {
-      // Gleich nach dem Einfügen stehen die Noten schon da.
-      if (!einfuegung || typeof einfuegung === 'string' || einfuegung.beat.noten.length === beat!.noten.length) return null;
-      return einfuegung;
-    }
-    return !anzahl && getroffen && 'neu' in getroffen ? { beat: getroffen.danach, noten: [getroffen.neu] } : null;
-  });
+  const geist = $derived(!fuegtEin && !anzahl && getroffen && 'neu' in getroffen ? { beat: getroffen.danach, noten: [getroffen.neu] } : null);
+  // Gleich nach dem Einfügen stehen die Noten schon da, dann gibt es nichts zu zeigen.
+  const vorschau = $derived(fuegtEin && einfuegung && typeof einfuegung !== 'string' && einfuegung.beat.noten.length !== beat!.noten.length
+    ? { beat: einfuegung.beat, noten: einfuegung.noten.filter((n) => !beat!.noten.some((m) => selbe(m, n))) } : null);
   const abweichend = $derived(!!beat && !!haupt && weichtAb(beat, haupt));
-  const fehlende = $derived(beat && haupt ? verwaist(beat, haupt) : []);
+  const fehlende = $derived(beat && haupt ? verwaist(beat, haupt).map((i) => ({ ...i, takte: beat!.noten.filter((n) => n.instrument === i.id).map((n) => n.takt) })) : []);
+  const fehlendeIds = $derived(new Set(fehlende.map((i) => i.id)));
+  function ersetze(id: string, durch: string) {
+    const neu = haupt!.instrumente.find((i) => i.id === durch);
+    if (!neu) return;
+    const vorher = fehlende.find((i) => i.id === id)!;
+    aendere(ersetzeInstrument(beat!, id, neu));
+    melde(`${vorher.name} durch ${neu.name} ersetzt. ${taste('rueckgaengig')} holt es zurück.`);
+  }
 
   const takt = $derived(Math.min(gewaehlterTakt, beat?.takte ?? 1));
   const taktart = $derived(beat?.taktarten[takt - 1].join('/') ?? '');
@@ -450,8 +455,15 @@
         <button onclick={() => (vergleich = true)}>Haupt-Key übernehmen</button>
       {/if}
       {#each fehlende as i (i.id)}
-        <span>{i.name} fehlt im Haupt-Key, die Noten bleiben erhalten.</span>
-        <button onclick={() => aendere({ ...beat!, noten: beat!.noten.filter((n) => n.instrument !== i.id) })}>Noten von {i.name} löschen</button>
+        <div class="fehlend">
+          <span>{i.name} fehlt im Haupt-Key: {i.takte.length === 1 ? '1 Note, rot markiert.' : `${i.takte.length} Noten, rot markiert.`}</span>
+          <Taktliste {beat} takte={i.takte} onspringe={springe} />
+          <select aria-label="{i.name} ersetzen durch" value="" onchange={(e) => ersetze(i.id, e.currentTarget.value)}>
+            <option value="" disabled>Ersetzen durch …</option>
+            {#each haupt.instrumente.filter((h) => h.linie !== null) as h (h.id)}<option value={h.id}>{h.name}</option>{/each}
+          </select>
+          <button onclick={() => aendere(ersetzeInstrument(beat!, i.id, null))}>Noten löschen</button>
+        </div>
       {/each}
     </div>
   {/if}
@@ -465,11 +477,11 @@
     </div>
   {/if}
 
-  <Notenbild {beat} fest leiste={werkzeug} proZeile={PRO_ZEILE} {geist} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
+  <Notenbild {beat} fest leiste={werkzeug} proZeile={PRO_ZEILE} {geist} einfuegung={vorschau} markiert={fehlendeIds} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
     onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} onrechtsklick={rechtsklick} />
 
   {#if vergleich}
-    <KeyVergleich {beat} neu={uebernehmeKey(beat, haupt)} markiert={sichtbarGeaendert(beat, haupt)}
+    <KeyVergleich {beat} {haupt}
       onfertig={(ja) => { vergleich = false; if (ja) aendere(uebernehmeKey(beat!, haupt!)); }} />
   {/if}
 </div>
@@ -506,7 +518,8 @@
   .takte { min-width: 4.6rem; text-align: center; font-variant-numeric: tabular-nums; }
   .leiste label { display: flex; align-items: center; gap: 0.5rem; }
   .abweichung { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin-top: 0.8rem; padding-left: 0.8rem; border-left: 4px solid var(--kopf); font-size: 0.93rem; }
-  .abweichung button { min-height: 2rem; }
+  .abweichung button, .abweichung select { min-height: 2rem; }
+  .fehlend { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
   /* Immer eine Zeile, sonst springen die Noten beim Hovern. */
   .hinweis { margin: 0.6rem 0 0.3rem; color: var(--grau); font-size: 0.93rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

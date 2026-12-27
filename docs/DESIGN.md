@@ -185,6 +185,8 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - Die Breite skaliert mit dem Bildschirm. Auch auf dem Handy bleiben es 4 Takte pro Zeile, nur kleiner.
 - **Hälse:** Alle zeigen nach oben, auch die der Füsse (Entscheid vom 27.12.2026). Was zusammen klingt, teilt sich einen Hals und
   einen Balken. So steht der ganze Rhythmus in einer Linie. Der Import liest weiterhin auch PDFs mit Hälsen nach unten.
+- **Höhe:** Alle Hälse einer Zeile enden auf gleicher Höhe, dort liegt auch der oberste Balken. Die höchste Note der Zeile
+  bestimmt sie. Das gilt auch für einzelne Noten mit Fähnchen, etwa die Bassdrum in einer Triole mit Klammer.
 - **Balken** (Phase 5): Gruppiert wird nach Zählzeit, bei 4/4 pro Viertel, bei 6/8 pro punktierter Viertel. Bis
   dahin gibt es Fähnchen.
 - **Pausen:** Eine Pause steht nur dort, wo nichts klingt, möglichst gross, aber nicht über eine Zählzeit hinaus.
@@ -267,7 +269,7 @@ Noten sind nicht vorgesehen. Eine Garantie für fehlerfreies Lesen gibt es nicht
   oder ein Klick hebt die Auswahl auf.
 - **Kopieren:** ⌘C kopiert die ausgewählten Noten, ⌘V fügt sie dort ein, wohin die Maus zeigt: Die erste Note rastet
   auf der gewählten Notenlänge ein, der Rest behält seinen Abstand. Vorhandene Noten bleiben, fehlende Takte kommen
-  dazu. Solange ⌘ gedrückt ist, zeigt eine Vorschau das Ergebnis, auch ein Klick fügt dann ein. Das geht auch von einem Beat in einen anderen. Wiederholungszeichen werden nicht mitkopiert.
+  dazu. Solange ⌘ gedrückt ist, zeigt das Notenbild das Ergebnis mit den neuen Noten in Blau, auch ein Klick fügt dann ein. Das geht auch von einem Beat in einen anderen. Wiederholungszeichen werden nicht mitkopiert.
 - **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
   diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
 - **Wiederholung (1 oder 2 Takte):** Sie kommt direkt nach dem gewählten Takt, das Zeichen ist danach gewählt. Vorhandene Takte bleiben,
@@ -309,7 +311,8 @@ und Zeichen. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeic
   scrollt sie waagrecht, statt Noten zu überlappen. Das Hauptgerät zum Üben ist das iPad quer.
 - **Key-Kopie in jedem Beat:** Die paar KB pro Beat sind gewollt, es gibt keine Verweise.
 - **„Haupt-Key übernehmen“:** Hat ein Instrument im Haupt-Key eine andere Linie, oder einen anderen Notenkopf, ändert
-  sich die Note entsprechend. Genau das zeigt die Vorschau vorher, mit den betroffenen Noten markiert.
+  sich die Note entsprechend. Genau das zeigt die Vorschau vorher, mit den betroffenen Noten in Rot und ihren Takten.
+  Ändert sich an den Noten nichts, steht das dort, samt den geänderten Instrumenten.
   Instrumente, die es im Haupt-Key nicht mehr gibt, bleiben mit Warnhinweis und lassen sich danach einzeln
   löschen.
 - **Grösse:** Ausgelegt auf einige hundert Beats und Dutzende PDFs. Beats und PDF-Vorschauen werden erst
