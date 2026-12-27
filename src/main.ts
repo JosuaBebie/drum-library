@@ -1,7 +1,20 @@
 import '@fontsource-variable/overpass/wght.css';
+import '@fontsource/archivo/500.css';
+import '@fontsource/archivo/800.css';
+import '@fontsource/overpass/400.css';
+import '@fontsource/overpass/800.css';
+import '@fontsource/oswald/400.css';
+import '@fontsource/oswald/600.css';
+import '@fontsource/bebas-neue/400.css';
+import '@fontsource/playfair-display/400.css';
+import '@fontsource/playfair-display/700.css';
+import '@fontsource/special-elite/400.css';
+import '@fontsource/kalam/400.css';
+import '@fontsource/kalam/700.css';
 import '@fontsource/syne/500.css';
 import '@fontsource/syne/700.css';
 import './stil.css';
+import './ui/thema.ts';
 import { mount } from 'svelte';
 import App from './ui/App.svelte';
 

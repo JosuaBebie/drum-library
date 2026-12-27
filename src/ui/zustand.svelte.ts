@@ -1,10 +1,11 @@
 import { leseBeat, leseKey, type Beat, type Key } from '../lib/modell.ts';
+import { EINSTELLUNGEN, leseEinstellungen, STANDARD, type Einstellungen } from '../lib/schriften.ts';
 import { elternpfad, type Eintrag } from '../lib/pfade.ts';
 
 /** Schreiben geht nur auf dem eigenen Mac (npm run dev). Auf GitHub Pages ist alles nur zum Ansehen. */
 export const LOKAL = import.meta.env.DEV;
 
-export type Seite = { art: 'ordner' | 'beat'; pfad: string } | { art: 'key' };
+export type Seite = { art: 'ordner' | 'beat'; pfad: string } | { art: 'key' } | { art: 'einstellungen' };
 type Frage =
   | { art: 'name'; titel: string; wert: string; knopf: string; fertig: (w: string | null) => void }
   | { art: 'ordner'; titel: string; wert: string; ohne: string; knopf: string; fertig: (w: string | null) => void }
@@ -16,6 +17,7 @@ export const zustand = $state({
   baum: [] as Eintrag[],
   geladen: false,
   seite: leseHash() as Seite,
+  schriften: STANDARD,
   meldung: null as null | { text: string; fehler: boolean },
   frage: null as Frage | null,
   ungespeichert: false,
@@ -32,6 +34,7 @@ export const dateiUrl = (pfad: string) => `./library/${kodiert(pfad)}`;
 function leseHash(): Seite {
   const [, art, ...rest] = location.hash.split('/');
   if (LOKAL && art === 'key') return { art: 'key' };
+  if (art === 'einstellungen') return { art };
   let pfad = '';
   try { pfad = rest.map(decodeURIComponent).join('/'); } catch { /* kaputter Link: oberste Ebene */ }
   if (art === 'beat') return LOKAL ? { art, pfad } : { art: 'ordner', pfad: elternpfad(pfad) };
@@ -85,6 +88,16 @@ export async function ladeBaum() {
 }
 export const ladeBeat = async (pfad: string): Promise<Beat> => leseBeat(await holeJson(dateiUrl(pfad)));
 export const ladeHauptKey = async (): Promise<Key> => leseKey(await holeJson(dateiUrl('key.json')), 'key.json');
+
+export async function ladeEinstellungen() {
+  try { zustand.schriften = leseEinstellungen(await holeJson(dateiUrl(EINSTELLUNGEN))); }
+  catch (e) { console.warn('Einstellungen nicht lesbar, es gelten die Standardschriften', e); }
+}
+export async function setzeSchriften(neu: Einstellungen) {
+  const alt = zustand.schriften;
+  zustand.schriften = neu;
+  if (!(await tue(() => api.schreibe(EINSTELLUNGEN, `${JSON.stringify(neu, null, 2)}\n`)))) zustand.schriften = alt;
+}
 
 const sende = async (aktion: string, body: BodyInit) =>
   pruefeAntwort(await fetch(`/api/${aktion}`, { method: 'POST', headers: { 'x-drum-library': '1' }, body }));

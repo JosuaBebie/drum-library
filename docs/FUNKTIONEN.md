@@ -28,4 +28,6 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Songs | Export | A4-PDF mit Titelkopf, Tempo und Seitenzahl. Es enthält auch die Noten selbst und lässt sich darum ohne Verlust wieder importieren. |
 | Key | Notation Key als Grid | Linie, Notenkopf, Zeichen und Stimme pro Instrument, erweiterbar. |
 | Key | Kopie pro Beat | Alte Beats ändern sich nie von selbst. Ein Hinweis erscheint bei Abweichung, „Haupt-Key übernehmen“ mit einem Klick. |
+| Einstellungen | Dark Mode | Hell, Dunkel oder wie das Gerät. Takte und Blätter bleiben weiss. |
+| Einstellungen | Schrift | Acht Schriften für Titel und Interpret, getrennt wählbar, gleich in Vorschau und PDF. |
 | Veröffentlichen | GitHub Pages | Ansehen überall, schreiben lokal am Mac, ein Push veröffentlicht. |

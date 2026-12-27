@@ -158,7 +158,7 @@
   li a:hover { text-decoration: underline; }
   li .griff { margin: 0 -0.5rem 0 0.7rem; }
   .schalter { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
-  .schalter input { width: 1.1rem; min-height: 0; height: 1.1rem; accent-color: var(--lack); }
+  .schalter input { width: 1.1rem; min-height: 0; height: 1.1rem; accent-color: var(--akzent); }
   article { margin-top: 2.2rem; break-inside: avoid; }
   article header { margin-bottom: 0.4rem; }
   .griff { align-self: center; color: var(--grau); cursor: grab; }

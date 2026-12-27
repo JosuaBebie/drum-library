@@ -26,6 +26,7 @@ describe('Library auf der Platte', () => {
   it('speichert nur Gültiges', async () => {
     await expect(lib.schreibe('A.beat.json', '{}', true)).rejects.toThrow(/Nicht gespeichert/);
     await expect(lib.schreibe('A.txt', inhalt, true)).rejects.toThrow();
+    await expect(lib.schreibe('einstellungen.json', '{"titel":"toString","interpret":"syne"}', false)).rejects.toThrow(/Unbekannte Schrift/);
     expect(await readdir(wurzel)).toEqual([]);
   });
   it('hält Reihenfolge ein, auch nach dem Umbenennen', async () => {

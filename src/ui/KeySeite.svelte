@@ -120,8 +120,8 @@
   .name input { width: 10.5rem; min-height: 1.8rem; padding: 0 0.4rem; border-color: transparent; }
   .name input:hover { border-color: var(--blech-dunkel); }
   .neu { padding-left: 0.9rem; }
-  .feld { display: block; width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; border: 1px solid #fff; border-radius: 0; background: var(--blech); }
-  .feld:hover:not(:disabled) { background: var(--blech-dunkel); border-color: #fff; }
+  .feld { display: block; width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; border: 1px solid var(--papier); border-radius: 0; background: var(--blech); }
+  .feld:hover:not(:disabled) { background: var(--blech-dunkel); border-color: var(--papier); }
   .position[aria-pressed='true'], .position[aria-pressed='true']:hover { background: var(--position); }
   .kopf[aria-pressed='true'], .kopf[aria-pressed='true']:hover { background: var(--kopf); }
   .hals[aria-pressed='true'], .hals[aria-pressed='true']:hover { background: var(--lack); }

@@ -6,13 +6,13 @@
   import Notenbild from './Notenbild.svelte';
   import { sichtbar } from './sichtbar.ts';
   import Notensymbol from './Symbol.svelte';
-  import { ladeBeat } from './zustand.svelte.ts';
+  import { ladeBeat, zustand } from './zustand.svelte.ts';
 
   let { pfad }: { pfad: string } = $props();
   let beat = $state.raw<Beat | null>(null);
   let fehler = $state('');
   let exportiert = $state(false);
-  const seiten = $derived(beat?.song ? blaetter(beat) : []);
+  const seiten = $derived(beat?.song ? blaetter(beat, zustand.schriften) : []);
   let gross = $state(false);
   /** Öffnet die grosse Ansicht bei der angeklickten Seite. */
   let zuSeite = 0;
@@ -68,5 +68,5 @@
   /* Auf dem Handy lieber seitwärts scrollen als unlesbar klein. */
   .seite { min-width: 44rem; margin-bottom: 1.2rem; }
   .notiz { max-width: 70ch; color: var(--grau); }
-  .fehler { color: #9d2317; }
+  .fehler { color: var(--fehler); }
 </style>

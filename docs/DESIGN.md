@@ -203,9 +203,17 @@ Songs lassen sich als PDF herunterladen, auch auf der Webseite. Seite 1: Titel g
 Interpret, links «Viertelnote = Tempo», rechts Drummer und Transcriber (nur wenn angegeben). Unten steht «1/4».
 Die Notiz zum Song steht unter dem Tempo. 4 Takte füllen die Seitenbreite.
 In der Bibliothek zeigt ein Song diese Blätter klein nebeneinander, ein Klick zeigt sie gross. `src/lib/blatt.ts` verteilt
-den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Titel und Interpret sind in Syne gesetzt. Alles ist als Form gezeichnet,
+den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Die Schrift für Titel und Interpret steht in den Einstellungen. Alles ist als Form gezeichnet,
 auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
 Im PDF liegt der Song zusätzlich als Anhang `drum-notebook.beat.json`.
+
+## Einstellungen
+
+- **Darstellung:** Hell, Dunkel oder wie das Gerät. Gilt pro Gerät (localStorage), auch auf der Webseite. Dunkel wird nur die
+  Umgebung: Alles mit der Klasse `.weiss` (Takte, Blätter) behält die hellen Farben, der Ausdruck ebenso.
+- **Schrift für Titel und Interpret:** acht freie Schriften (`src/lib/schriften.ts`), getrennt wählbar, für alle Songs.
+  Die Wahl liegt in `library/einstellungen.json`, damit die Webseite dieselbe zeigt. Schriften vom Gerät gibt es bewusst nicht:
+  Der Browser gibt die Schriftdatei meist nicht her, das PDF braucht sie aber, und auf anderen Geräten fehlt die Schrift.
 
 ## PDF-Import
 
@@ -270,7 +278,7 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 
 ## Bibliothek-Ansicht
 
-- **Links:** der Ordnerbaum.
+- **Links:** der Ordnerbaum, ganz unten Notation Key und Einstellungen.
 - **Rechts:** die Seite des gewählten Ordners, mit Titel, Unterordnern als Kapitel-Links, allen Beats gerendert
   untereinander und PDFs als Vorschaubild der ersten Seite (pdf.js). Ein Klick auf ein PDF öffnet es.
 - **Schalter „Unterkapitel einblenden“:** zeigt alles darunter fortlaufend wie ein Buch.

@@ -1,4 +1,5 @@
 import type { Beat } from './modell.ts';
+import { SCHRIFTEN, STANDARD, type Einstellungen } from './schriften.ts';
 import { notenbild, ZEILENBREITE, type Zeile } from './notenbild.ts';
 
 // Verteilt einen Song auf A4-Seiten. Vorschau (ui/Blatt.svelte) und Export (pdfexport.ts) zeichnen beide genau das.
@@ -34,13 +35,14 @@ export function umbrich(text: string, zeichen: number): string[] {
   return zeilen;
 }
 
-export function blaetter(beat: Beat): Blatt[] {
+export function blaetter(beat: Beat, wahl: Einstellungen = STANDARD): Blatt[] {
   const { song } = beat;
   if (!song) throw new Error('Nur Songs haben Blätter');
+  const [t, i] = [SCHRIFTEN[wahl.titel], SCHRIFTEN[wahl.interpret]];
   const mitte = A4.breite / 2, rechts = A4.breite - RAND;
   const kopf: Satz[] = [
-    { text: beat.titel, x: mitte, y: 60, groesse: passend(beat.titel, 27, INNEN, 0.66), schrift: 'titel', anker: 'mitte' },
-    { text: song.interpret, x: mitte, y: 82, groesse: passend(song.interpret, 14, INNEN, 0.62), schrift: 'interpret', anker: 'mitte' },
+    { text: beat.titel, x: mitte, y: 60, groesse: passend(beat.titel, 27 * t.mass, INNEN, t.breite), schrift: 'titel', anker: 'mitte' },
+    { text: song.interpret, x: mitte, y: 82, groesse: passend(song.interpret, 14 * i.mass, INNEN, i.breite), schrift: 'interpret', anker: 'mitte' },
     { text: `= ${song.tempo}`, x: RAND + 9, y: 113.5, groesse: 11, schrift: 'fett', anker: 'links' },
   ];
   const mitwirkende = [song.drummer && `Drummer: ${song.drummer}`, song.transcriber && `Transcriber: ${song.transcriber}`].filter(Boolean);

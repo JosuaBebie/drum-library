@@ -32,8 +32,8 @@
 </a>
 
 <style>
-  a { display: block; width: min(22rem, 100%); aspect-ratio: 210 / 297; overflow: hidden; border: 1px solid var(--blech-dunkel); background: var(--papier); }
-  a:hover { border-color: var(--lack); }
+  a { display: block; width: min(22rem, 100%); aspect-ratio: 210 / 297; overflow: hidden; border: 1px solid var(--blech-dunkel); background: #fff; }
+  a:hover { border-color: var(--akzent); }
   canvas { display: block; width: 100%; }
-  span { display: grid; height: 100%; place-items: center; padding: 1rem; text-align: center; color: var(--grau); }
+  span { display: grid; height: 100%; place-items: center; padding: 1rem; text-align: center; color: #58666a; }
 </style>

@@ -298,7 +298,7 @@
 <a class="leise zurueck" href={link('ordner', elternpfad(pfad))}>Zurück zu {elternpfad(pfad).split('/').at(-1) || 'Alle Kapitel'}</a>
 
 {#snippet bild(elemente: Element[], mitte?: number)}
-  <svg viewBox="{mitte === undefined ? (elemente.some((e) => e.art === 'glyph' && e.x > 0) ? -13 : -23) : -18} -18 36 36" height="34" aria-hidden="true"><Zeichnung {elemente} /></svg>
+  <svg fill="currentColor" viewBox="{mitte === undefined ? (elemente.some((e) => e.art === 'glyph' && e.x > 0) ? -13 : -23) : -18} -18 36 36" height="34" aria-hidden="true"><Zeichnung {elemente} /></svg>
 {/snippet}
 
 {#snippet werkzeug()}
@@ -475,10 +475,10 @@
   .song .notiz { flex: 1; min-width: 16rem; }
   .song .notiz input { flex: 1; min-width: 0; max-width: 40rem; }
   .stand { color: var(--grau); font-size: 0.93rem; }
-  .stand.offen { color: #9d2317; }
+  .stand.offen { color: var(--fehler); }
   .song input.tempo { width: 5.5rem; }
   .song .schalter { cursor: pointer; }
-  .song .schalter input { width: 1.1rem; height: 1.1rem; min-height: 0; accent-color: var(--lack); }
+  .song .schalter input { width: 1.1rem; height: 1.1rem; min-height: 0; accent-color: var(--akzent); }
   .takte { min-width: 4.6rem; text-align: center; font-variant-numeric: tabular-nums; }
   .leiste label { display: flex; align-items: center; gap: 0.5rem; }
   .abweichung { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin-top: 0.8rem; padding-left: 0.8rem; border-left: 4px solid var(--kopf); font-size: 0.93rem; }

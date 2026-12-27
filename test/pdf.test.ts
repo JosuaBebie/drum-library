@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs';
+import fontkit from '@pdf-lib/fontkit';
+import { existsSync, readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { expect, it } from 'vitest';
 import { leseKey, neuerBeat, type Beat } from '../src/lib/modell.ts';
 import { blaetter, umbrich } from '../src/lib/blatt.ts';
+import { SCHRIFT_IDS, SCHRIFTEN } from '../src/lib/schriften.ts';
 import { songPdf } from '../src/lib/pdfexport.ts';
 
 const key = leseKey(JSON.parse(readFileSync('library/key.json', 'utf8')));
@@ -51,5 +53,17 @@ it('füllt die Seitenbreite, auch wenn ein langer Takt die anderen schmaler mach
     const [blatt] = blaetter({ ...b, taktarten });
     const breite = Math.max(...blatt.zeilen.map((z) => z.zeile.breite)) * blatt.punkte;
     expect(breite).toBeCloseTo(595.28 - 72, 0);
+  }
+});
+it('setzt jede wählbare Schrift ins PDF, lange Titel passen aufs Blatt', async () => {
+  const b = { ...song(1), titel: 'Smells Like Teen Spirit and 50 Ways To Leave Your Lover' };
+  for (const id of SCHRIFT_IDS) {
+    const { titel, interpret, breite, mass } = SCHRIFTEN[id];
+    const dateien = (dicke: number) => ['latin', 'latin-ext'].map((t) => `node_modules/@fontsource/${id}/files/${id}-${t}-${dicke}-normal.woff2`).filter(existsSync).map((d) => new Uint8Array(readFileSync(d)));
+    const font = fontkit.create(dateien(titel)[0]) as unknown as { unitsPerEm: number; layout(t: string): { advanceWidth: number } };
+    const satz = blaetter(b, { titel: id, interpret: id })[0].texte[0];
+    expect((font.layout(b.titel).advanceWidth / font.unitsPerEm) * satz.groesse, id).toBeLessThan(595.28 - 72);
+    expect(satz.groesse, id).toBeCloseTo(Math.min(27 * mass, (595.28 - 72) / (b.titel.length * breite)), 5);
+    await songPdf(b, { ...schriften, titel: dateien(titel), interpret: dateien(interpret) }, { titel: id, interpret: id });
   }
 });

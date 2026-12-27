@@ -32,7 +32,7 @@
   ul :global(ul) { padding-left: 0.95rem; }
   div { display: flex; align-items: center; border-radius: 6px; }
   div:hover { background: #ffffff14; }
-  .aktiv, .aktiv:hover { background: #fff; color: var(--lack); font-weight: 650; }
+  .aktiv, .aktiv:hover { background: var(--gewaehlt); color: #123f45; font-weight: 650; }
   a { flex: 1; min-width: 0; padding: 0.4rem 0.6rem 0.4rem 0.1rem; text-decoration: none; overflow-wrap: anywhere; }
   .ohne { padding-left: 1.7rem; }
   button { width: 1.6rem; min-height: 2rem; padding: 0; border: 0; background: none; color: inherit; }

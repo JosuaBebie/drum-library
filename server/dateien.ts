@@ -1,10 +1,13 @@
 import { cp, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { leseBeat, leseKey } from '../src/lib/modell.ts';
+import { EINSTELLUNGEN, leseEinstellungen } from '../src/lib/schriften.ts';
 import { anzeigename, BEAT, elternpfad, verbinde, type Eintrag } from '../src/lib/pfade.ts';
 
 const ORDNER_INFO = '_ordner.json';
 const PAPIERKORB = '.papierkorb';
+/** Diese Dateien gehören zur Library selbst, sie lassen sich weder verschieben noch löschen. */
+const FEST = ['key.json', EINSTELLUNGEN];
 
 export class Fehler extends Error {
   constructor(public status: number, text: string) { super(text); }
@@ -55,12 +58,12 @@ export class Library {
     return stat(this.ort(pfad)).catch(() => null);
   }
 
-  /** Schreibt Beat oder Key. Nur gültige Dateien kommen auf die Platte. */
+  /** Schreibt Beat, Key oder Einstellungen. Nur gültige Dateien kommen auf die Platte. */
   async schreibe(pfad: string, inhalt: string, neu: boolean) {
-    if (pfad !== 'key.json' && !pfad.endsWith(BEAT)) throw new Fehler(400, 'Nur Beats und der Key lassen sich schreiben');
+    if (!FEST.includes(pfad) && !pfad.endsWith(BEAT)) throw new Fehler(400, 'Nur Beats, der Key und die Einstellungen lassen sich schreiben');
     try {
       const daten = JSON.parse(inhalt);
-      if (pfad === 'key.json') leseKey(daten); else leseBeat(daten);
+      if (pfad === 'key.json') leseKey(daten); else if (pfad === EINSTELLUNGEN) leseEinstellungen(daten); else leseBeat(daten);
     } catch (e) {
       throw new Fehler(400, `Nicht gespeichert: ${(e as Error).message}`);
     }
@@ -83,7 +86,7 @@ export class Library {
   }
 
   async verschiebe(von: string, nach: string) {
-    if (!von || !nach || von === 'key.json') throw new Fehler(400, 'Das lässt sich nicht verschieben');
+    if (!von || !nach || FEST.includes(von)) throw new Fehler(400, 'Das lässt sich nicht verschieben');
     if (von === nach) return;
     if (nach.startsWith(`${von}/`)) throw new Fehler(400, 'Ein Ordner kann nicht in sich selbst verschoben werden');
     const alt = await this.gibtEs(von);
@@ -103,7 +106,7 @@ export class Library {
 
   /** Löscht nichts endgültig, sondern legt es nach library/.papierkorb/. */
   async wegwerfen(pfad: string) {
-    if (!pfad || pfad === 'key.json') throw new Fehler(400, 'Das lässt sich nicht löschen');
+    if (!pfad || FEST.includes(pfad)) throw new Fehler(400, 'Das lässt sich nicht löschen');
     if (!(await this.gibtEs(pfad))) throw new Fehler(404, `«${pfad}» gibt es nicht mehr`);
     const korb = path.join(this.wurzel, PAPIERKORB, new Date().toISOString().replace(/[:.]/g, '-'));
     await mkdir(korb, { recursive: true });

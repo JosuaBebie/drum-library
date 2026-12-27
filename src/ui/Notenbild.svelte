@@ -105,7 +105,7 @@
     if (!zeile || vorher === undefined) return;
     scrollBy(0, zeile.getBoundingClientRect().top - vorher);
     // Die Leiste selbst muss sichtbar sein.
-    const rand = zeile.previousElementSibling?.getBoundingClientRect().top ?? 0;
+    const rand = zeile.parentElement?.previousElementSibling?.getBoundingClientRect().top ?? 0;
     if (rand < 0) scrollBy(0, rand - 8);
   }
 
@@ -147,8 +147,9 @@
       {#if leiste && takt && takt >= z.ersterTakt && takt < z.ersterTakt + z.takte}
         <div>{@render leiste()}</div>
       {/if}
+      <div class="papier weiss" style={groesse}>
       <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-      <svg style={groesse}
+      <svg
         viewBox="0 {(z.oben - oben) * E} {breite * E} {(z.unten - z.oben + oben) * E}"
         class={{ zeile: true, bedienbar: !!onort }}
         onpointerdown={onauswahl && druecke}
@@ -165,6 +166,7 @@
         <Zeichnung elemente={z.elemente} {klasse} />
         {#if geister[i]}<g class="geist"><Zeichnung elemente={geister[i].elemente} /></g>{/if}
       </svg>
+      </div>
     {/each}
     {#if rahmen}
       <div class="rahmen" style="left: {rahmen.links}px; top: {rahmen.oben}px; width: {rahmen.breite}px; height: {rahmen.hoehe}px"></div>
@@ -175,7 +177,13 @@
 <style>
   .rolle { overflow-x: auto; }
   .blatt { position: relative; }
-  .zeile { display: block; fill: currentColor; stroke: none; }
+  /* Im Dark Mode liegt jede Zeile auf weissem Papier, aufeinanderfolgende bilden ein Blatt. */
+  @media screen {
+    :global([data-thema='dunkel']) .papier { padding: 0 0.9rem; }
+    :global([data-thema='dunkel']) .papier:not(.papier + .papier) { padding-top: 0.7rem; border-top-left-radius: 8px; border-top-right-radius: 8px; }
+    :global([data-thema='dunkel']) .papier:not(:has(+ .papier)) { padding-bottom: 0.7rem; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+  }
+  .zeile { display: block; width: 100%; fill: currentColor; stroke: none; }
   .bedienbar { cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
   .rahmen { position: absolute; border: 1px solid var(--position); background: color-mix(in srgb, var(--position) 12%, transparent); pointer-events: none; }
   .taktkopf { cursor: pointer; font-size: 12px; fill: var(--grau); }

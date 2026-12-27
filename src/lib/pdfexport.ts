@@ -3,6 +3,7 @@ import { LineCapStyle, PDFDocument, rgb, type PDFPage } from 'pdf-lib';
 import { A4, blaetter, RAND, type Satz, type Schrift } from './blatt.ts';
 import { GLYPHEN } from './glyphen.ts';
 import { ANHANG, schreibeBeat, type Beat } from './modell.ts';
+import { STANDARD, type Einstellungen } from './schriften.ts';
 import type { Element } from './notenbild.ts';
 
 // Zeichnet die Blätter aus blatt.ts in ein PDF. Im PDF wächst y nach oben.
@@ -42,7 +43,7 @@ function setze(text: string, schnitte: Font[]): { formen: { pfad: string; x: num
   return { formen, breite: x };
 }
 
-export async function songPdf(beat: Beat, schriften: Schriften): Promise<Uint8Array> {
+export async function songPdf(beat: Beat, schriften: Schriften, wahl: Einstellungen = STANDARD): Promise<Uint8Array> {
   const { song } = beat;
   if (!song) throw new Error('Nur Songs lassen sich exportieren');
   const pdf = await PDFDocument.create();
@@ -71,7 +72,7 @@ export async function songPdf(beat: Beat, schriften: Schriften): Promise<Uint8Ar
     }
   };
 
-  for (const blatt of blaetter(beat)) {
+  for (const blatt of blaetter(beat, wahl)) {
     const seite = pdf.addPage([A4.breite, A4.hoehe]);
     for (const satz of blatt.texte) schreibe(seite, satz);
     if (blatt.tempo) zeichne(seite, { art: 'glyph', teil: 'note', glyph: 'knopf48', x: 0, y: 0 }, blatt.tempo.x, blatt.tempo.y, blatt.tempo.punkte);

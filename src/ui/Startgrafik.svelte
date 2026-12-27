@@ -77,6 +77,7 @@
   /* Der untere Rand der Seite zählt zum freien Platz. */
   .voll { margin-bottom: -6rem; }
   svg { display: block; width: 100%; fill: currentColor; opacity: 0.62; }
-  line { stroke: var(--lack); stroke-width: 1; opacity: 0.55; }
-  text { font-size: 17px; font-weight: 600; fill: var(--lack); }
+  @media screen { :global([data-thema='dunkel']) svg { opacity: 0.8; } }
+  line { stroke: var(--akzent); stroke-width: 1; opacity: 0.55; }
+  text { font-size: 17px; font-weight: 600; fill: var(--akzent); }
 </style>
