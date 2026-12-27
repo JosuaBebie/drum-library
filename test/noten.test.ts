@@ -216,7 +216,7 @@ describe('Zeilen im Editor', () => {
   });
   it('trennen ein Wiederholungszeichen für zwei Takte nie', () => {
     const b = lang(8, [{ takt: 6, takte: 2 }]);
-    expect(anfaenge(b, 2)).toEqual([1, 3, 5, 8]);
+    expect(anfaenge(b, 2)).toEqual([1, 3, 5, 8]); // 5 und 6+7
     for (const z of notenbild(b, { proZeile: 2 })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + 2 * MASS.takt + 0.3 + 1e-9);
   });
   it('bleiben auch bei Taktwechseln in der Breite', () => {
@@ -317,12 +317,12 @@ describe('Taktart pro Takt und Wiederholungen', () => {
     expect(schreibeBeat(beat([]))).toContain('"taktart": [4, 4]');
     expect(() => leseBeat({ ...JSON.parse(schreibeBeat(b)), takte: 4 })).toThrow(/taktarten/);
   });
-  it('hält gleiche Zeit gleich breit und passt immer in die Zeile', () => {
+  it('hält in einer Zeile gleiche Zeit gleich breit und passt immer in die Zeile', () => {
     const arten: Taktart[][] = [[[4, 4], [3, 4], [4, 4], [7, 8]], [[3, 4], [6, 8], [3, 4], [6, 8]], [[4, 4], [4, 4], [4, 4], [4, 4], [3, 4]]];
     for (const taktarten of arten) {
       const b = beat([], { takte: taktarten.length, taktarten });
       const g = geometrie(b);
-      const viertel = taktarten.map((_, i) => zeitX(g, i + 1, 48) - zeitX(g, i + 1, 0));
+      const viertel = taktarten.slice(0, 4).map((_, i) => zeitX(g, i + 1, 48) - zeitX(g, i + 1, 0));
       viertel.forEach((v) => expect(v).toBeCloseTo(viertel[0]));
       notenbild(b).forEach((z) => expect(z.breite).toBeLessThanOrEqual(ZEILENBREITE + 1e-9));
     }
@@ -628,30 +628,52 @@ describe('Tastenkürzel', () => {
   });
 });
 
-describe('Zeichen für zwei Takte am Zeilenende', () => {
-  // Takt 1 Auftakt, 2 und 3 das Original, 4+5, 6+7 und 8+9 wiederholen es.
-  const b = beat([N('snare', '3/4'), N('kick', '0', '1/4', 2), N('snare', '1/4', '1/4', 3)],
-    { takte: 12, wiederholungen: [{ takt: 4, takte: 2 }, { takt: 6, takte: 2 }, { takt: 8, takte: 2 }] });
+describe('Zeichen für zwei Takte', () => {
+  // 1 und 2 das Original, 3+4 und 5+6 wiederholen es.
+  const b = beat([N('kick', '0', '1/4', 1), N('snare', '1/4', '1/4', 2)], { takte: 12, wiederholungen: [{ takt: 3, takte: 2 }, { takt: 5, takte: 2 }] });
   const breit = (t: number) => { const { links, rechts } = geometrie(b).takte[t - 1]; return rechts - links; };
-  it('teilen sich zwei Takte den letzten Platz, alle anderen bleiben gleich breit', () => {
-    expect(zeilen(b)).toEqual({ anfaenge: [1, 6, 10], eng: new Set([4, 5]) });
-    expect(breit(4) + breit(5)).toBeCloseTo(breit(1), 9);
-    for (const t of [2, 3, 6, 7, 8, 9, 10]) expect(breit(t)).toBeCloseTo(breit(1), 9);
-    const bild = notenbild(b);
-    expect(bild.map((z) => z.takte)).toEqual([5, 4, 3]);
-    expect(bild[0].breite).toBeCloseTo(bild[1].breite, 9);
+  it('ist überall so breit wie ein Takt', () => {
+    expect(anfaenge(b)).toEqual([1, 7, 11]);
+    expect([...zeilen(b).eng]).toEqual([3, 4, 5, 6]);
+    for (const t of [3, 5]) expect(breit(t) + breit(t + 1)).toBeCloseTo(breit(1), 9);
+    for (const t of [2, 7, 8, 9, 10, 11, 12]) expect(breit(t)).toBeCloseTo(breit(1), 9);
   });
-  it('steht das Zeichen auf dem Strich zwischen den beiden', () => {
+  it('steht auf dem Strich zwischen den beiden Takten', () => {
     const [zeichen] = notenbild(b)[0].elemente.filter((e): e is Element & { art: 'glyph' } => e.art === 'glyph' && e.glyph === 'wiederholung2');
-    const mitte = geometrie(b).takte[3].rechts;
+    const mitte = geometrie(b).takte[2].rechts;
     expect(zeichen.x).toBeLessThan(mitte);
     expect(2 * mitte - zeichen.x).toBeGreaterThan(mitte);
-    expect(glyphen(b, 'wiederholung').filter((g) => g === 'wiederholung2')).toHaveLength(3);
+    expect(glyphen(b, 'wiederholung').filter((g) => g === 'wiederholung2')).toHaveLength(2);
   });
-  it('passt auch mit Taktwechseln und mit drei Takten pro Zeile in die Breite', () => {
-    const gemischt = { ...b, taktarten: b.taktarten.map((t, i): Taktart => ([2, 4, 6, 8].includes(i + 1) ? [3, 4] : t)) };
-    for (const n of [2, 3, 4]) for (const x of [b, gemischt])
-      for (const z of notenbild(x, { proZeile: n })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + n * MASS.takt + 0.3 + 1e-9);
+});
+
+describe('Takte pro Zeile', () => {
+  const lang = (...taktarten: Taktart[]) => beat([], { takte: taktarten.length, taktarten });
+  const mal = (n: number, art: Taktart) => Array<Taktart>(n).fill(art);
+  const breiten = (b: Beat, proZeile = 4) => { const g = geometrie(b, proZeile); return anfaenge(b, proZeile).map((_, i, a) => g.takte[(a[i + 1] ?? b.takte + 1) - 2].rechts); };
+  it('richten sich nach der Länge der Takte', () => {
+    const erste = (art: Taktart, proZeile = 4) => anfaenge(lang(...mal(17, art)), proZeile)[1] - 1;
+    expect(([[2, 4], [3, 8], [3, 4], [4, 4], [5, 4], [6, 8], [7, 8], [9, 8], [6, 4], [7, 4], [12, 8], [16, 8]] as Taktart[]).map((a) => erste(a)))
+      .toEqual([8, 8, 4, 4, 4, 4, 4, 4, 2, 2, 2, 2]);
+    expect(([[2, 4], [4, 4], [12, 8], [16, 8]] as Taktart[]).map((a) => erste(a, 3))).toEqual([6, 3, 2, 1]);
+  });
+  it('bleiben bei einzelnen 2/4-Takten vier', () => {
+    expect(anfaenge(lang([4, 4], [4, 4], [4, 4], [2, 4], [4, 4], [2, 4], [4, 4], [4, 4], [4, 4]))).toEqual([1, 5, 9]);
+  });
+  it('füllen immer die ganze Breite, nur die letzte Zeile darf kürzer sein', () => {
+    const voll = MASS.kopf + 4 * MASS.takt;
+    const gemischt = breiten(lang([4, 4], [4, 4], [4, 4], [2, 4], [4, 4], [2, 4], [4, 4], [4, 4], [16, 8], [4, 4], [16, 8], [4, 4]));
+    for (const x of gemischt.slice(0, -1)) expect(x).toBeCloseTo(voll, 9);
+    expect(gemischt.at(-1)).toBeLessThan(voll);
+    expect(breiten(lang([4, 4], [2, 4], [2, 4], [4, 4]))[0]).toBeCloseTo(voll, 9);
+  });
+  it('stehen in einer angefangenen letzten Zeile unter den Takten darüber', () => {
+    for (const [art, n] of [[[4, 4], 5], [[12, 8], 3], [[2, 4], 11], [[3, 4], 6]] as [Taktart, number][]) {
+      const b = lang(...mal(n, art)), g = geometrie(b), zweite = anfaenge(b)[1];
+      for (let t = zweite; t <= n; t++) expect(g.takte[t - 1].rechts).toBeCloseTo(g.takte[t - zweite].rechts, 9);
+    }
+    const ende = geometrie(lang(...mal(4, [4, 4]), [2, 4])).takte;
+    expect(ende[4].rechts - ende[4].links).toBeLessThan((ende[0].rechts - ende[0].links) * 0.6);
   });
 });
 

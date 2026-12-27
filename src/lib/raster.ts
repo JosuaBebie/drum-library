@@ -25,7 +25,7 @@ export function ziel(beat: Beat, ort: { takt: number; ticks: number; linie: numb
 
   const aufDerLinie = beat.noten.filter((n) => n.takt === ort.takt && instrumentVon(beat.key, n.instrument)?.linie === linie);
   const naechste = aufDerLinie.sort((a, b) => Math.abs(a.start - ort.ticks) - Math.abs(b.start - ort.ticks))[0];
-  if (naechste && Math.abs(naechste.start - ort.ticks) * geometrie(beat, proZeile).proTick <= 0.65) return { treffer: naechste };
+  if (naechste && Math.abs(naechste.start - ort.ticks) * geometrie(beat, proZeile).takte[ort.takt - 1].proTick <= 0.65) return { treffer: naechste };
 
   const start = einrasten(beat, ort, raster);
   const schonDa = aufDerLinie.find((n) => n.start === start);

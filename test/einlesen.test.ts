@@ -90,6 +90,15 @@ it('liest auch ein zusammengerücktes Zeichen für zwei Takte', async () => {
   expect(e.beat.wiederholungen).toEqual(eng.wiederholungen);
   expect(kurz(e.beat)).toEqual(kurz(eng));
 });
+it('liest auch 16/8 mit zwei Takten pro Zeile und Zeilen mit einzelnen 2/4-Takten', async () => {
+  for (const taktarten of [Array(5).fill([16, 8]), [[4, 4], [2, 4], [4, 4], [4, 4], [4, 4], [4, 4]]] as Beat['taktarten'][]) {
+    const b: Beat = { ...neuerBeat('Lang', key), takte: taktarten.length, taktarten, noten: taktarten.flatMap((_, i) => [n(kick, i + 1, 0), n(snare, i + 1, 48)]), song: beat.song };
+    const pdf = await pdfjs.getDocument({ data: await songPdf(b, schriften), disableFontFace: true, fontExtraProperties: true, verbosity: 0 }).promise;
+    const e = (await liesNoten(await liesPdf(pdf as never, pdfjs as never), keinBild, key))!;
+    expect(e.beat.taktarten).toEqual(b.taktarten);
+    expect(kurz(e.beat)).toEqual(kurz(b));
+  }
+});
 it('liest dasselbe aus einem Bild', async () => {
   const e = (await liesNoten([null], () => scan(), key))!;
   expect(kurz(e.beat)).toEqual(kurz(beat));

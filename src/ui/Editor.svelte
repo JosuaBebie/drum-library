@@ -30,7 +30,7 @@
   const PRO_ZEILE = 3;
   const ZIELNAMEN = { segno: 'Segno', coda: 'Coda' };
   const KLAMMERN = ['1', '2', '3', '4', '1,2', '1,2,3'];
-  const TAKTARTEN = ['2/4', '3/4', '4/4', '5/4', '6/4', '7/4', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8'];
+  const TAKTARTEN = ['2/4', '3/4', '4/4', '5/4', '6/4', '7/4', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8', '16/8'];
 
   let beat = $state.raw<Beat | null>(null);
   let haupt = $state.raw<Key | null>(null);

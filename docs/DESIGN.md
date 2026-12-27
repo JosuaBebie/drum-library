@@ -177,9 +177,8 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 ## Notenbild
 
 - Fünf Notenlinien, Schlagzeugschlüssel am Zeilenanfang, Taktart am Anfang und bei jedem Wechsel.
-- Bei gleicher Taktart sind alle Takte gleich breit. Bei gemischten Taktarten ist gleiche Zeit gleich breit, ein
-  3/4-Takt ist also schmaler als ein 4/4-Takt daneben. 4 Takte füllen die Zeilenbreite, eine angefangene letzte Zeile bleibt links
-  bündig mit derselben Taktbreite.
+- **Jede Zeile füllt die ganze Breite.** Nur die letzte darf kürzer sein, wenn noch Takte hineinpassen. Innerhalb einer Zeile
+  ist gleiche Zeit gleich breit, ein 2/4-Takt also halb so breit wie ein 4/4-Takt daneben.
 - **x-Position einer Note** = Taktanfang + Taktinnenrand + `start × Breite pro ganze Note`. Die Breite pro ganze
   Note ergibt sich aus der Taktbreite und der Taktart. Für Taktstrich und Rand gibt es einen festen Abstand,
   der nicht von der Zeit abhängt.
@@ -194,8 +193,9 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
   Taktende), zuoberst die Klammern. Alles sitzt so tief wie möglich und rückt nur hoch, wenn es sich in die Quere
   kommt. Nur Zeilen, über denen etwas steht, werden höher.
 - **Ablauf:** Vor D.S., D.C. und nach Fine steht ein Doppelstrich, die Coda unterbricht die Zeile nicht.
-- **Immer 4 Plätze pro Zeile:** Fiele ein Wiederholungszeichen für zwei Takte auf den Zeilenumbruch, rücken beide Takte in den
-  letzten Platz der oberen Zeile zusammen, jeder halb so breit wie sonst. Das gilt überall, auch im Editor.
+- **4 Plätze pro Zeile, im Editor 3:** Takte bis 5/4 belegen einen Platz, längere so viele, wie sie ganze Noten lang sind.
+  12/8 und 16/8 stehen darum zu zweit. Hat ein Beat nur Takte bis 2/4, stehen acht in einer Zeile.
+- **Ein Wiederholungszeichen für zwei Takte ist so breit wie ein Takt** (Entscheid vom 27.12.2026), überall.
 
 ## A4-Export
 

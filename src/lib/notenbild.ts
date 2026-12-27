@@ -3,7 +3,7 @@ import { instrumentVon, ordne, selbe } from './bearbeiten.ts';
 import { GLYPHEN, type Glyph } from './glyphen.ts';
 import { angabeBei, SPRUENGE, TAKTE_PRO_ZEILE, wiederholungBei, type Beat, type Instrument, type Kopf, type Note, type Wiederholung, type Ziel } from './modell.ts';
 import { balkengruppen, schreibe, type Ereignis, type Fenster } from './schreibregeln.ts';
-import { gleicheTaktart, schreibweise, taktLaenge, zaehlsilbe, zaehlung, zaehlzeit, type Taktart } from './zeit.ts';
+import { GANZE, gleicheTaktart, schreibweise, taktLaenge, zaehlsilbe, zaehlung, zaehlzeit, type Taktart } from './zeit.ts';
 
 // Rechnet einen Beat in Zeichenelemente um. Einheit: 1 = ein Zwischenraum, y = 0 ist die mittlere Linie,
 // y wächst nach unten. Gezeichnet wird in ui/Notenbild.svelte.
@@ -47,62 +47,75 @@ export interface Zeile { ersterTakt: number; takte: number; elemente: Element[];
 
 export interface Geometrie {
   /** Pro Takt: linker und rechter Taktstrich und der Ort des ersten Schlags. */
-  takte: { links: number; rechts: number; null: number; wechsel: boolean }[];
-  proTick: number;
+  /** `proTick` ist innerhalb einer Zeile überall gleich. */
+  takte: { links: number; rechts: number; null: number; wechsel: boolean; proTick: number }[];
 }
 
 /**
- * Der erste Takt jeder Zeile. Ein Wiederholungszeichen für zwei Takte steht auf dem Taktstrich dazwischen und lässt
- * sich nicht trennen. Fiele es auf den Umbruch, rücken beide Takte in den letzten Platz der oberen Zeile zusammen:
- * `eng` nennt sie, jeder ist halb so breit wie sonst.
+ * Der erste Takt jeder Zeile und die belegten Plätze. Eine Zeile hat `proZeile` Plätze:
+ * - Takte bis 5/4 belegen einen. So stehen auch bei Taktwechseln vier in einer Zeile.
+ * - Längere belegen so viele, wie sie ganze Noten lang sind: 12/8 und 16/8 stehen zu zweit.
+ * - Hat der Beat nur kurze Takte bis 2/4, belegt jeder einen halben: Sie stehen zu acht.
+ * - Ein Wiederholungszeichen für zwei Takte braucht zusammen nur den Platz eines Takts. `eng` nennt diese Takte.
  */
-export function zeilen(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): { anfaenge: number[]; eng: Set<number> } {
+export function zeilen(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE) {
+  const laengen = beat.taktarten.map((art) => taktLaenge(art) / GANZE);
+  const kurz = laengen.every((l) => l <= 0.5);
+  const plaetze = laengen.map((l) => (kurz ? 0.5 : l <= 1.25 ? 1 : Math.min(l, proZeile)));
   const zweier = new Set(beat.wiederholungen.filter((w) => w.takte === 2).map((w) => w.takt));
   const anfaenge = [1];
   const eng = new Set<number>();
-  let platz = 0;
+  let belegt = 0;
   for (let takt = 1; takt <= beat.takte; ) {
-    if (platz === proZeile) { anfaenge.push(takt); platz = 0; }
     const zwei = zweier.has(takt);
-    if (zwei && platz === proZeile - 1) eng.add(takt).add(takt + 1);
-    platz += zwei && !eng.has(takt) ? 2 : 1;
+    if (zwei) eng.add(takt).add(takt + 1);
+    const platz = zwei ? Math.max(plaetze[takt - 1], plaetze[takt]) : plaetze[takt - 1];
+    if (belegt + platz > proZeile) { anfaenge.push(takt); belegt = 0; }
+    belegt += platz;
     takt += zwei ? 2 : 1;
   }
-  return { anfaenge, eng };
+  return { anfaenge, eng, plaetze, belegt };
 }
 
 /**
- * Streng proportional: Im ganzen Beat ist gleiche Zeit gleich breit, unabhängig vom Inhalt. Sind alle Taktarten
- * gleich, sind es auch alle Takte. Sonst ist ein 3/4-Takt drei Viertel so breit wie ein 4/4-Takt daneben.
+ * In einer Zeile ist gleiche Zeit gleich breit, unabhängig vom Inhalt: Ein 2/4-Takt ist halb so breit wie ein 4/4-Takt
+ * daneben. Jede Zeile füllt die ganze Breite. Nur die letzte darf kürzer sein, wenn noch Takte hineinpassen: Sie wird so
+ * gesetzt, als folgten weitere Takte in der häufigsten Taktart des Beats.
  */
 export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Geometrie {
-  const { anfaenge, eng } = zeilen(beat, proZeile);
+  const { anfaenge, eng, plaetze, belegt } = zeilen(beat, proZeile);
   const rand = MASS.takt - MASS.innen;
-  const takte = beat.taktarten.map((art, i) => {
-    const neu = i > 0 && !gleicheTaktart(art, beat.taktarten[i - 1]);
+  const masse = beat.taktarten.map((art, i) => {
+    const wechsel = i > 0 && !gleicheTaktart(art, beat.taktarten[i - 1]);
     const vorn = anfaenge.includes(i + 1);
     const flam = angabeBei(beat, i + 1)?.anfang && beat.noten.some((n) => n.flam && n.takt === i + 1 && n.start === 0);
     const teil = eng.has(i + 1) ? 0.5 : 1;
-    return { voll: taktLaenge(art), laenge: taktLaenge(art) * teil, rand: rand * teil, wechsel: neu, extra: (neu && !vorn ? MASS.wechsel : 0) + (flam ? MASS.flam : 0) };
+    return { laenge: taktLaenge(art) * teil, rand: rand * teil, wechsel, extra: (wechsel && !vorn ? MASS.wechsel : 0) + (flam ? MASS.flam : 0) };
   });
-  let proTick = MASS.innen / Math.max(...takte.map((t) => t.voll));
+  const anzahl = beat.taktarten.map((a) => beat.taktarten.filter((b) => gleicheTaktart(a, b)).length);
+  const ueblich = anzahl.indexOf(Math.max(...anzahl));
+  const takte: Geometrie['takte'] = [];
   for (const [i, erster] of anfaenge.entries()) {
-    const zeile = takte.slice(erster - 1, (anfaenge[i + 1] ?? Infinity) - 1);
-    const fest = zeile.reduce((s, t) => s + t.rand + t.extra, 0);
-    proTick = Math.min(proTick, (proZeile * MASS.takt - fest) / zeile.reduce((s, t) => s + t.laenge, 0));
+    const zeile = masse.slice(erster - 1, (anfaenge[i + 1] ?? Infinity) - 1);
+    let fest = zeile.reduce((s, t) => s + t.rand + t.extra, 0);
+    let ticks = zeile.reduce((s, t) => s + t.laenge, 0);
+    if (i === anfaenge.length - 1)
+      for (let p = belegt + plaetze[ueblich]; p <= proZeile; p += plaetze[ueblich]) {
+        fest += rand;
+        ticks += taktLaenge(beat.taktarten[ueblich]);
+      }
+    const proTick = (proZeile * MASS.takt - fest) / ticks;
+    let x: number = MASS.kopf;
+    for (const t of zeile) {
+      const links = x;
+      x += t.extra + t.rand + t.laenge * proTick;
+      takte.push({ links, rechts: x, null: links + t.extra + MASS.randLinks, wechsel: t.wechsel, proTick });
+    }
   }
-  let x: number = MASS.kopf;
-  return {
-    proTick,
-    takte: takte.map((t, i) => {
-      const links = anfaenge.includes(i + 1) ? MASS.kopf : x;
-      x = links + t.extra + t.rand + t.laenge * proTick;
-      return { links, rechts: x, null: links + t.extra + MASS.randLinks, wechsel: t.wechsel };
-    }),
-  };
+  return { takte };
 }
 
-export const zeitX = (g: Geometrie, takt: number, ticks: number) => g.takte[takt - 1].null + ticks * g.proTick;
+export const zeitX = (g: Geometrie, takt: number, ticks: number) => g.takte[takt - 1].null + ticks * g.takte[takt - 1].proTick;
 
 /** Alle Hälse zeigen nach oben und stehen rechts vom Kopf. */
 export const halsX = (g: Geometrie, takt: number, ticks: number) => zeitX(g, takt, ticks) + MASS.kopfbreite - HALSDICKE / 2;
@@ -244,7 +257,7 @@ function zeichneNoten(
     }
     // Die Vorschlagsnote nimmt sich bis zum Schlag davor so viel Platz, dass ihr Fähnchen frei steht.
     const davor = Math.max(...einsaetze.filter((s) => s < a.start), -Infinity);
-    const platz = davor < 0 ? 1.15 : (a.start - davor) * geo.proTick - W - 0.05;
+    const platz = davor < 0 ? 1.15 : (a.start - davor) * geo.takte[takt - 1].proTick - W - 0.05;
     for (const { note, instrument } of sortiert) {
       if (!note.flam) continue;
       const klammer = note.akzent === 'leise' ? 0.45 : 0;
@@ -456,8 +469,14 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
         const mitte = takt === erster ? 3.9 : geo.takte[takt - 1].links + 2.1;
         beat.taktarten[takt - 1].forEach((zahl, i) => {
           const ziffern = [...String(zahl)].map((z) => `zahl${z}` as Glyph);
-          const breite = ziffern.length * 1.6;
-          ziffern.forEach((glyph, k) => el.push({ art: 'glyph', teil: 'system', glyph, x: mitte - breite / 2 + k * 1.6, y: i === 0 ? -1 : 1 }));
+          // Die 1 ist schmaler. Zweistellige Zahlen halten so am Zeilenanfang Abstand zum Schlüssel.
+          const weit = ziffern.map((z) => (z === 'zahl1' ? 1.25 : 1.6));
+          const breite = weit.reduce((a, b) => a + b, 0);
+          let x = Math.max(mitte - breite / 2, takt === erster ? 2.6 : -Infinity);
+          ziffern.forEach((glyph, k) => {
+            el.push({ art: 'glyph', teil: 'system', glyph, x, y: i === 0 ? -1 : 1 });
+            x += weit[k];
+          });
         });
       }
       for (let takt = erster; takt < erster + takte; takt++) {

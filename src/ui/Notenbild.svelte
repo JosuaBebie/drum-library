@@ -66,7 +66,7 @@
     const { x, y } = punktIn(e.currentTarget as SVGSVGElement, e.clientX, e.clientY);
     const takt = takte(z).find((t) => x >= geo.takte[t - 1].links && x < geo.takte[t - 1].rechts);
     if (!takt) return null;
-    return { takt, ticks: (x - geo.takte[takt - 1].null - MASS.kopfbreite / 2) / geo.proTick, linie: -y * 2 };
+    return { takt, ticks: (x - geo.takte[takt - 1].null - MASS.kopfbreite / 2) / geo.takte[takt - 1].proTick, linie: -y * 2 };
   }
 
   // Ziehen mit der linken Maustaste spannt einen Rahmen auf, auch über mehrere Zeilen.
