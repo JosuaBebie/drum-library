@@ -158,7 +158,8 @@ diese Regeln (`src/lib/schreibregeln.ts`). Das Raster, mit dem geklickt wurde, h
 1. Eine Note reicht bis zum nächsten Schlag, egal auf welchem Instrument, höchstens bis zum Ende ihrer Zählzeit.
 2. Geht das nicht mit einer einzigen Note auf (bei 32teln), endet sie auf der wichtigsten Stelle dazwischen.
 3. Liegt ein Schlag neben dem geraden Raster, ist es eine Triole: die grösste, in die alles passt. Eine Vierteltriole
-   braucht ihren zweiten und dritten Schlag, sonst sind es Achteltriolen.
+   braucht ihren zweiten und dritten Schlag, sonst sind es Achteltriolen. Hat eine Triole mehrere Schläge, ist jeder nur ein
+   Drittel lang: Achtel, Achtelpause, Achtel statt Viertel, Achtel (Entscheid vom 27.12.2026). So hängen alle am selben Balken.
 4. Länger als eine Zählzeit wird eine Note nur, wenn sie mit einer so langen Notenlänge gesetzt wurde, und nur,
    solange bis zum nächsten Schlag Platz ist.
 5. Pausen stehen nur, wo Hände und Füsse schweigen, möglichst gross, nie über eine Zählzeit hinaus.
@@ -326,7 +327,7 @@ und Zeichen. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeic
   selbst wird nicht geladen.
 - **Instrumente ohne Linie** (`"linie": null`) sind im Key vorhanden, aber nicht benutzt, wie die grauen Zeilen in Aered.
 - **Leerer Takt:** Er zeigt eine ganze Pause.
-- **Triolenklammer:** Sie entfällt, wenn ein Balken genau die Gruppe zeigt. Dann steht nur die «3» darüber. Klammer und Ziffer
+- **Triolenklammer:** Sie entfällt, wenn ein Balken die ganze Gruppe zeigt, auch mit einer Pause in der Mitte. Dann steht nur die «3» darüber. Klammer und Ziffer
   richten sich nach den Hälsen.
 - **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien
   gut treffen lassen. Es stehen höchstens 3 Takte pro Zeile (Übersicht: 4), auf schmalen Bildschirmen scrollt die Zeile.

@@ -315,8 +315,9 @@ function zeichneNoten(
     const x2 = halsX(geo, takt, letzte);
     const enden = [...raender].flatMap(([start, y]) => (start >= f.start && start < f.ende ? [y] : []));
     const y = Math.min(-2.5, ...enden) - 1.05;
-    const lueckenlos = drin.reduce((s, a) => s + a.dauer, 0) === f.ende - f.start;
-    const einBalken = lueckenlos && gruppen.some((g) => g.length === drin.length && g.every((a, i) => a === drin[i]));
+    // Pausen mitten unter dem Balken stören nicht, am Rand braucht es die Klammer.
+    const vonBisEnde = drin[0]?.start === f.start && drin.at(-1)!.start + drin.at(-1)!.dauer === f.ende;
+    const einBalken = vonBisEnde && gruppen.some((g) => g.length === drin.length && g.every((a, i) => a === drin[i]));
     const m = einBalken ? (drin[0].halsX + drin.at(-1)!.halsX) / 2 : (x1 + x2) / 2;
     raus.push({ art: 'glyph', teil: 'triole', glyph: 'triole', x: m - 0.63, y: y + 0.75 });
     if (einBalken) continue;

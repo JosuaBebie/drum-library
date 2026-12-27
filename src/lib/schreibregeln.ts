@@ -7,6 +7,8 @@ import { GRUNDWERTE, istTriolisch, kuerze, taktLaenge, zaehlzeit, type Taktart }
 //  2. Geht das nicht mit einer einzigen Note auf, endet sie auf der wichtigsten Stelle dazwischen.
 //  3. Liegt ein Schlag neben dem geraden Raster, ist es eine Triole: die grösste, in die alles passt.
 //     Über mehrere Zählzeiten (Vierteltriole) geht sie nur, wenn ihr zweiter und dritter Schlag da sind.
+//     Hat sie mehrere Schläge, ist jeder nur ein Drittel lang, die Lücke füllt eine Pause: Achtel, Pause, Achtel
+//     statt Viertel, Achtel. So hängen alle am selben Balken.
 //  4. Länger als eine Zählzeit wird eine Note nur auf Wunsch (`lang`) und nur, solange Platz ist.
 //  5. Pausen stehen nur, wo nichts klingt, so gross wie möglich, nie über eine Zählzeit hinaus.
 //  6. Balken verbinden alles mit Fähnchen innerhalb einer Zählzeit oder Triole.
@@ -38,14 +40,17 @@ const GERADE = GRUNDWERTE.flatMap((w) => (w > 6 ? [w * 1.5, w] : [w]));
 /** Wie wichtig eine Stelle im Takt ist: Schlag vor Achtel vor 16tel. */
 const gewicht = (t: number) => { let g = 3; while (t % (g * 2) === 0 && g < 192) g *= 2; return g; };
 
-/** Regeln 1, 2 und 4. dauer 0 heisst: Der Schlag liegt zu nah am nächsten, um ihn zu schreiben. */
+/** Regeln 1 bis 4. dauer 0 heisst: Der Schlag liegt zu nah am nächsten, um ihn zu schreiben. */
 export function dauern(einsaetze: Einsatz[], fenster: Fenster[], taktart: Taktart): Ereignis[] {
   const ende = taktLaenge(taktart);
   const zz = zaehlzeit(taktart);
   return einsaetze.map(({ start, lang }, i) => {
     const naechster = einsaetze[i + 1]?.start ?? ende;
     const f = fenster.find((w) => start >= w.start && start < w.ende);
-    if (f) return { start, dauer: Math.min(naechster, f.ende) - start };
+    if (f) {
+      const allein = einsaetze.filter((e) => e.start >= f.start && e.start < f.ende).length === 1;
+      return { start, dauer: Math.min(naechster - start, f.ende - start, allein ? Infinity : f.einheit) };
+    }
     if (start % 3) return { start, dauer: 0 };
     const frei = Math.min(naechster, fenster.find((w) => w.start > start)?.start ?? ende) - start;
     if (lang) {

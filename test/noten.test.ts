@@ -101,8 +101,8 @@ describe('Noten löschen', () => {
   });
   it('löst eine Triole auf, von der nur der Schlag bleibt', () => {
     const b = beat([N('snare', '0'), N('snare', '1/12'), N('snare', '1/6'), N('snare', '1/2'), N('snare', '7/12')]);
-    expect(kurz(ohne(b, '1/12'))).toEqual(['snare 0 1/6', 'snare 1/2 1/12', 'snare 1/6 1/12', 'snare 7/12 1/6']);
-    expect(kurz(ohne(b, '1/12', '1/6'))).toEqual(['snare 0 1/4', 'snare 1/2 1/12', 'snare 7/12 1/6']);
+    expect(kurz(ohne(b, '1/12'))).toEqual(['snare 0 1/12', 'snare 1/2 1/12', 'snare 1/6 1/12', 'snare 7/12 1/12']);
+    expect(kurz(ohne(b, '1/12', '1/6'))).toEqual(['snare 0 1/4', 'snare 1/2 1/12', 'snare 7/12 1/12']);
   });
 });
 
@@ -273,8 +273,8 @@ describe('Schreibregeln', () => {
   });
   it('kennt alle Triolen-Muster einer Zählzeit', () => {
     expect(laengen(['0', '1/12', '1/6'])).toBe('1/12 1/12 1/12');
-    expect(laengen(['0', '1/6'])).toBe('1/6 1/12');
-    expect(laengen(['0', '1/12'])).toBe('1/12 1/6');
+    expect(laengen(['0', '1/6'])).toBe('1/12 1/12');
+    expect(laengen(['0', '1/12'])).toBe('1/12 1/12');
     expect(laengen(['1/12', '1/6'])).toBe('1/12 1/12');
     expect(laengen(['1/12'])).toBe('1/6');
     expect(laengen(['1/6'])).toBe('1/12');
@@ -467,25 +467,36 @@ describe('Notenbild', () => {
     expect(stummel.b).toBeLessThan(lang.b / 2);
     expect(stummel.x + stummel.b).toBeCloseTo(lang.x + lang.b);
   });
+  it('alle Schläge einer Triole hängen am selben Balken, die Lücke füllt eine Pause', () => {
+    const teile = (...starts: string[]) => {
+      const el = elemente(beat([...starts.map((s) => N('kick', s, '1/12')), ...['1/4', '1/2', '3/4'].map((s) => N('snare', s))]));
+      return [el.filter((e) => e.teil === 'balken').length, el.flatMap((e) => (e.art === 'glyph' && e.teil === 'pause' ? [e.glyph] : [])), el.filter((e) => e.teil === 'triole' && e.art === 'linie').length];
+    };
+    expect(teile('0', '1/12', '1/6')).toEqual([1, [], 0]);
+    expect(teile('0', '1/6')).toEqual([1, ['pause24'], 0]); // Achtel, Pause, Achtel: der Balken reicht über alles
+    expect(teile('0', '1/12')).toEqual([1, ['pause24'], 4]); // die Pause steht am Rand, darum eine Klammer
+    expect(teile('1/12', '1/6')).toEqual([1, ['pause24'], 4]);
+    expect(teile('1/12')).toEqual([0, ['pause24'], 4]); // ein einzelner Schlag bleibt eine Viertel
+  });
   it('klammert Triolen nur, wenn kein Balken sie zeigt', () => {
     const klammern = (b: Beat) => elemente(b).filter((e) => e.teil === 'triole' && e.art === 'linie').length;
     const achtel = beat([N('snare', '0', '1/12'), N('snare', '1/12', '1/12'), N('snare', '1/6', '1/12')]);
     expect(glyphen(achtel, 'triole')).toHaveLength(1);
     expect(klammern(achtel)).toBe(0);
-    expect(klammern(beat([N('snare', '0', '1/12'), N('snare', '1/6', '1/12')]))).toBe(4);
+    expect(klammern(beat([N('snare', '0', '1/12'), N('snare', '1/12', '1/12')]))).toBe(4);
   });
   it('zeigt nur eine Pause, wo Hände und Füsse schweigen', () => {
-    // Josuas Beispiel vom 23.12.
+    // Josuas Beispiel vom 23.12. Die Pause am Ende gehört zur Triole (27.12.).
     const b = beat([N('snare', '1/8', '1/8'), N('tom-hoch', '1/4', '1/12'), N('kick', '3/4', '1/12'), N('snare', '5/6', '1/12')]);
     const x = (t: string) => zeitX(geometrie(b), 1, ausBruch(t));
     const pausenX = elemente(b).flatMap((e) => (e.art === 'glyph' && e.teil === 'pause' ? [[e.glyph, e.x]] : []));
-    expect(pausenX).toEqual([['pause24', x('0')], ['pause48', x('1/2')]]);
+    expect(pausenX).toEqual([['pause24', x('0')], ['pause48', x('1/2')], ['pause24', x('11/12')]]);
     expect(glyphen(b, 'triole')).toHaveLength(1);
   });
   it('schreibt keine Pause, solange die andere Stimme klingt', () => {
     expect(glyphen(beat([N('kick', '0', '1/4'), N('snare', '1/4', '1/4'), N('kick', '1/2', '1/4'), N('snare', '3/4', '1/4')]), 'pause')).toEqual([]);
-    // Gerade Achtel unten, Triole oben: Der Rest dazwischen ist keine ganze Triolennote.
-    expect(glyphen(beat([N('kick', '0', '1/8'), N('snare', '1/6', '1/12'), N('kick', '1/4', '1/4'), N('kick', '1/2', '1/2')]), 'pause')).toEqual([]);
+    // Zwei Schläge einer Triole: genau eine Pause dazwischen.
+    expect(glyphen(beat([N('kick', '0', '1/8'), N('snare', '1/6', '1/12'), N('kick', '1/4', '1/4'), N('kick', '1/2', '1/2')]), 'pause')).toEqual(['pause24']);
   });
   it('zeigt leere Takte als ganze Pause und schweigende Stimmen gar nicht', () => {
     expect(glyphen(beat([]), 'pause')).toEqual(['pause192']);
