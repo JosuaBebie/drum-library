@@ -560,3 +560,12 @@ describe('Angaben zu Takten', () => {
     expect(texte(b).map((t) => t.text)).toEqual(['1.', '2.']);
   });
 });
+
+it('die 3 einer Triole steht in der Mitte ihres Balkens', () => {
+  for (const instrument of ['hihat', 'kick']) {
+    const el = elemente(beat(['0', '1/12', '1/6'].map((s) => N(instrument, s))));
+    const b = el.find((e) => e.teil === 'balken') as Element & { art: 'flaeche' };
+    const drei = el.find((e) => e.teil === 'triole') as Element & { art: 'glyph' };
+    expect(drei.x + 0.63).toBeCloseTo(b.x + b.b / 2, 5);
+  }
+});

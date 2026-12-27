@@ -74,7 +74,7 @@
   </section>
 {/snippet}
 
-<svelte:head><title>{selbst?.name ?? 'Drum Library'}</title></svelte:head>
+<svelte:head><title>{selbst?.name ?? 'Drum Notebook'}</title></svelte:head>
 
 {#if pfad && !selbst}
   <h1>Dieses Kapitel gibt es nicht</h1>

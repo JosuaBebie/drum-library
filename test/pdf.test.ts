@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { expect, it } from 'vitest';
 import { leseKey, neuerBeat, type Beat } from '../src/lib/modell.ts';
-import { seiten, songPdf } from '../src/lib/pdfexport.ts';
+import { blaetter, umbrich } from '../src/lib/blatt.ts';
+import { songPdf } from '../src/lib/pdfexport.ts';
 
 const key = leseKey(JSON.parse(readFileSync('library/key.json', 'utf8')));
 const song = (takte: number): Beat => ({
@@ -11,22 +12,44 @@ const song = (takte: number): Beat => ({
   angaben: [{ takt: 1, text: 'Vers', ziel: 'segno' }],
   song: { interpret: 'X', tempo: 104, drummer: '', transcriber: '' },
 });
-const schrift = (name: string) => new Uint8Array(readFileSync(`node_modules/@fontsource/overpass/files/overpass-${name}-normal.woff2`));
-const schriften = { normal: [schrift('latin-400'), schrift('latin-ext-400')], fett: [schrift('latin-700'), schrift('latin-ext-700')] };
+const schrift = (name: string, dicke: number) => ['latin', 'latin-ext'].map((teil) => new Uint8Array(readFileSync(`node_modules/@fontsource/${name}/files/${name}-${teil}-${dicke}-normal.woff2`)));
+const schriften = { normal: schrift('overpass', 400), fett: schrift('overpass', 700), titel: schrift('syne', 700), interpret: schrift('syne', 500) };
 
 it('verteilt alle Zeilen auf Seiten, ohne eine zu verlieren oder über den Rand zu setzen', () => {
-  const blaetter = seiten(song(200));
-  expect(blaetter.flat().map((z) => z.zeile.ersterTakt)).toEqual(Array.from({ length: 50 }, (_, i) => i * 4 + 1));
-  expect(blaetter.length).toBeGreaterThan(2);
-  for (const blatt of blaetter) expect(blatt.at(-1)!.y).toBeLessThan(780);
+  const seiten = blaetter(song(200));
+  expect(seiten.flatMap((s) => s.zeilen).map((z) => z.zeile.ersterTakt)).toEqual(Array.from({ length: 50 }, (_, i) => i * 4 + 1));
+  expect(seiten.length).toBeGreaterThan(2);
+  for (const s of seiten) expect(s.zeilen.at(-1)!.y).toBeLessThan(780);
 });
 it('macht A4-Seiten', async () => {
   const b = song(100);
   const pdf = await PDFDocument.load(await songPdf(b, schriften));
-  expect(pdf.getPageCount()).toBe(seiten(b).length);
+  expect(pdf.getPageCount()).toBe(blaetter(b).length);
   expect(pdf.getPage(0).getSize()).toEqual({ width: 595.28, height: 841.89 });
 });
 it('exportiert nur Songs', async () => {
   const { song: _, ...ohne } = song(1);
   await expect(songPdf(ohne, schriften)).rejects.toThrow(/Songs/);
+});
+it('zeigt Drummer und Transcriber nur, wenn sie angegeben sind, und macht der Notiz Platz', () => {
+  const texte = (b: Beat) => blaetter(b)[0].texte.map((s) => s.text).join('|');
+  const b = song(4);
+  expect(texte(b)).not.toMatch(/Drummer|Transcriber/);
+  expect(texte({ ...b, song: { ...b.song!, drummer: 'Y' } })).toMatch(/Drummer: Y/);
+  const mit = { ...b, notiz: 'Ghost Notes ganz leise '.repeat(20) };
+  expect(texte(mit)).toMatch(/Ghost Notes/);
+  expect(blaetter(mit)[0].zeilen[0].y).toBeGreaterThan(Math.max(...blaetter(mit)[0].texte.filter((s) => s.text.includes('Ghost')).map((s) => s.y)));
+});
+it('bricht an Wörtern um, zu lange Wörter mittendrin', () => {
+  expect(umbrich('eins zwei  drei', 9)).toEqual(['eins zwei', 'drei']);
+  expect(umbrich('abcdefgh', 3)).toEqual(['abc', 'def', 'gh']);
+  expect(umbrich(' ', 9)).toEqual([]);
+});
+it('füllt die Seitenbreite, auch wenn ein langer Takt die anderen schmaler macht', () => {
+  const b = song(8);
+  for (const taktarten of [b.taktarten, b.taktarten.map((t, i): Beat['taktarten'][number] => (i === 5 ? [5, 4] : t))]) {
+    const [blatt] = blaetter({ ...b, taktarten });
+    const breite = Math.max(...blatt.zeilen.map((z) => z.zeile.breite)) * blatt.punkte;
+    expect(breite).toBeCloseTo(595.28 - 72, 0);
+  }
 });

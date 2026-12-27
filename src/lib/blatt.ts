@@ -1,0 +1,68 @@
+import type { Beat } from './modell.ts';
+import { notenbild, ZEILENBREITE, type Zeile } from './notenbild.ts';
+
+// Verteilt einen Song auf A4-Seiten. Vorschau (ui/Blatt.svelte) und Export (pdfexport.ts) zeichnen beide genau das.
+// Masse in Punkt (1/72 Zoll), y wächst nach unten.
+
+export const A4 = { breite: 595.28, hoehe: 841.89 };
+export const RAND = 36;
+const INNEN = A4.breite - 2 * RAND;
+const UNTEN = A4.hoehe - 48;
+const ABSTAND = 5;
+
+export type Schrift = 'titel' | 'interpret' | 'normal' | 'fett';
+export interface Satz { text: string; x: number; y: number; groesse: number; schrift: Schrift; anker: 'links' | 'mitte' | 'rechts' }
+export interface Blatt {
+  /** So viele Punkte ist ein Zwischenraum gross, im ganzen Song gleich. */
+  punkte: number;
+  /** y ist der obere Rand der Notenzeile. */
+  zeilen: { zeile: Zeile; y: number }[];
+  texte: Satz[];
+  /** Ort der Viertelnote vor dem Tempo, `punkte` ist ihre Grösse pro Zwischenraum. */
+  tempo?: { x: number; y: number; punkte: number };
+}
+
+/** Kleiner, wenn der Text sonst nicht passt. Die Breite ist geschätzt, damit Vorschau und Export gleich rechnen. */
+const passend = (text: string, groesse: number, platz: number, proZeichen: number) => Math.min(groesse, platz / ([...text].length * proZeichen));
+
+export function umbrich(text: string, zeichen: number): string[] {
+  const zeilen: string[] = [];
+  for (const wort of text.split(/\s+/).filter(Boolean).flatMap((w) => w.match(new RegExp(`.{1,${zeichen}}`, 'gu')) ?? [])) {
+    if (zeilen.length && zeilen.at(-1)!.length + 1 + wort.length <= zeichen) zeilen[zeilen.length - 1] += ` ${wort}`;
+    else zeilen.push(wort);
+  }
+  return zeilen;
+}
+
+export function blaetter(beat: Beat): Blatt[] {
+  const { song } = beat;
+  if (!song) throw new Error('Nur Songs haben Blätter');
+  const mitte = A4.breite / 2, rechts = A4.breite - RAND;
+  const kopf: Satz[] = [
+    { text: beat.titel, x: mitte, y: 60, groesse: passend(beat.titel, 27, INNEN, 0.66), schrift: 'titel', anker: 'mitte' },
+    { text: song.interpret, x: mitte, y: 82, groesse: passend(song.interpret, 14, INNEN, 0.62), schrift: 'interpret', anker: 'mitte' },
+    { text: `= ${song.tempo}`, x: RAND + 9, y: 113.5, groesse: 11, schrift: 'fett', anker: 'links' },
+  ];
+  const mitwirkende = [song.drummer && `Drummer: ${song.drummer}`, song.transcriber && `Transcriber: ${song.transcriber}`].filter(Boolean);
+  mitwirkende.forEach((text, i) => kopf.push({ text, x: rechts, y: 113.5 - (mitwirkende.length - 1 - i) * 12, groesse: passend(text, 9, INNEN * 0.7, 0.55), schrift: 'normal', anker: 'rechts' }));
+  // Die Notiz gilt für den ganzen Song, darum steht sie beim Tempo, bevor es losgeht.
+  const notiz = umbrich(beat.notiz, 105);
+  notiz.forEach((text, i) => kopf.push({ text, x: RAND, y: 130 + i * 12, groesse: 9, schrift: 'normal', anker: 'links' }));
+
+  // Vier 4/4-Takte füllen die Seite. Macht ein langer Takt alle Zeilen schmaler, wird dafür alles etwas grösser.
+  const zeilen = notenbild(beat);
+  const punkte = INNEN / Math.max(ZEILENBREITE / 1.3, ...zeilen.map((z) => z.breite));
+  const seiten: Blatt[] = [{ punkte, zeilen: [], texte: kopf, tempo: { x: RAND, y: 112, punkte: 3.6 } }];
+  let y = 122 + (notiz.length ? notiz.length * 12 + 4 : 0);
+  for (const zeile of zeilen) {
+    const hoehe = (zeile.unten - zeile.oben) * punkte;
+    if (y + hoehe > UNTEN && seiten.at(-1)!.zeilen.length) {
+      seiten.push({ punkte, zeilen: [], texte: [] });
+      y = RAND;
+    }
+    seiten.at(-1)!.zeilen.push({ zeile, y });
+    y += hoehe + ABSTAND;
+  }
+  seiten.forEach((s, i) => s.texte.push({ text: `${i + 1}/${seiten.length}`, x: mitte, y: A4.hoehe - 24, groesse: 9, schrift: 'normal', anker: 'mitte' }));
+  return seiten;
+}

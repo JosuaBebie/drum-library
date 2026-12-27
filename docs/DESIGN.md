@@ -1,4 +1,4 @@
-# Drum Library – Design
+# Drum Notebook – Design
 
 Stand: 21.12.2026 · mit Josua abgestimmt · Phasen 0–5 gebaut am 23.12.2026
 
@@ -137,7 +137,7 @@ library/
 - Sind die Taktarten gemischt, steht statt `taktart` die Liste `"taktarten": [[4,4],[3,4]]`, ein Eintrag pro Takt.
 - `"wiederholungen": [{"takt": 3, "takte": 2}]` (optional): Takt 3 und 4 wiederholen die zwei Takte davor. Solche
   Takte haben keine eigenen Noten und dieselbe Taktart wie ihr Original.
-- `"zahl": true` an einer Note (freiwillig): Über diesem Schlag steht dauerhaft seine Zählzahl.
+- `"zahl": true` an einer Note (freiwillig): Über diesem Schlag steht dauerhaft seine Zählzeit.
 - `angaben` (freiwillig): was über einem Takt oder an seinen Taktstrichen steht, höchstens ein Eintrag pro Takt.
   `text` (Vers, Chorus …), `anfang: true` und `ende: 2` (Wiederholungszeichen; die Zahl sagt, wie oft gespielt wird),
   `klammer: [1]` (erster, zweiter … Durchgang), `ziel` (`segno`, `coda`), `sprung` (`zu-coda`, `fine`, `dc`, `dc-fine`,
@@ -192,7 +192,7 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **Pausen:** Hände und Füsse teilen sich die Pausen. Eine Pause steht nur dort, wo keine der beiden Stimmen klingt,
   möglichst gross, aber nicht über eine Zählzeit hinaus.
 
-- **Über den Noten:** Zuunterst stehen die Zählzahlen, darüber Notiz, Segno und Coda (am Taktanfang) und Sprünge (am
+- **Über den Noten:** Zuunterst stehen die Zählzeiten, darüber Notiz, Segno und Coda (am Taktanfang) und Sprünge (am
   Taktende), zuoberst die Klammern. Alles sitzt so tief wie möglich und rückt nur hoch, wenn es sich in die Quere
   kommt. Nur Zeilen, über denen etwas steht, werden höher.
 - **Ablauf:** Vor D.S., D.C. und nach Fine steht ein Doppelstrich, die Coda beginnt eine neue Zeile.
@@ -201,7 +201,9 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 
 Songs lassen sich als PDF herunterladen, auch auf der Webseite. Seite 1: Titel gross in der Mitte, darunter der
 Interpret, links «Viertelnote = Tempo», rechts Drummer und Transcriber (nur wenn angegeben). Unten steht «1/4».
-Das Notenbild ist dasselbe wie in der Übersicht, 4 Takte füllen die Seitenbreite. Alles ist als Form gezeichnet,
+Die Notiz zum Song steht unter dem Tempo. 4 Takte füllen die Seitenbreite.
+In der Bibliothek zeigt ein Song diese Blätter klein nebeneinander, ein Klick zeigt sie gross. `src/lib/blatt.ts` verteilt
+den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Titel und Interpret sind in Syne gesetzt. Alles ist als Form gezeichnet,
 auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
 
 ## Editor
@@ -239,8 +241,8 @@ auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
 - **Takte:** «+» fügt nach dem gewählten Takt einen leeren ein, «−» entfernt den gewählten.
 - **Zweite Zeile der Leiste:** gilt für den gewählten Takt: Taktart, Takte, Wiederholungen, Klammern, Sprünge und Notiz.
   Fehlt für einen Sprung etwas (z. B. das Segno zu D.S.), steht es daneben. Speichern geht trotzdem.
-- **Schlagzahlen:** Mit einer Auswahl blendet der Knopf die Zählzahlen dauerhaft ein, nur dort, wo eine Note steht.
-- **Zählzahlen:** Über den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
+- **Zählzeiten einblenden:** Mit einer Auswahl blendet der Knopf die Zählzeiten dauerhaft ein, nur dort, wo eine Note steht.
+- **Zählzeiten:** Über den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
   Positionen ohne eigene Silbe, etwa 32tel dazwischen, zeigen einen Punkt.
 - **Löschen hinterlässt keine Spur:** Danach sieht alles aus, als wäre die Note nie da gewesen.
 
@@ -292,6 +294,9 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
   gut treffen lassen. Es stehen höchstens 2 Takte pro Zeile (Übersicht: 4), auf schmalen Bildschirmen scrollt die Zeile.
 - **Titel = Dateiname:** Ein geänderter Titel benennt beim Speichern auch die Datei um (`/` wird zu `-`).
 - **Reihenfolge im Key** bestimmt, welches Instrument der erste Klick auf eine Linie setzt.
+- **Automatisch speichern:** Der Editor speichert kurz nach jeder Änderung. Solange bei einem Song Interpret oder Tempo
+  fehlt, wartet er. Der Titel benennt die Datei erst um, wenn das Feld verlassen wird. Der Notation Key hat weiterhin
+  einen Knopf, weil er für alle neuen Beats gilt.
 - **Löschen** verschiebt nach `library/.papierkorb/`.
 
 ## Was der Bauende selbst entscheidet

@@ -19,7 +19,7 @@
 <div class={['rahmen', { breit: seite.art === 'beat' }]}>
   <nav aria-label="Kapitel" class={{ menue }}>
     <div class="kopf">
-      <a class="marke" href={link('ordner', '')}>Drum Library</a>
+      <a class="marke" href={link('ordner', '')}>Drum Notebook</a>
       <button class="auf" aria-expanded={menue} onclick={() => (menue = !menue)}>Kapitel</button>
     </div>
     <div class="inhalt">

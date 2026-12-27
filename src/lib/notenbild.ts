@@ -248,10 +248,11 @@ function zeichneStimme(
     const x2 = zeitX(geo, takt, letzte) + W;
     const enden = [...raender].flatMap(([start, y]) => (start >= f.start && start < f.ende ? [y] : []));
     const y = (auf ? Math.min(-2.5, ...enden) : Math.max(2.5, ...enden)) + r * 1.05;
-    const m = (x1 + x2) / 2;
-    raus.push({ art: 'glyph', teil: 'triole', glyph: 'triole', x: m - 0.63, y: y + 0.75 });
     const lueckenlos = drin.reduce((s, a) => s + a.dauer, 0) === f.ende - f.start;
     const einBalken = lueckenlos && gruppen.some((g) => g.length === drin.length && g.every((a, i) => a === drin[i]));
+    // Ohne Klammer gehört die Ziffer in die Mitte des Balkens, und der sitzt neben den Köpfen.
+    const m = einBalken ? (drin[0].halsX + drin.at(-1)!.halsX) / 2 : (x1 + x2) / 2;
+    raus.push({ art: 'glyph', teil: 'triole', glyph: 'triole', x: m - 0.63, y: y + 0.75 });
     if (einBalken) continue;
     const l = (ax: number, ay: number, bx: number, by: number) =>
       raus.push({ art: 'linie', teil: 'triole', x1: ax, y1: ay, x2: bx, y2: by, dicke: 0.12 });
@@ -304,7 +305,7 @@ const textbreite = (text: string, groesse: number) => [...text].length * groesse
 function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, fest: boolean, schritt: number | undefined, grenze: number): Element[] {
   const schrift = fest ? SCHRIFT_FEST : SCHRIFT;
   const raus: Element[] = [];
-  const belegt = fest ? [{ x1: -Infinity, x2: Infinity, y1: oben + 0.6 }] : zeile.elemente.filter((e) => e.teil !== 'system').map(kasten);
+  const belegt = zeile.elemente.filter((e) => e.teil !== 'system').map(kasten);
   const frei = (x1: number, x2: number) => Math.min(-2.3, ...belegt.filter((k) => k.x1 < x2 + 0.3 && k.x2 > x1 - 0.3).map((k) => k.y1)) - 0.55;
   const lege = (...elemente: Element[]) => { raus.push(...elemente); belegt.push(...elemente.map(kasten)); };
   const takte = Array.from({ length: zeile.takte }, (_, i) => zeile.ersterTakt + i);
@@ -317,9 +318,11 @@ function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, f
       ort: { takt, start }, text, blass: !bleibend.has(start), x: zeitX(geo, takt, start) + MASS.kopfbreite / 2,
     }));
   });
-  const hoehe = Math.min(...zahlen.map(({ x }) => frei(x - 0.6, x + 0.6)));
+  // Im Editor bleibt die Höhe beim Setzen gleich, solange nichts so hoch hinaufragt.
+  const hoehe = Math.min(fest ? oben + 1.4 : Infinity, ...zahlen.map(({ x }) => frei(x - 0.6, x + 0.6)));
   lege(...zahlen.map(({ x, text, ort, blass }): Element =>
     ({ art: 'text', teil: 'zahl', x, y: hoehe, text, groesse: schrift.zahl, fett: !blass || /\d/.test(text), anker: 'mitte', ort, ...(blass ? { blass } : {}) })));
+  if (fest) belegt.push({ x1: -Infinity, x2: Infinity, y1: hoehe - schrift.zahl * 0.72, y2: hoehe });
 
   for (const takt of takte) {
     const a = angabeBei(beat, takt);
@@ -483,7 +486,7 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
 
 function festeGrenzen(beat: Beat): [number, number] {
   const linien = beat.key.instrumente.flatMap((i) => (i.linie === null ? [] : [i.linie]));
-  return [linieY(Math.max(4, ...linien)) - 6.9, linieY(Math.min(-4, ...linien)) + 6.9];
+  return [linieY(Math.max(4, ...linien)) - 6.5, linieY(Math.min(-4, ...linien)) + 6.9];
 }
 
 function kasten(e: Element): { x1: number; x2: number; y1: number; y2: number } {

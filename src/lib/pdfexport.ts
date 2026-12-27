@@ -1,19 +1,12 @@
 import fontkit from '@pdf-lib/fontkit';
 import { LineCapStyle, PDFDocument, rgb, type PDFPage } from 'pdf-lib';
+import { A4, blaetter, RAND, type Satz, type Schrift } from './blatt.ts';
 import { GLYPHEN } from './glyphen.ts';
 import type { Beat } from './modell.ts';
-import { notenbild, ZEILENBREITE, type Element, type Zeile } from './notenbild.ts';
+import type { Element } from './notenbild.ts';
 
-// Setzt einen Song auf A4-Seiten. Das Notenbild kommt aus notenbild.ts, hier wird es nur verteilt und gezeichnet.
-// Masse in Punkt (1/72 Zoll), y zählt wie im Notenbild von oben nach unten.
+// Zeichnet die Blätter aus blatt.ts in ein PDF. Im PDF wächst y nach oben.
 
-const A4 = { breite: 595.28, hoehe: 841.89 };
-const RAND = 36;
-/** So viele Punkte ist ein Zwischenraum breit: 4 Takte füllen die Seitenbreite. */
-const PUNKTE = (A4.breite - 2 * RAND) / ZEILENBREITE;
-const KOPF = 122;
-const UNTEN = A4.hoehe - 48;
-const ABSTAND = 5;
 const TINTE = rgb(0, 0, 0);
 
 /** Der Teil von fontkit, den wir brauchen; die mitgelieferten Typen kennen ihn nicht vollständig. */
@@ -23,25 +16,8 @@ interface Font {
   layout(text: string): { glyphs: { path: { scale(x: number, y: number): { toSVG(): string } } }[]; positions: { xAdvance: number; xOffset: number }[] };
 }
 
-/** Verteilt die Zeilen auf Seiten. y ist der obere Rand der Zeile. */
-export function seiten(beat: Beat): { zeile: Zeile; y: number }[][] {
-  const blaetter: { zeile: Zeile; y: number }[][] = [[]];
-  let y = KOPF;
-  for (const zeile of notenbild(beat)) {
-    const hoehe = (zeile.unten - zeile.oben) * PUNKTE;
-    if (y + hoehe > UNTEN && blaetter.at(-1)!.length) {
-      blaetter.push([]);
-      y = RAND;
-    }
-    blaetter.at(-1)!.push({ zeile, y });
-    y += hoehe + ABSTAND;
-  }
-  return blaetter;
-}
-
-/** Die Schrift als Dateien. Je Schnitt mehrere, weil Sonderzeichen wie ř in einer eigenen Datei liegen. */
-export interface Schriften { normal: Uint8Array[]; fett: Uint8Array[] }
-type Anker = 'links' | 'mitte' | 'rechts';
+/** Die Schriften als Dateien. Je mehrere, weil Sonderzeichen wie ř in einer eigenen Datei liegen. */
+export type Schriften = Record<Schrift, Uint8Array[]>;
 
 /** Buchstaben als Formen, 1 = Schriftgrösse, y nach unten. So braucht das PDF keine eingebettete Schrift. */
 function setze(text: string, schnitte: Font[]): { formen: { pfad: string; x: number; skala: number }[]; breite: number } {
@@ -72,16 +48,15 @@ export async function songPdf(beat: Beat, schriften: Schriften): Promise<Uint8Ar
   const pdf = await PDFDocument.create();
   pdf.setTitle(beat.titel);
   pdf.setAuthor(song.interpret);
-  const [normal, fett] = [schriften.normal, schriften.fett].map((dateien) => dateien.map((d) => fontkit.create(d) as unknown as Font));
+  const fonts = Object.fromEntries(Object.entries(schriften).map(([name, dateien]) => [name, dateien.map((d) => fontkit.create(d) as unknown as Font)])) as Record<Schrift, Font[]>;
 
-  const schreibe = (seite: PDFPage, text: string, x: number, y: number, groesse: number, dick = false, anker: Anker = 'links', platz = Infinity) => {
-    const { formen, breite } = setze(text, dick ? fett : normal);
-    const g = Math.min(groesse, platz / breite);
-    const links = x - (anker === 'links' ? 0 : anker === 'mitte' ? (breite * g) / 2 : breite * g);
-    for (const f of formen) seite.drawSvgPath(f.pfad, { x: links + f.x * g, y: A4.hoehe - y, scale: f.skala * g, color: TINTE });
+  const schreibe = (seite: PDFPage, { text, x, y, groesse, schrift, anker }: Satz) => {
+    const { formen, breite } = setze(text, fonts[schrift]);
+    const links = x - (anker === 'links' ? 0 : anker === 'mitte' ? (breite * groesse) / 2 : breite * groesse);
+    for (const f of formen) seite.drawSvgPath(f.pfad, { x: links + f.x * groesse, y: A4.hoehe - y, scale: f.skala * groesse, color: TINTE });
   };
 
-  const zeichne = (seite: PDFPage, el: Element, x0: number, y0: number, punkte = PUNKTE) => {
+  const zeichne = (seite: PDFPage, el: Element, x0: number, y0: number, punkte: number) => {
     const X = (x: number) => x0 + x * punkte;
     const Y = (y: number) => A4.hoehe - y0 - y * punkte;
     // Glyphen und Striche rechnen in Zehnteln eines Zwischenraums.
@@ -92,24 +67,15 @@ export async function songPdf(beat: Beat, schriften: Schriften): Promise<Uint8Ar
       case 'linie': return seite.drawLine({ start: { x: X(el.x1), y: Y(el.y1) }, end: { x: X(el.x2), y: Y(el.y2) }, thickness: el.dicke * punkte, color: TINTE, lineCap: LineCapStyle.Butt });
       case 'flaeche': return seite.drawRectangle({ x: X(el.x), y: Y(el.y + el.h), width: el.b * punkte, height: el.h * punkte, color: TINTE });
       case 'kreis': return seite.drawCircle({ x: X(el.x), y: Y(el.y), size: el.r * punkte, borderColor: TINTE, borderWidth: 0.14 * punkte });
-      case 'text': return schreibe(seite, el.text, X(el.x), y0 + el.y * punkte, el.groesse * punkte, el.fett, el.anker);
+      case 'text': return schreibe(seite, { text: el.text, x: X(el.x), y: y0 + el.y * punkte, groesse: el.groesse * punkte, schrift: el.fett ? 'fett' : 'normal', anker: el.anker });
     }
   };
 
-  const blaetter = seiten(beat);
-  for (const [i, zeilen] of blaetter.entries()) {
+  for (const blatt of blaetter(beat)) {
     const seite = pdf.addPage([A4.breite, A4.hoehe]);
-    const mitte = A4.breite / 2, rechts = A4.breite - RAND;
-    if (i === 0) {
-      schreibe(seite, beat.titel, mitte, 58, 24, true, 'mitte', rechts - RAND);
-      schreibe(seite, song.interpret, mitte, 78, 14, false, 'mitte', rechts - RAND);
-      zeichne(seite, { art: 'glyph', teil: 'note', glyph: 'knopf48', x: 0, y: 0 }, RAND, 112, 3.6);
-      schreibe(seite, `= ${song.tempo}`, RAND + 9, 113.5, 11, true);
-      const mitwirkende = [song.drummer && `Drummer: ${song.drummer}`, song.transcriber && `Transcriber: ${song.transcriber}`].filter(Boolean);
-      mitwirkende.forEach((text, k) => schreibe(seite, text, rechts, 113.5 - (mitwirkende.length - 1 - k) * 12, 9, false, 'rechts', (rechts - RAND) * 0.7));
-    }
-    for (const { zeile, y } of zeilen) for (const el of zeile.elemente) zeichne(seite, el, RAND, y - zeile.oben * PUNKTE);
-    schreibe(seite, `${i + 1}/${blaetter.length}`, mitte, A4.hoehe - 24, 9, false, 'mitte');
+    for (const satz of blatt.texte) schreibe(seite, satz);
+    if (blatt.tempo) zeichne(seite, { art: 'glyph', teil: 'note', glyph: 'knopf48', x: 0, y: 0 }, blatt.tempo.x, blatt.tempo.y, blatt.tempo.punkte);
+    for (const { zeile, y } of blatt.zeilen) for (const el of zeile.elemente) zeichne(seite, el, RAND, y - zeile.oben * blatt.punkte, blatt.punkte);
   }
   return pdf.save();
 }

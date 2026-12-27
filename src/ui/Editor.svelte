@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { tick } from 'svelte';
   import { fehlendeZeichen, fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, naechstesInstrument, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
@@ -18,7 +19,7 @@
   import { exportiere } from './export.ts';
   import Symbol from './Symbol.svelte';
   import Zeichnung from './Zeichnung.svelte';
-  import { api, ersetzeAdresse, ladeBeat, ladeHauptKey, link, melde, tue, zustand } from './zustand.svelte.ts';
+  import { api, ersetzeAdresse, ladeBaum, ladeBeat, ladeHauptKey, link, melde, zustand } from './zustand.svelte.ts';
 
   let { pfad }: { pfad: string } = $props();
 
@@ -53,7 +54,7 @@
   $effect(() => {
     if (pfad === geladenerPfad) return;
     geladenerPfad = pfad;
-    beat = null; fehler = ''; zurueck = []; vor = []; ort = null; auswahl = NICHTS; gewaehlterTakt = 1;
+    beat = null; fehler = ''; speicherfehler = ''; gescheitert = null; zurueck = []; vor = []; ort = null; auswahl = NICHTS; gewaehlterTakt = 1;
     const gefragt = pfad;
     Promise.all([ladeBeat(pfad), ladeHauptKey()]).then(([b, k]) => {
       if (gefragt !== geladenerPfad) return;
@@ -71,7 +72,7 @@
     return { ...rest, titel: titel.trim(), notiz: notiz.trim(), ...(istSong ? { song: angaben } : {}) };
   });
   /** Was noch fehlt, damit sich der Beat speichern oder exportieren lässt. */
-  const mangel = $derived.by(() => {
+  const mangel: string = $derived.by(() => {
     if (!ganz?.titel) return istSong ? 'Der Song braucht einen Titel' : 'Der Beat braucht einen Titel';
     if (!ganz.song) return '';
     if (!ganz.song.interpret) return 'Der Song braucht einen Interpreten';
@@ -206,22 +207,56 @@
     exportiert = false;
   }
 
-  async function speichern() {
-    if (!ganz || !geaendert || speichert) return;
-    if (mangel) return melde(mangel, true);
+  // Gespeichert wird von selbst, kurz nach der letzten Änderung. Einen Titel zuerst fertig tippen lassen: Er
+  // benennt auch die Datei um.
+  let titelOffen = $state(false);
+  let speicherfehler = $state('');
+  /** Dieser Stand liess sich nicht speichern: erst bei der nächsten Änderung oder auf Knopfdruck nochmals versuchen. */
+  let gescheitert = $state.raw<Beat | null>(null);
+  $effect(() => {
+    if (ganz === gescheitert || !geaendert || mangel || titelOffen || speichert) return;
+    const uhr = setTimeout(speichern, 700);
+    return () => clearTimeout(uhr);
+  });
+
+  let laufend: Promise<void> | null = null;
+  function speichern(): Promise<void> {
+    return (laufend ??= schreibe().finally(() => (laufend = null)));
+  }
+  async function schreibe() {
+    if (!ganz || !geaendert || mangel) return;
     speichert = true;
-    const inhalt = schreibeBeat(ganz);
-    let neuerPfad = pfad;
-    await tue(async () => {
-      if (ganz.titel !== JSON.parse(gespeichert).titel) {
-        neuerPfad = await benenneBeatUm(pfad, ganz.titel);
-        if (neuerPfad !== pfad) { geladenerPfad = neuerPfad; ersetzeAdresse(link('beat', neuerPfad)); }
+    const stand = ganz;
+    let inhalt = ganz;
+    let fehlschlag = '';
+    try {
+      const alterTitel = JSON.parse(gespeichert).titel as string;
+      if (inhalt.titel !== alterTitel) {
+        try {
+          const neuerPfad = await benenneBeatUm(geladenerPfad, inhalt.titel);
+          if (neuerPfad !== geladenerPfad) { geladenerPfad = neuerPfad; ersetzeAdresse(link('beat', neuerPfad)); }
+          void ladeBaum();
+        } catch (e) {
+          // Zum Beispiel weil es den Namen schon gibt: Die Noten werden trotzdem gesichert, unter dem alten Titel.
+          fehlschlag = `Titel nicht geändert. ${(e as Error).message}`;
+          inhalt = { ...inhalt, titel: alterTitel };
+        }
       }
-      await api.schreibe(neuerPfad, inhalt);
-      gespeichert = inhalt;
-    }, 'Gespeichert');
+      const text = schreibeBeat(inhalt);
+      if (text !== gespeichert) await api.schreibe(geladenerPfad, text);
+      gespeichert = text;
+    } catch (e) {
+      fehlschlag = `Nicht gespeichert. ${(e as Error).message}`;
+    }
+    speicherfehler = fehlschlag;
+    gescheitert = fehlschlag ? stand : null;
     speichert = false;
   }
+  // Vor dem Verlassen der Seite sofort sichern. Läuft schon etwas, danach nochmals, was seither dazukam.
+  $effect(() => {
+    zustand.sichern = async () => { await laufend; await speichern(); await tick(); };
+    return () => { zustand.sichern = null; };
+  });
 
   // Auch bei jeder Mausbewegung, falls das Drücken oder Loslassen in einem anderen Fenster geschah.
   function merkeBefehl(e: KeyboardEvent | PointerEvent) { befehl = e.metaKey || e.ctrlKey; }
@@ -276,7 +311,7 @@
       </div>
       <div class="gruppe">
         <button aria-pressed={mitZahl(beat, auswahl.noten)} disabled={!auswahl.noten.length} onclick={zahlen}
-          title="Zeigt über den ausgewählten Noten dauerhaft die Zählzahlen">Schlagzahlen</button>
+          title="Über den ausgewählten Noten steht dann dauerhaft 1 e + a">Zählzeiten {mitZahl(beat, auswahl.noten) ? 'ausblenden' : 'einblenden'}</button>
       </div>
       <div class="gruppe">
         <button onclick={rueckgaengig} disabled={!zurueck.length} title="⌘Z">Rückgängig</button>
@@ -354,18 +389,24 @@
 {:else if beat && haupt}
 <div class={{ editor: true, lang: beat.takte > PRO_ZEILE }}>
   <div class="oben">
-    <input class="titel" bind:value={titel} aria-label="Titel" maxlength="100" />
+    <input class="titel" bind:value={titel} onfocus={() => (titelOffen = true)} onblur={() => (titelOffen = false)} aria-label="Titel" maxlength="100" />
     {#if istSong}<button disabled={exportiert} onclick={alsPdf}>Als PDF exportieren</button>{/if}
-    <button class="haupt" disabled={!geaendert || speichert} onclick={speichern}>Speichern</button>
+    <span class={['stand', { offen: geaendert && (mangel || speicherfehler) }]} role="status">
+      {#if geaendert && mangel}Noch nicht gespeichert. {mangel}
+      {:else if geaendert && speicherfehler}{speicherfehler}
+      {:else}{geaendert || speichert ? 'Speichert …' : 'Gespeichert'}{/if}
+    </span>
+    {#if geaendert && speicherfehler && !mangel}<button disabled={speichert} onclick={speichern}>Nochmals versuchen</button>{/if}
   </div>
   <div class="song">
     <label class="schalter"><input type="checkbox" bind:checked={istSong} /> Song</label>
     {#if istSong}
-      <label>Interpret <input bind:value={song.interpret} maxlength="100" required /></label>
-      <label>Tempo <input class="tempo" type="number" min={TEMPO.min} max={TEMPO.max} step="1" bind:value={song.tempo} required /></label>
-      <label>Drummer <input bind:value={song.drummer} maxlength="100" placeholder="freiwillig" /></label>
-      <label>Transcriber <input bind:value={song.transcriber} maxlength="100" placeholder="freiwillig" /></label>
+      <label><span>Interpret <b>*</b></span> <input bind:value={song.interpret} maxlength="100" required /></label>
+      <label><span>Tempo <b>*</b></span> <input class="tempo" type="number" min={TEMPO.min} max={TEMPO.max} step="1" bind:value={song.tempo} required /></label>
+      <label>Drummer <input bind:value={song.drummer} maxlength="100" /></label>
+      <label>Transcriber <input bind:value={song.transcriber} maxlength="100" /></label>
     {/if}
+    <label class="notiz">Notiz <input bind:value={notiz} maxlength="500" placeholder="Zum Beispiel: Ghost Notes ganz leise" /></label>
   </div>
 
   {#if abweichend || fehlende.length}
@@ -383,10 +424,6 @@
 
   <Notenbild {beat} fest leiste={werkzeug} proZeile={PRO_ZEILE} {geist} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
     onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} onrechtsklick={rechtsklick} />
-
-  <label class="notiz">Notiz
-    <input bind:value={notiz} maxlength="500" placeholder="Zum Beispiel: Ghost Notes ganz leise" />
-  </label>
 
   {#if vergleich}
     <KeyVergleich {beat} neu={uebernehmeKey(beat, haupt)} markiert={sichtbarGeaendert(beat, haupt)}
@@ -415,6 +452,11 @@
   .song { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.2rem; min-height: 2.35rem; color: var(--grau); }
   .song label { display: flex; align-items: center; gap: 0.5rem; }
   .song input { color: var(--tinte); width: 12rem; }
+  .song b { color: var(--kopf); }
+  .song .notiz { flex: 1; min-width: 16rem; }
+  .song .notiz input { flex: 1; min-width: 0; max-width: 40rem; }
+  .stand { color: var(--grau); font-size: 0.93rem; }
+  .stand.offen { color: #9d2317; }
   .song input.tempo { width: 5.5rem; }
   .song .schalter { cursor: pointer; }
   .song .schalter input { width: 1.1rem; height: 1.1rem; min-height: 0; accent-color: var(--lack); }
@@ -424,6 +466,4 @@
   .abweichung button { min-height: 2rem; }
   /* Immer eine Zeile, sonst springen die Noten beim Hovern. */
   .hinweis { margin: 0.6rem 0 0.3rem; color: var(--grau); font-size: 0.93rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .notiz { display: grid; gap: 0.3rem; max-width: 40rem; margin-top: 1rem; color: var(--grau); }
-  .notiz input { color: var(--tinte); }
 </style>

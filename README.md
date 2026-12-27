@@ -1,4 +1,6 @@
-# Drum Library
+# Drum Notebook
+
+(Repository und Adresse heissen aus der Anfangszeit noch `drum-library`.)
 
 Eigenes Notenheft für Schlagzeug: Beats und Fills, nach Kapiteln in Ordnern, direkt gerendert. Ganze Songs
 lassen sich ebenfalls schreiben und als A4-PDF exportieren, oder liegen als PDF aus Aered dabei.

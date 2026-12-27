@@ -19,6 +19,8 @@ export const zustand = $state({
   meldung: null as null | { text: string; fehler: boolean },
   frage: null as Frage | null,
   ungespeichert: false,
+  /** Vom offenen Editor gesetzt: speichert sofort, was noch aussteht. */
+  sichern: null as null | (() => Promise<void>),
 });
 
 // ---------- Navigation ----------
@@ -37,8 +39,11 @@ function leseHash(): Seite {
 }
 
 let hashAktuell = location.hash;
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', async () => {
   if (location.hash === hashAktuell) return;
+  const ziel = location.hash;
+  if (zustand.ungespeichert) await zustand.sichern?.();
+  if (location.hash !== ziel) return; // inzwischen schon weiter, dafür kommt ein eigenes Ereignis
   if (zustand.ungespeichert && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem weggehen?')) {
     history.replaceState(null, '', hashAktuell || '#/ordner/');
     return;
@@ -50,10 +55,13 @@ window.addEventListener('hashchange', () => {
   scrollTo(0, 0);
   void ladeBaum();
 });
-window.addEventListener('beforeunload', (e) => { if (zustand.ungespeichert) e.preventDefault(); });
+window.addEventListener('beforeunload', (e) => { if (zustand.ungespeichert) { void zustand.sichern?.(); e.preventDefault(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && zustand.ungespeichert) void zustand.sichern?.(); });
 
 /** Nach dem Umbenennen: neue Adresse, ohne die Seite neu zu laden. */
 export function ersetzeAdresse(hash: string) {
+  // Wird beim Weggehen noch umbenannt, ist die Adresse schon die der nächsten Seite.
+  if (location.hash !== hashAktuell) { hashAktuell = hash; return; }
   history.replaceState(null, '', hash);
   hashAktuell = location.hash;
   zustand.seite = leseHash();

@@ -38,11 +38,12 @@
       {#if frage.art === 'name'}
         <input bind:value={wert} aria-labelledby="fragetitel" maxlength="100" required />
       {:else if frage.art === 'song'}
-        <label>Titel <input bind:value={wert} maxlength="100" required /></label>
-        <label>Interpret <input bind:value={song.interpret} maxlength="100" required /></label>
-        <label>Tempo (Viertel pro Minute) <input type="number" min={TEMPO.min} max={TEMPO.max} step="1" bind:value={song.tempo} required /></label>
-        <label>Drummer (freiwillig) <input bind:value={song.drummer} maxlength="100" /></label>
-        <label>Transcriber (freiwillig) <input bind:value={song.transcriber} maxlength="100" /></label>
+        <label><span>Titel <b>*</b></span> <input bind:value={wert} maxlength="100" required /></label>
+        <label><span>Interpret <b>*</b></span> <input bind:value={song.interpret} maxlength="100" required /></label>
+        <label><span>Tempo in Vierteln pro Minute <b>*</b></span> <input type="number" min={TEMPO.min} max={TEMPO.max} step="1" bind:value={song.tempo} required /></label>
+        <label>Drummer <input bind:value={song.drummer} maxlength="100" /></label>
+        <label>Transcriber <input bind:value={song.transcriber} maxlength="100" /></label>
+        <p class="pflicht"><b>*</b> Pflichtfeld</p>
       {:else if frage.art === 'ordner'}
         <select bind:value={wert} aria-labelledby="fragetitel">
           {#each ordner as o (o.pfad)}<option value={o.pfad}>{o.text}</option>{/each}
@@ -63,5 +64,7 @@
   dialog::backdrop { background: #0b2a2e80; }
   form { display: grid; gap: 1rem; }
   label { display: grid; gap: 0.2rem; }
+  b { color: var(--kopf); }
+  .pflicht { color: var(--grau); font-size: 0.88rem; }
   div { display: flex; justify-content: flex-end; gap: 0.5rem; }
 </style>
