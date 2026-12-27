@@ -1,7 +1,7 @@
 <script lang="ts">
   import { schalteZahlen, selbe } from '../lib/bearbeiten.ts';
   import { neuerBeat, type Akzent, type Beat, type Instrument, type Note } from '../lib/modell.ts';
-  import { geometrie, MASS, notenbild, zeitX, type Element } from '../lib/notenbild.ts';
+  import { geometrie, halsX, MASS, notenbild, zeitX, type Element } from '../lib/notenbild.ts';
   import Zeichnung from './Zeichnung.svelte';
 
   /** Anzahl Kapitel darüber: Ändert sie sich, wird neu geprüft, ob die Grafik noch Platz hat. */
@@ -33,10 +33,10 @@
   type Hinweis = { text: string; x: number; y: number; bis?: number; anker: 'start' | 'middle' | 'end' };
   const hinweise: Hinweis[] = [
     { text: 'Notiz zu jedem Takt', x: geo.takte[0].links + 5.5, y: OBEN, bis: hoehe((e) => e.art === 'text' && e.text === 'Chorus') - 2.1, anker: 'middle' },
-    { text: 'Zählzeiten', x: x(1, 120), y: OBEN, bis: hoehe((e) => e.teil === 'zahl') - 1.8, anker: 'middle' },
+    { text: 'Zählzeiten', x: halsX(geo, 1, 120, 'oben'), y: OBEN, bis: hoehe((e) => e.teil === 'zahl') - 1.8, anker: 'middle' },
     { text: 'Akzente', x: x(2, 48), y: OBEN, bis: hoehe((e) => e.art === 'strich' && e.note?.akzent === 'laut') - 0.7, anker: 'middle' },
     { text: 'Wiederholungen und Coda', x: z.breite - 4, y: OBEN, bis: hoehe((e) => e.art === 'text' && e.text.startsWith('D.S.')) - 2.1, anker: 'end' },
-    { text: 'Ein Klick setzt eine Note', x: x(1, 120), y: UNTEN, bis: z.unten - 0.3, anker: 'middle' },
+    { text: 'Ein Klick setzt eine Note', x: halsX(geo, 1, 120, 'unten'), y: UNTEN, bis: z.unten - 0.3, anker: 'middle' },
     { text: 'Songs aus PDFs einlesen und auf A4 exportieren', x: x(2, 90), y: UNTEN, anker: 'middle' },
   ];
   const E = 10;

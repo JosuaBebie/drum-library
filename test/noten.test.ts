@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, ordne, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
-import { geometrie, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
+import { ausgeschrieben, geometrie, halsX, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
 import { einrasten, ziel, type Raster } from '../src/lib/raster.ts';
 import { schreibe } from '../src/lib/schreibregeln.ts';
 import { aktionVon, anzeige, einwand, kuerzelVon, leseTasten, STANDARDTASTEN } from '../src/lib/tasten.ts';
@@ -216,7 +216,7 @@ describe('Zeilen im Editor', () => {
   it('trennen ein Wiederholungszeichen für zwei Takte nie', () => {
     const b = lang(8, [{ takt: 6, takte: 2 }]);
     expect(zeilenanfaenge(b, 2)).toEqual([1, 3, 5, 6, 8]);
-    for (const z of notenbild(b, { proZeile: 2 })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + 2 * MASS.takt + 0.3 + 1e-9);
+    for (const z of notenbild(b, { proZeile: 2, fest: true })) expect(z.breite).toBeLessThanOrEqual(MASS.kopf + 2 * MASS.takt + 0.3 + 1e-9);
   });
   it('bleiben auch bei Taktwechseln in der Breite', () => {
     const b = { ...lang(4), taktarten: [[4, 4], [3, 4], [12, 8], [4, 4]] as Taktart[] };
@@ -342,7 +342,7 @@ describe('Taktart pro Takt und Wiederholungen', () => {
     expect(hin(zwei)).toEqual(zwei);
     expect(glyphen(zwei, 'wiederholung')).toEqual(['wiederholung2', 'zwei']);
   });
-  it('bricht die Zeile früher um, statt eine 2-Takt-Wiederholung zu trennen', () => {
+  it('bricht im Editor die Zeile früher um, statt eine 2-Takt-Wiederholung zu trennen', () => {
     const b = setzeWiederholung(beat([], { takte: 3 }), 2)!;
     expect(hin(b)).toEqual(b);
     expect(zeilenanfaenge(b)).toEqual([1, 4]);
@@ -520,9 +520,8 @@ describe('Angaben zu Takten', () => {
     expect(loescheTakt(b, 2).angaben).toEqual([{ takt: 4, text: 'B' }]);
     expect(setzeTakte(b, 4).angaben).toHaveLength(1);
   });
-  it('die Coda beginnt eine neue Zeile, ausser mitten in einer Wiederholung über zwei Takte', () => {
-    expect(zeilenanfaenge(lang([{ takt: 7, ziel: 'coda' }]))).toEqual([1, 5, 7]);
-    expect(zeilenanfaenge({ ...lang([{ takt: 7, ziel: 'coda' }]), wiederholungen: [{ takt: 6, takte: 2 }] })).toEqual([1, 5]);
+  it('auch die Coda unterbricht die vier Takte pro Zeile nicht', () => {
+    expect(zeilenanfaenge(lang([{ takt: 7, ziel: 'coda' }]))).toEqual([1, 5]);
   });
   it('meldet, was für den Ablauf fehlt', () => {
     expect(fehlendeZeichen(lang([{ takt: 5, sprung: 'ds-coda' }]))).toEqual(['Segno davor', 'To Coda davor', 'Coda danach']);
@@ -627,5 +626,51 @@ describe('Tastenkürzel', () => {
     expect(leseTasten({ flam: 'g' })).toEqual({ ...STANDARDTASTEN, flam: 'g' });
     expect(leseTasten({ flam: 'befehl+c' })).toEqual(STANDARDTASTEN);
     expect(leseTasten(null)).toEqual(STANDARDTASTEN);
+  });
+});
+
+describe('Immer vier Takte pro Zeile', () => {
+  // Takt 1 Auftakt, 2 und 3 das Original, 4+5 und 6+7 und 8+9 wiederholen es, 10 wiederholt Takt 9.
+  const b = beat([N('snare', '3/4'), N('kick', '0', '1/4', 2), { ...N('snare', '1/4', '1/4', 3), flam: true, zahl: true }],
+    { takte: 11, wiederholungen: [{ takt: 4, takte: 2 }, { takt: 6, takte: 2 }, { takt: 8, takte: 2 }, { takt: 10, takte: 1 }] });
+  it('schreibt nur Wiederholungen aus, die auf den Umbruch fallen', () => {
+    expect(notenbild(b).map((z) => z.takte)).toEqual([4, 4, 3]);
+    const a = ausgeschrieben(b);
+    expect(a.wiederholungen).toEqual([{ takt: 6, takte: 2 }, { takt: 10, takte: 1 }]);
+    const takt = (t: number) => a.noten.filter((n) => n.takt === t).map(({ takt: _, ...n }) => n);
+    for (const [kopie, original] of [[4, 2], [5, 3], [8, 2], [9, 3]]) expect(takt(kopie)).toEqual(takt(original));
+    expect(takt(6)).toEqual([]);
+  });
+  it('lässt den Beat und den Editor in Ruhe', () => {
+    const vorher = JSON.stringify(b);
+    expect(glyphen(b, 'wiederholung')).toEqual(['wiederholung2', 'zwei', 'wiederholung1']);
+    expect(notenbild(b, { fest: true }).flatMap((z) => z.elemente).filter((e) => e.art === 'glyph' && e.glyph === 'wiederholung2')).toHaveLength(3);
+    expect(JSON.stringify(b)).toBe(vorher);
+  });
+});
+
+describe('Ausrichtung an den Hälsen', () => {
+  const haelse = (b: Beat) => elemente(b).filter((e): e is Element & { art: 'linie' } => e.art === 'linie' && e.teil === 'note' && e.x1 === e.x2);
+  const zahlen = (b: Beat, optionen = {}) => notenbild(b, optionen).flatMap((z) => z.elemente).filter((e): e is Element & { art: 'text' } => e.art === 'text' && e.teil === 'zahl');
+  it('jede Zählzahl steht genau über dem Hals ihrer Note', () => {
+    const noten = [N('hihat', '0'), N('kick', '0'), N('kick', '1/4'), N('snare', '1/2'), N('kick', '7/8', '1/8')];
+    const b = schalteZahlen(beat(noten), noten);
+    for (const z of zahlen(b)) {
+      const hier = haelse(b).filter((h) => h.note!.start === z.ort!.start).map((h) => h.x1);
+      expect(hier.some((x) => Math.abs(x - z.x) < 1e-9), z.text).toBe(true);
+    }
+    expect(zahlen(b)[0].x).toBeCloseTo(halsX(geometrie(b), 1, 0, 'oben'), 9);
+  });
+  it('bei 32steln stossen die Zahlen nie zusammen', () => {
+    const noten = Array.from({ length: 32 }, (_, i) => N(i % 2 ? 'kick' : 'hihat', `${i}/32`, '1/32'));
+    const x = zahlen(schalteZahlen(beat(noten), noten)).map((z) => z.x);
+    expect(x).toHaveLength(32);
+    for (let i = 1; i < x.length; i++) expect(x[i] - x[i - 1]).toBeGreaterThan(1.1);
+  });
+  it('die 3 mit Klammer steht unter dem mittleren Hals', () => {
+    const b = beat(['0', '1/6', '1/3'].map((s) => N('kick', s, '1/6')));
+    const drei = elemente(b).find((e) => e.teil === 'triole' && e.art === 'glyph') as Element & { art: 'glyph' };
+    expect(elemente(b).filter((e) => e.teil === 'triole')).toHaveLength(5);
+    expect(drei.x + 0.63).toBeCloseTo(haelse(b)[1].x1, 9);
   });
 });

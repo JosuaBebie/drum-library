@@ -192,10 +192,12 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **Pausen:** Hände und Füsse teilen sich die Pausen. Eine Pause steht nur dort, wo keine der beiden Stimmen klingt,
   möglichst gross, aber nicht über eine Zählzeit hinaus.
 
-- **Über den Noten:** Zuunterst stehen die Zählzeiten, darüber Notiz, Segno und Coda (am Taktanfang) und Sprünge (am
+- **Über den Noten:** Zuunterst stehen die Zählzeiten, genau über dem Hals der Note, darüber Notiz, Segno und Coda (am Taktanfang) und Sprünge (am
   Taktende), zuoberst die Klammern. Alles sitzt so tief wie möglich und rückt nur hoch, wenn es sich in die Quere
   kommt. Nur Zeilen, über denen etwas steht, werden höher.
-- **Ablauf:** Vor D.S., D.C. und nach Fine steht ein Doppelstrich, die Coda beginnt eine neue Zeile.
+- **Ablauf:** Vor D.S., D.C. und nach Fine steht ein Doppelstrich, die Coda unterbricht die Zeile nicht.
+- **Immer 4 Takte pro Zeile:** Fiele ein Wiederholungszeichen für zwei Takte auf den Zeilenumbruch, stehen in Übersicht, Blatt
+  und PDF stattdessen die Noten selbst. Die Datei bleibt gleich, und im Editor steht weiterhin das Zeichen.
 
 ## A4-Export
 
@@ -269,7 +271,7 @@ Noten sind nicht vorgesehen. Eine Garantie für fehlerfreies Lesen gibt es nicht
 - **Gewählter Takt:** Ein Klick auf «Takt 2» über den Noten oder in den Takt wählt ihn. Die Taktart gilt nur für
   diesen Takt, «Alle Takte» überträgt sie auf den ganzen Beat.
 - **Wiederholung (1 oder 2 Takte):** Sie kommt immer hinter den letzten Takt. Vorhandene Takte bleiben, auch
-  leere. Zwei Takte bleiben immer in derselben Zeile, die dafür notfalls früher umbricht. Rechtsklick löscht.
+  leere. Zwei Takte bleiben im Editor immer in derselben Zeile, die dafür notfalls früher umbricht. Rechtsklick löscht.
 - **Leiste:** Sie steht über der Zeile mit dem gewählten Takt. Beim Wechsel bleibt die angeklickte Zeile unter der Maus.
 - **Takte:** «+» fügt nach dem gewählten Takt einen leeren ein, «−» entfernt den gewählten.
 - **Zweite Zeile der Leiste:** gilt für den gewählten Takt: Taktart, Takte, Wiederholungen, Klammern, Sprünge und Notiz.
@@ -322,7 +324,8 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 - **Instrumente ohne Linie** (`"linie": null`) sind im Key vorhanden, aber nicht benutzt, wie die grauen Zeilen in Aered.
 - **Leerer Takt:** Er zeigt eine ganze Pause.
 - **Triole in beiden Stimmen:** Die Klammer steht nur einmal, oben.
-- **Triolenklammer:** Sie entfällt, wenn ein Balken genau die Gruppe zeigt. Dann steht nur die «3» darüber.
+- **Triolenklammer:** Sie entfällt, wenn ein Balken genau die Gruppe zeigt. Dann steht nur die «3» darüber. Klammer und Ziffer
+  richten sich nach den Hälsen.
 - **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien
   gut treffen lassen. Es stehen höchstens 3 Takte pro Zeile (Übersicht: 4), auf schmalen Bildschirmen scrollt die Zeile.
 - **Titel = Dateiname:** Ein geänderter Titel benennt beim Speichern auch die Datei um (`/` wird zu `-`).

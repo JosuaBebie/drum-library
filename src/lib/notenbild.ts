@@ -52,18 +52,36 @@ export interface Geometrie {
 
 /**
  * Der erste Takt jeder Zeile. Ein Wiederholungszeichen für zwei Takte steht auf dem Taktstrich dazwischen,
- * darum bricht die Zeile notfalls einen Takt früher um. Die Coda beginnt wie üblich auf einer neuen Zeile.
+ * darum bricht die Zeile im Editor notfalls einen Takt früher um. Sonst sorgt ausgeschrieben() dafür, dass das nie nötig ist.
  */
 export function zeilenanfaenge(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): number[] {
   const anfaenge = [1];
-  const codas = beat.angaben.filter((a) => a.ziel === 'coda' && !beat.wiederholungen.some((w) => w.takte === 2 && w.takt === a.takt - 1)).map((a) => a.takt);
   for (;;) {
     const letzter = anfaenge.at(-1)!;
-    let naechster = Math.min(letzter + proZeile, ...codas.filter((t) => t > letzter));
+    let naechster = letzter + proZeile;
     if (naechster > beat.takte) return anfaenge;
     if (beat.wiederholungen.some((w) => w.takte === 2 && w.takt === naechster - 1)) naechster--;
     anfaenge.push(naechster);
   }
+}
+
+/**
+ * Fiele ein Wiederholungszeichen für zwei Takte auf den Zeilenumbruch, stehen dort stattdessen die Noten selbst.
+ * So hat jede Zeile gleich viele Takte, und niemand muss über den Umbruch zurückblättern. Der Beat bleibt, wie er ist.
+ */
+export function ausgeschrieben(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Beat {
+  const getrennt = beat.wiederholungen.filter((w) => w.takte === 2 && w.takt % proZeile === 0);
+  if (!getrennt.length) return beat;
+  const original = (takt: number): number => {
+    const w = wiederholungBei(beat, takt);
+    return w ? original(takt - w.takte) : takt;
+  };
+  return {
+    ...beat,
+    wiederholungen: beat.wiederholungen.filter((w) => !getrennt.includes(w)),
+    noten: [...beat.noten, ...getrennt.flatMap((w) => [w.takt, w.takt + 1]).flatMap((takt) =>
+      beat.noten.filter((n) => n.takt === original(takt)).map((n) => ({ ...n, takt })))],
+  };
 }
 
 /**
@@ -97,6 +115,10 @@ export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Geome
 }
 
 export const zeitX = (g: Geometrie, takt: number, ticks: number) => g.takte[takt - 1].null + ticks * g.proTick;
+
+/** Hier steht der Hals einer Note: bei den Händen rechts vom Kopf, bei den Füssen links. */
+export const halsX = (g: Geometrie, takt: number, ticks: number, stimme: Stimme) =>
+  zeitX(g, takt, ticks) + (stimme === 'oben' ? MASS.kopfbreite - HALSDICKE / 2 : HALSDICKE / 2);
 
 export const linieY = (linie: number) => -linie / 2;
 
@@ -285,13 +307,13 @@ function zeichneStimme(
     const drin = akkorde.filter((a) => a.start >= f.start && a.start < f.ende);
     // Noten der anderen Stimme und Pausen gehören mit in die Klammer.
     const letzte = Math.max(...einsaetze.filter((s) => s >= f.start && s < f.ende));
-    const x1 = zeitX(geo, takt, f.start);
-    const x2 = zeitX(geo, takt, letzte) + W;
+    // Klammer und Ziffer richten sich nach den Hälsen, nicht nach den Köpfen daneben.
+    const x1 = halsX(geo, takt, f.start, stimme);
+    const x2 = halsX(geo, takt, letzte, stimme);
     const enden = [...raender].flatMap(([start, y]) => (start >= f.start && start < f.ende ? [y] : []));
     const y = (auf ? Math.min(-2.5, ...enden) : Math.max(2.5, ...enden)) + r * 1.05;
     const lueckenlos = drin.reduce((s, a) => s + a.dauer, 0) === f.ende - f.start;
     const einBalken = lueckenlos && gruppen.some((g) => g.length === drin.length && g.every((a, i) => a === drin[i]));
-    // Ohne Klammer gehört die Ziffer in die Mitte des Balkens, und der sitzt neben den Köpfen.
     const m = einBalken ? (drin[0].halsX + drin.at(-1)!.halsX) / 2 : (x1 + x2) / 2;
     raus.push({ art: 'glyph', teil: 'triole', glyph: 'triole', x: m - 0.63, y: y + 0.75 });
     if (einBalken) continue;
@@ -354,13 +376,26 @@ function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, f
   // Über dem Schlüssel ist fast immer frei. Dünn, damit sie nicht wie eine Zählzahl aussieht.
   if (taktzahlen) lege({ art: 'text', teil: 'angabe', x: 0, y: -2.75, text: String(zeile.ersterTakt), groesse: 1.9, fett: false, anker: 'links' });
 
+  const stimmen = new Map<string, Set<Stimme>>();
+  for (const n of beat.noten) {
+    const i = instrumentVon(beat.key, n.instrument);
+    if (!i || i.linie === null) continue;
+    const ort = `${n.takt} ${n.start}`;
+    stimmen.set(ort, (stimmen.get(ort) ?? new Set()).add(i.stimme));
+  }
   const zahlen = takte.flatMap((takt) => {
     const art = beat.taktarten[takt - 1];
     const bleibend = new Set(beat.noten.filter((n) => n.takt === takt && n.zahl).map((n) => n.start));
     const raster = schritt && !wiederholungBei(beat, takt) ? zaehlung(art, schritt).filter((z) => !bleibend.has(z.start)) : [];
-    return [...[...bleibend].map((start) => ({ start, text: zaehlsilbe(art, start) })), ...raster].map(({ start, text }) => ({
-      ort: { takt, start }, text, blass: !bleibend.has(start), x: zeitX(geo, takt, start) + MASS.kopfbreite / 2,
-    }));
+    // Die Zahl steht über dem Hals. Klingen nur die Füsse, ist das der linke, ausser sie stiesse dort an die Zahl davor.
+    let davor = -Infinity;
+    return [...[...bleibend].map((start) => ({ start, text: zaehlsilbe(art, start) })), ...raster].sort((a, b) => a.start - b.start).map(({ start, text }) => {
+      const hier = stimmen.get(`${takt} ${start}`);
+      const links = halsX(geo, takt, start, 'unten');
+      const x = hier?.size === 1 && hier.has('unten') && links - davor >= schrift.zahl * 0.7 ? links : halsX(geo, takt, start, 'oben');
+      davor = x;
+      return { ort: { takt, start }, text, blass: !bleibend.has(start), x };
+    });
   });
   // Im Editor bleibt die Höhe beim Setzen gleich, solange nichts so hoch hinaufragt.
   const hoehe = Math.min(fest ? oben + 1.4 : Infinity, ...zahlen.map(({ x }) => frei(x - 0.6, x + 0.6)));
@@ -417,7 +452,7 @@ function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, f
 export interface Optionen {
   /** Höchstens so viele Takte stehen in einer Zeile. */
   proZeile?: number;
-  /** Feste Zeilenhöhe aus dem Key statt aus dem Inhalt, damit im Editor beim Setzen nichts springt. */
+  /** Für den Editor: feste Zeilenhöhe aus dem Key, damit beim Setzen nichts springt, und Wiederholungszeichen bleiben immer stehen. */
   fest?: boolean;
   /** Zeichnet nur diese Noten, ohne System und Pausen, aber so lang wie im ganzen Beat (für die Vorschau beim Hovern). */
   nur?: Note[];
@@ -428,7 +463,7 @@ export interface Optionen {
 }
 
 export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nur, schritt, taktzahlen = false }: Optionen = {}): Zeile[] {
-  const beat = ordne(eingabe);
+  const beat = ordne(fest || nur ? eingabe : ausgeschrieben(eingabe, proZeile));
   const alle = beat.noten.flatMap((note) => {
     const instrument = instrumentVon(beat.key, note.instrument);
     return instrument && instrument.linie !== null ? [{ note, instrument }] : [];

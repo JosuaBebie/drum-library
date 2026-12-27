@@ -9,7 +9,7 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Bibliothek | PDF importieren | Macht aus PDFs, Scans und Fotos Songs zum Bearbeiten. Unsichere Takte zeigt der Editor an. PDFs, die schon im Ordner liegen, lassen sich ebenso übertragen. |
 | Bibliothek | Ordnen | Kapitel und Beats anlegen, umbenennen, verschieben, per Ziehen sortieren, in den Papierkorb legen (nur lokal). |
 | Notenbild | Proportionale Abstände | Gleiche Notenlänge bedeutet gleiche Breite, für ein Gefühl für die Pausen. |
-| Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, in der Übersicht höchstens 4 pro Zeile, im Editor höchstens 3. |
+| Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, in Übersicht und Export immer 4 pro Zeile, im Editor höchstens 3. Eine 2-Takt-Wiederholung, die auf den Umbruch fiele, wird dort ausgeschrieben. |
 | Notenbild | Feste Schreibregeln | Das Notenbild ergibt sich nur daraus, wo geschlagen wird, nicht aus dem Raster beim Schreiben. |
 | Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, automatische Pausen (eine für Hände und Füsse zusammen), Triolen mit Ziffer und Klammer. |
 | Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Schalter für Triole und Punkt. |
