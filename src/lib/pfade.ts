@@ -1,6 +1,8 @@
 export type EintragArt = 'ordner' | 'beat' | 'pdf';
 /** Pfade sind relativ zu library/, mit «/» getrennt; "" ist die oberste Ebene. */
-export interface Eintrag { art: EintragArt; name: string; datei: string; pfad: string; kinder?: Eintrag[] }
+export interface Eintrag { art: EintragArt; name: string; datei: string; pfad: string; kinder?: Eintrag[]; gesperrt?: Gesperrt }
+/** Was von einem Song öffentlich ist. Die Noten bleiben wegen der Urheberrechte auf dem eigenen Gerät. */
+export interface Gesperrt { interpret: string; tempo: number; drummer: string; takte: number }
 
 export const BEAT = '.beat.json';
 export const anzeigename = (datei: string) => datei.replace(/\.beat\.json$|\.pdf$/i, '').normalize('NFC');

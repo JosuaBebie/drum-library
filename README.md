@@ -25,6 +25,8 @@ Seite neu und zeigt sie auf Pages, dort nur zum Ansehen. Einmalig nötig: im Rep
   ⌘Z / ⇧⌘Z / ⌘S funktionieren. Alle Tastenkürzel lassen sich in den Einstellungen ändern.
 - **Songs** haben Interpret und Tempo und lassen sich als A4-PDF exportieren. Notizen, Wiederholungen und Sprünge
   (D.S. al Coda usw.) stehen in der zweiten Zeile der Editor-Leiste und gelten für den gewählten Takt.
+- **Songs sind nicht öffentlich.** Alles in `library/Songs/` bleibt wegen der Urheberrechte auf dem eigenen Gerät (nicht in
+  Git). `npm run songliste` schreibt Titel und Angaben in die [öffentliche Liste](library/Songs/README.md), die Seite zeigt sie als Platzhalter.
 - **Gelöschtes** liegt in `library/.papierkorb/` (nicht in Git).
 
 ## Entwickeln

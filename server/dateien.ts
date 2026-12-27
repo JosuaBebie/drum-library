@@ -2,20 +2,26 @@ import { cp, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/p
 import path from 'node:path';
 import { leseBeat, leseKey } from '../src/lib/modell.ts';
 import { EINSTELLUNGEN, leseEinstellungen } from '../src/lib/schriften.ts';
-import { anzeigename, BEAT, elternpfad, verbinde, type Eintrag } from '../src/lib/pfade.ts';
+import { anzeigename, BEAT, elternpfad, verbinde, type Eintrag, type Gesperrt } from '../src/lib/pfade.ts';
 
 const ORDNER_INFO = '_ordner.json';
 const PAPIERKORB = '.papierkorb';
+/** Songs erscheinen öffentlich nur als Liste. Sie liegt in Git, die Songs selbst nicht (siehe .gitignore). */
+const SONGLISTE = '_songs.json';
+const SONGS = 'Songs';
+type Listensong = Gesperrt & { pfad: string };
 /** Diese Dateien gehören zur Library selbst, sie lassen sich weder verschieben noch löschen. */
 const FEST = ['key.json', EINSTELLUNGEN];
 
 export class Fehler extends Error {
-  constructor(public status: number, text: string) { super(text); }
+  status: number;
+  constructor(status: number, text: string) { super(text); this.status = status; }
 }
 
 /** Alle Dateizugriffe der Library. Kein Pfad kann aus dem Ordner hinausführen. */
 export class Library {
-  constructor(private wurzel: string) {}
+  private wurzel: string;
+  constructor(wurzel: string) { this.wurzel = wurzel; }
 
   ort(pfad: string): string {
     if (typeof pfad !== 'string') throw new Fehler(400, 'Pfad fehlt');
@@ -118,19 +124,67 @@ export class Library {
     await rename(this.ort(pfad), path.join(korb, path.basename(pfad)));
   }
 
-  /** Für GitHub Pages: prüft alles und kopiert die Library samt Inhaltsverzeichnis. */
+  /** Alle Songs in der Reihenfolge der Library. Ein kaputter Beat bricht ab. */
+  private async songs(eintraege: Eintrag[]): Promise<Listensong[]> {
+    const liste: Listensong[] = [];
+    for (const e of eintraege) {
+      if (e.kinder) liste.push(...await this.songs(e.kinder));
+      if (e.art !== 'beat') continue;
+      try {
+        const { song, takte } = leseBeat(JSON.parse(await readFile(this.ort(e.pfad), 'utf8')));
+        if (song) liste.push({ pfad: e.pfad, interpret: song.interpret, tempo: song.tempo, drummer: song.drummer, takte });
+      } catch (f) { throw new Error(`library/${e.pfad}: ${(f as Error).message}`); }
+    }
+    return liste;
+  }
+
+  /** Schreibt die öffentliche Liste: als Daten für die Seite und lesbar für alle, die das Projekt auf GitHub ansehen. */
+  async schreibeSongliste(): Promise<number> {
+    const songs = await this.songs(await this.baum());
+    const zelle = (t: string | number) => String(t).replace(/[\\|<>[\]*_`]/g, '\\$&').replace(/\s+/g, ' ');
+    const zeilen = songs.map((s) => `| ${[anzeigename(path.basename(s.pfad)), s.interpret, s.drummer, s.tempo, s.takte].map(zelle).join(' | ')} |`);
+    await writeFile(path.join(this.wurzel, SONGLISTE), `${JSON.stringify(songs, null, 2)}\n`);
+    await mkdir(path.join(this.wurzel, SONGS), { recursive: true });
+    await writeFile(path.join(this.wurzel, SONGS, 'README.md'), [
+      '# Songs', '', 'An diesen Songs arbeite ich. Die Noten sind wegen des Urheberrechts nicht öffentlich.', '',
+      '| Titel | Interpret | Drummer | Tempo | Takte |', '|---|---|---|---|---|', ...zeilen, '',
+    ].join('\n'));
+    return songs.length;
+  }
+
+  /**
+   * Für GitHub Pages: prüft alles und kopiert die Library samt Inhaltsverzeichnis. Songs und alles im Kapitel Songs
+   * kommen nie mit, auch wenn sie auf der Platte liegen. An ihrer Stelle steht, was in der Songliste steht.
+   */
   async veroeffentliche(ziel: string) {
-    const baum = await this.baum();
-    const pruefe = async (eintraege: Eintrag[]): Promise<void> => {
-      for (const e of eintraege) {
-        if (e.kinder) await pruefe(e.kinder);
-        if (e.art !== 'beat') continue;
-        try { leseBeat(JSON.parse(await readFile(this.ort(e.pfad), 'utf8'))); }
-        catch (f) { throw new Error(`library/${e.pfad}: ${(f as Error).message}`); }
+    const alles = await this.baum();
+    const privat = new Set((await this.songs(alles)).map((s) => s.pfad));
+    const geheim = (pfad: string) => privat.has(pfad) || pfad.startsWith(`${SONGS}/`);
+    const offen = (eintraege: Eintrag[]): Eintrag[] => eintraege.filter((e) => !geheim(e.pfad))
+      .map((e) => (e.kinder ? { ...e, kinder: offen(e.kinder) } : e));
+    const baum = offen(alles);
+    const liste: Listensong[] = await readFile(path.join(this.wurzel, SONGLISTE), 'utf8').then(JSON.parse, (e) => {
+      if (e.code === 'ENOENT') return [];
+      throw e;
+    });
+    for (const { pfad, ...gesperrt } of liste) {
+      let ebene = baum, ort = '';
+      for (const datei of elternpfad(pfad).split('/').filter(Boolean)) {
+        ort = verbinde(ort, datei);
+        let ordner = ebene.find((e) => e.pfad === ort);
+        if (!ordner) ebene.push(ordner = { art: 'ordner', name: anzeigename(datei), datei, pfad: ort, kinder: [] });
+        ebene = ordner.kinder!;
       }
-    };
-    await pruefe(baum);
-    await cp(this.wurzel, path.join(ziel, 'library'), { recursive: true, filter: (q) => !/^[._]/.test(path.basename(q)) || q === this.wurzel });
+      const datei = path.basename(pfad);
+      ebene.push({ art: 'beat', name: anzeigename(datei), datei, pfad, gesperrt });
+    }
+    await cp(this.wurzel, path.join(ziel, 'library'), {
+      recursive: true,
+      filter: (q) => {
+        const pfad = path.relative(this.wurzel, q).split(path.sep).join('/');
+        return !pfad || (!/^[._]/.test(path.basename(q)) && pfad !== SONGS && !geheim(pfad));
+      },
+    });
     await writeFile(path.join(ziel, 'library-index.json'), JSON.stringify(baum));
   }
 }

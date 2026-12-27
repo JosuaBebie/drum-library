@@ -8,3 +8,4 @@ library/.papierkorb/
 # Noten von Songs bleiben wegen der Urheberrechte auf diesem Gerät. Öffentlich sind nur Titel und Angaben.
 /library/Songs/**
 !/library/Songs/.gitkeep
+!/library/Songs/README.md

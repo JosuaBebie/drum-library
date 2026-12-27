@@ -1,13 +1,14 @@
 {
   "name": "drum-library",
   "private": true,
-  "version": "0.14.2",
+  "version": "0.15.0",
   "type": "module",
   "scripts": {
     "dev": "vite --open",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "songliste": "node scripts/songliste.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {

@@ -3,6 +3,7 @@
   import { beatAnlegen, importiereDateien, importierePdf, loeschen, ordnerAnlegen, songAnlegen, umbenennen, verschieben } from './aktionen.ts';
   import BeatKarte from './BeatKarte.svelte';
   import PdfKarte from './PdfKarte.svelte';
+  import Platzhalter from './Platzhalter.svelte';
   import Startgrafik from './Startgrafik.svelte';
   import { api, finde, link, LOKAL, tue, zustand } from './zustand.svelte.ts';
 
@@ -71,7 +72,7 @@
         </div>
       {/if}
     </header>
-    {#if e.art === 'beat'}<BeatKarte pfad={e.pfad} />{:else}<PdfKarte pfad={e.pfad} name={e.name} />{/if}
+    {#if e.gesperrt}<Platzhalter song={e.gesperrt} />{:else if e.art === 'beat'}<BeatKarte pfad={e.pfad} />{:else}<PdfKarte pfad={e.pfad} name={e.name} />{/if}
   </article>
 {/snippet}
 

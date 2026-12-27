@@ -1,0 +1,37 @@
+[
+  {
+    "pfad": "Songs/MuuCamp 2026/All The Things She Said.beat.json",
+    "interpret": "Tatu",
+    "tempo": 91,
+    "drummer": "",
+    "takte": 79
+  },
+  {
+    "pfad": "Songs/MuuCamp 2026/Total Eclipse of the Heart.beat.json",
+    "interpret": "Bonnie Tyler",
+    "tempo": 65,
+    "drummer": "",
+    "takte": 64
+  },
+  {
+    "pfad": "Songs/50 Ways To Leave Your Lover.beat.json",
+    "interpret": "Paul Simon",
+    "tempo": 102,
+    "drummer": "Steve Gadd",
+    "takte": 91
+  },
+  {
+    "pfad": "Songs/Pyro.beat.json",
+    "interpret": "Kings Of Leon",
+    "tempo": 115,
+    "drummer": "Nathan Followill",
+    "takte": 99
+  },
+  {
+    "pfad": "Songs/Testsong.beat.json",
+    "interpret": "Drum Notebook",
+    "tempo": 104,
+    "drummer": "Test Drummer",
+    "takte": 50
+  }
+]
