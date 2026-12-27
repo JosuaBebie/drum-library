@@ -10,7 +10,7 @@ import { taktbereiche, taktnummern } from '../src/lib/ablauf.ts';
 import { aktionVon, anzeige, einwand, kuerzelVon, leseTasten, STANDARDTASTEN } from '../src/lib/tasten.ts';
 import { alsBruch, ausBruch, kuerze, wunschLaenge, zaehlung, type Taktart } from '../src/lib/zeit.ts';
 
-const key = leseKey(JSON.parse(readFileSync('library/key.json', 'utf8')));
+const key = leseKey(JSON.parse(readFileSync('test/daten/key.json', 'utf8')));
 /** raster = die Notenlänge, die beim Schreiben eingestellt war. */
 const N = (instrument: string, start: string, raster = '1/4', takt = 1): Note => {
   const lang = wunschLaenge(ausBruch(raster), [4, 4]);

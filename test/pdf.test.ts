@@ -7,7 +7,7 @@ import { blaetter, umbrich } from '../src/lib/blatt.ts';
 import { SCHRIFT_IDS, SCHRIFTEN } from '../src/lib/schriften.ts';
 import { songPdf } from '../src/lib/pdfexport.ts';
 
-const key = leseKey(JSON.parse(readFileSync('library/key.json', 'utf8')));
+const key = leseKey(JSON.parse(readFileSync('test/daten/key.json', 'utf8')));
 const song = (takte: number): Beat => ({
   ...neuerBeat('Dvořák & Söhne 漢', key), takte, taktarten: Array(takte).fill([4, 4]),
   noten: key.instrumente.filter((i) => i.linie !== null).map((i, k) => ({ instrument: i.id, takt: 1 + (k % takte), start: 0, akzent: 'leise' })),

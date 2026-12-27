@@ -11,7 +11,7 @@ import { songPdf } from '../src/lib/pdfexport.ts';
 // Ein Song wird als PDF exportiert und von dort wieder eingelesen: aus den Zeichnungen, aus einem sauberen Bild und
 // aus einem schiefen, unscharfen Scan mit Schatten.
 
-const key = leseKey(JSON.parse(readFileSync('library/key.json', 'utf8')));
+const key = leseKey(JSON.parse(readFileSync('test/daten/key.json', 'utf8')));
 const schrift = (name: string, dicke: number) => ['latin', 'latin-ext'].map((teil) => new Uint8Array(readFileSync(`node_modules/@fontsource/${name}/files/${name}-${teil}-${dicke}-normal.woff2`)));
 const schriften = { normal: schrift('overpass', 400), fett: schrift('overpass', 700), titel: schrift('syne', 700), interpret: schrift('syne', 500) };
 
