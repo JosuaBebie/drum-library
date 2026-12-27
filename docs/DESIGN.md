@@ -9,7 +9,7 @@ Groove sehen, spielen. Heute schreibt Josua kurze Beats in Aered. Das lohnt sich
 exportiert nur ganze A4-Seiten.
 
 **Aufteilung:**
-- **Ganze Songs:** weiter in Aered schreiben, als PDF in die Library legen.
+- **Ganze Songs:** im eigenen Editor, mit Export auf A4, oder in Aered schreiben und als PDF in die Library legen.
 - **Beats und Fills (beliebig viele Takte):** im eigenen Editor dieser App.
 
 ## Ziele
@@ -35,8 +35,7 @@ exportiert nur ganze A4-Seiten.
 
 ## Nicht-Ziele
 
-- Kein Abspielen, kein Metronom, kein Tempo.
-- Keine ganzen Songs im eigenen Editor. Dafür ist Aered da.
+- Kein Abspielen, kein Metronom. Das Tempo steht nur auf dem Blatt.
 - Kein Schreiben im Browser über GitHub Pages (kein Zugangsschlüssel im Browser).
 - Kein allgemeines Notenprogramm: nur Schlagzeug, ein Notensystem, Schlagzeugschlüssel.
 
@@ -138,6 +137,12 @@ library/
 - Sind die Taktarten gemischt, steht statt `taktart` die Liste `"taktarten": [[4,4],[3,4]]`, ein Eintrag pro Takt.
 - `"wiederholungen": [{"takt": 3, "takte": 2}]` (optional): Takt 3 und 4 wiederholen die zwei Takte davor. Solche
   Takte haben keine eigenen Noten und dieselbe Taktart wie ihr Original.
+- `"zahl": true` an einer Note (freiwillig): Über diesem Schlag steht dauerhaft seine Zählzahl.
+- `angaben` (freiwillig): was über einem Takt oder an seinen Taktstrichen steht, höchstens ein Eintrag pro Takt.
+  `text` (Vers, Chorus …), `anfang: true` und `ende: 2` (Wiederholungszeichen; die Zahl sagt, wie oft gespielt wird),
+  `klammer: [1]` (erster, zweiter … Durchgang), `ziel` (`segno`, `coda`), `sprung` (`zu-coda`, `fine`, `dc`, `dc-fine`,
+  `dc-coda`, `ds`, `ds-fine`, `ds-coda`).
+- `song` (freiwillig) macht einen Beat zum Song: `interpret` und `tempo` sind Pflicht, `drummer` und `transcriber` nicht.
 - Pausen werden nicht gespeichert. Sie ergeben sich beim Zeichnen aus den Lücken, in denen keine Stimme klingt.
 - Ein Beat zeigt immer seine eigene `key`-Kopie, nie den Haupt-Key. Das garantiert das Anti-Ziel „alter Beat
   ändert sich“.
@@ -187,6 +192,18 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **Pausen:** Hände und Füsse teilen sich die Pausen. Eine Pause steht nur dort, wo keine der beiden Stimmen klingt,
   möglichst gross, aber nicht über eine Zählzeit hinaus.
 
+- **Über den Noten:** Zuunterst stehen die Zählzahlen, darüber Notiz, Segno und Coda (am Taktanfang) und Sprünge (am
+  Taktende), zuoberst die Klammern. Alles sitzt so tief wie möglich und rückt nur hoch, wenn es sich in die Quere
+  kommt. Nur Zeilen, über denen etwas steht, werden höher.
+- **Ablauf:** Vor D.S., D.C. und nach Fine steht ein Doppelstrich, die Coda beginnt eine neue Zeile.
+
+## A4-Export
+
+Songs lassen sich als PDF herunterladen, auch auf der Webseite. Seite 1: Titel gross in der Mitte, darunter der
+Interpret, links «Viertelnote = Tempo», rechts Drummer und Transcriber (nur wenn angegeben). Unten steht «1/4».
+Das Notenbild ist dasselbe wie in der Übersicht, 4 Takte füllen die Seitenbreite. Alles ist als Form gezeichnet,
+auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
+
 ## Editor
 
 ```
@@ -220,7 +237,10 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
   leere. Zwei Takte bleiben immer in derselben Zeile, die dafür notfalls früher umbricht. Rechtsklick löscht.
 - **Leiste:** Sie steht über der Zeile mit dem gewählten Takt. Beim Wechsel bleibt die angeklickte Zeile unter der Maus.
 - **Takte:** «+» fügt nach dem gewählten Takt einen leeren ein, «−» entfernt den gewählten.
-- **Zählzahlen:** Unter den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
+- **Zweite Zeile der Leiste:** gilt für den gewählten Takt: Taktart, Takte, Wiederholungen, Klammern, Sprünge und Notiz.
+  Fehlt für einen Sprung etwas (z. B. das Segno zu D.S.), steht es daneben. Speichern geht trotzdem.
+- **Schlagzahlen:** Mit einer Auswahl blendet der Knopf die Zählzahlen dauerhaft ein, nur dort, wo eine Note steht.
+- **Zählzahlen:** Über den Noten steht die Zählung zur gewählten Notenlänge (1 + 2 +, 1 e + a, Triolen 1 + a).
   Positionen ohne eigene Silbe, etwa 32tel dazwischen, zeigen einen Punkt.
 - **Löschen hinterlässt keine Spur:** Danach sieht alles aus, als wäre die Note nie da gewesen.
 

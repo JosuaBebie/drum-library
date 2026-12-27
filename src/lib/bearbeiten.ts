@@ -1,4 +1,4 @@
-import { passtWiederholung, wiederholungBei, type Akzent, type Beat, type Instrument, type Key, type Note, type Wiederholung } from './modell.ts';
+import { angabeBei, passtWiederholung, wiederholungBei, type Akzent, type Beat, type Instrument, type Key, type Note, type Taktangabe, type Wiederholung } from './modell.ts';
 import { schreibe } from './schreibregeln.ts';
 import { taktLaenge, wunschLaenge, type Taktart } from './zeit.ts';
 
@@ -85,18 +85,19 @@ export function setzeTakte(beat: Beat, takte: number): Beat {
     taktarten: Array.from({ length: takte }, (_, i) => beat.taktarten[i] ?? beat.taktarten.at(-1)!),
     noten: beat.noten.filter((n) => n.takt <= takte),
     wiederholungen: beat.wiederholungen.filter((w) => w.takt + w.takte - 1 <= takte),
+    angaben: beat.angaben.filter((a) => a.takt <= takte),
   };
 }
 
 /** Kopierte Noten: Abstand zur ersten Note in Ticks, damit sie sich an jeder Stelle einfügen lassen. */
-export type Kopie = { instrument: string; abstand: number; lang?: number; akzent?: Akzent }[];
+export type Kopie = { instrument: string; abstand: number; lang?: number; akzent?: Akzent; zahl?: true }[];
 
 const taktanfang = (beat: Beat, takt: number) => beat.taktarten.slice(0, takt - 1).reduce((s, t) => s + taktLaenge(t), 0);
 
 export function kopiere(beat: Beat, noten: Note[]): Kopie {
   const orte = noten.map((n) => taktanfang(beat, n.takt) + n.start);
   const erste = Math.min(...orte);
-  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}), ...(n.akzent ? { akzent: n.akzent } : {}) }));
+  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.zahl ? { zahl: n.zahl } : {}) }));
 }
 
 /**
@@ -107,7 +108,7 @@ export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number):
   if (kopie.some((k) => (instrumentVon(beat.key, k.instrument)?.linie ?? null) === null)) return 'Ein kopiertes Instrument fehlt im Key dieses Beats';
   let ziel = beat;
   const noten: Note[] = [];
-  for (const { instrument, abstand, lang, akzent } of kopie) {
+  for (const { instrument, abstand, lang, akzent, zahl } of kopie) {
     let t = takt, s = start + abstand;
     for (;; t++) {
       if (t > ziel.takte) ziel = setzeTakte(ziel, t);
@@ -117,7 +118,7 @@ export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number):
     }
     if (wiederholungBei(ziel, t)) return `In Takt ${t} steht eine Wiederholung. Lösch sie zuerst.`;
     const wunsch = lang && wunschLaenge(lang, ziel.taktarten[t - 1]);
-    noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}), ...(akzent ? { akzent } : {}) });
+    noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}), ...(akzent ? { akzent } : {}), ...(zahl ? { zahl } : {}) });
   }
   const neu = setzeNoten(ziel, noten);
   return neu ? { beat: neu, noten } : 'Hier lägen Noten zu nah beieinander';
@@ -133,7 +134,7 @@ export function fuegeTaktEin(beat: Beat, nach: number): Beat {
   const rueck = <T extends { takt: number }>(x: T): T => (x.takt > letzter ? { ...x, takt: x.takt + 1 } : x);
   const taktarten = beat.taktarten.toSpliced(letzter, 0, beat.taktarten[letzter - 1]);
   // Ohne geänderten Takt gleicht setzeTaktart nur die Wiederholungen an ihr neues Original an.
-  return setzeTaktart({ ...beat, takte: beat.takte + 1, taktarten, noten: beat.noten.map(rueck), wiederholungen: beat.wiederholungen.map(rueck) }, [], [4, 4]);
+  return setzeTaktart({ ...beat, takte: beat.takte + 1, taktarten, noten: beat.noten.map(rueck), wiederholungen: beat.wiederholungen.map(rueck), angaben: beat.angaben.map(rueck) }, [], [4, 4]);
 }
 
 /**
@@ -152,6 +153,7 @@ export function loescheTakt(beat: Beat, takt: number): Beat {
     taktarten: beat.taktarten.toSpliced(erster - 1, anzahl),
     noten: rest(beat.noten),
     wiederholungen: rest(beat.wiederholungen).filter(passtWiederholung),
+    angaben: rest(beat.angaben),
   }, [], [4, 4]);
 }
 
@@ -176,3 +178,46 @@ export function setzeWiederholung(beat: Beat, takte: 1 | 2): Beat | null {
 
 export const loescheWiederholungen = (beat: Beat, weg: Wiederholung[]): Beat =>
   ({ ...beat, wiederholungen: beat.wiederholungen.filter((w) => !weg.some((x) => x.takt === w.takt)) });
+
+const amSelbenOrt = (a: Note, b: Note) => a.takt === b.takt && a.start === b.start;
+
+/** Haben alle Schläge dieser Noten schon eine Zählzahl? */
+export const mitZahl = (beat: Beat, noten: Note[]) =>
+  noten.length > 0 && noten.every((n) => beat.noten.some((m) => m.zahl && amSelbenOrt(m, n)));
+
+/** Blendet die Zählzahlen über den Schlägen dieser Noten dauerhaft ein, oder aus, wenn schon alle da sind. */
+export function schalteZahlen(beat: Beat, noten: Note[]): Beat {
+  const weg = mitZahl(beat, noten);
+  return { ...beat, noten: beat.noten.map((n) => {
+    if (!noten.some((m) => amSelbenOrt(m, n))) return n;
+    const { zahl: _, ...ohne } = n;
+    return weg ? ohne : { ...ohne, zahl: true };
+  }) };
+}
+
+/** Ändert einzelne Angaben eines Takts. undefined, leerer Text und leere Klammer entfernen die Angabe. */
+export function setzeAngabe(beat: Beat, takt: number, neu: Partial<Omit<Taktangabe, 'takt'>>): Beat {
+  const teile = Object.entries({ ...angabeBei(beat, takt), ...neu }).filter(([name, w]) =>
+    name !== 'takt' && w !== undefined && w !== '' && !(Array.isArray(w) && !w.length));
+  const rest = beat.angaben.filter((a) => a.takt !== takt);
+  return { ...beat, angaben: teile.length ? [...rest, { takt, ...Object.fromEntries(teile) }].sort((a, b) => a.takt - b.takt) : rest };
+}
+
+/** Was fehlt, damit sich die Sprünge und Wiederholungen spielen lassen. */
+export function fehlendeZeichen(beat: Beat): string[] {
+  const fehlt = new Set<string>();
+  const gibtEs = (passt: (a: Taktangabe) => boolean) => beat.angaben.some(passt);
+  for (const { takt, sprung, anfang } of beat.angaben) {
+    if (anfang && !gibtEs((a) => a.takt >= takt && !!a.ende)) fehlt.add('Ende der Wiederholung');
+    if (!sprung) continue;
+    if (sprung.startsWith('ds') && !gibtEs((a) => a.ziel === 'segno' && a.takt <= takt)) fehlt.add('Segno davor');
+    if (sprung.endsWith('-fine') && !gibtEs((a) => a.sprung === 'fine' && a.takt < takt)) fehlt.add('Fine davor');
+    if (sprung === 'dc-coda' || sprung === 'ds-coda') {
+      if (!gibtEs((a) => a.sprung === 'zu-coda' && a.takt < takt)) fehlt.add('To Coda davor');
+      if (!gibtEs((a) => a.ziel === 'coda' && a.takt > takt)) fehlt.add('Coda danach');
+    }
+    if (sprung === 'zu-coda' && !gibtEs((a) => a.sprung === 'dc-coda' || a.sprung === 'ds-coda')) fehlt.add('D.S. al Coda oder D.C. al Coda');
+    if (sprung === 'fine' && !gibtEs((a) => a.sprung === 'dc-fine' || a.sprung === 'ds-fine')) fehlt.add('D.S. al Fine oder D.C. al Fine');
+  }
+  return [...fehlt];
+}

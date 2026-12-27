@@ -1,7 +1,7 @@
 {
   "name": "drum-library",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite --open",
@@ -22,6 +22,9 @@
   },
   "dependencies": {
     "@fontsource-variable/overpass": "^5.3.1",
+    "@fontsource/overpass": "^6.0.1",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438"
   }
 }

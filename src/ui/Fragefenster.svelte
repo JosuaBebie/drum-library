@@ -1,10 +1,15 @@
 <script lang="ts">
+  import { TEMPO, type Song } from '../lib/modell.ts';
   import type { Eintrag } from '../lib/pfade.ts';
   import { zustand } from './zustand.svelte.ts';
 
   const frage = $derived(zustand.frage);
   let wert = $state('');
-  $effect(() => { if (frage && frage.art !== 'ja') wert = frage.wert; });
+  let song = $state<Omit<Song, 'tempo'> & { tempo: number | null }>({ interpret: '', tempo: null, drummer: '', transcriber: '' });
+  $effect(() => {
+    if (frage && frage.art !== 'ja') wert = frage.wert;
+    if (frage?.art === 'song') song = { interpret: '', tempo: null, drummer: '', transcriber: '' };
+  });
 
   const ordner = $derived.by(() => {
     if (frage?.art !== 'ordner') return [];
@@ -18,7 +23,10 @@
   function ab(e: SubmitEvent) {
     e.preventDefault();
     if (!frage) return;
-    if (frage.art === 'name') { if (wert.trim()) frage.fertig(wert.trim()); }
+    if (frage.art === 'song') {
+      const angaben = { ...song, interpret: song.interpret.trim(), drummer: song.drummer.trim(), transcriber: song.transcriber.trim() };
+      if (wert.trim() && angaben.interpret) frage.fertig(JSON.stringify({ titel: wert.trim(), song: angaben }));
+    } else if (frage.art === 'name') { if (wert.trim()) frage.fertig(wert.trim()); }
     else frage.fertig(frage.art === 'ja' ? 'ja' : wert);
   }
 </script>
@@ -29,6 +37,12 @@
       <h2 id="fragetitel">{frage.titel}</h2>
       {#if frage.art === 'name'}
         <input bind:value={wert} aria-labelledby="fragetitel" maxlength="100" required />
+      {:else if frage.art === 'song'}
+        <label>Titel <input bind:value={wert} maxlength="100" required /></label>
+        <label>Interpret <input bind:value={song.interpret} maxlength="100" required /></label>
+        <label>Tempo (Viertel pro Minute) <input type="number" min={TEMPO.min} max={TEMPO.max} step="1" bind:value={song.tempo} required /></label>
+        <label>Drummer (freiwillig) <input bind:value={song.drummer} maxlength="100" /></label>
+        <label>Transcriber (freiwillig) <input bind:value={song.transcriber} maxlength="100" /></label>
       {:else if frage.art === 'ordner'}
         <select bind:value={wert} aria-labelledby="fragetitel">
           {#each ordner as o (o.pfad)}<option value={o.pfad}>{o.text}</option>{/each}
@@ -48,5 +62,6 @@
   dialog { width: min(28rem, calc(100vw - 2rem)); padding: 1.4rem; border: 0; border-radius: 10px; box-shadow: 0 18px 60px #0b2a2e55; }
   dialog::backdrop { background: #0b2a2e80; }
   form { display: grid; gap: 1rem; }
+  label { display: grid; gap: 0.2rem; }
   div { display: flex; justify-content: flex-end; gap: 0.5rem; }
 </style>

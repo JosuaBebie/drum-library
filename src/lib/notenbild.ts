@@ -1,8 +1,8 @@
 import { instrumentVon, ordne, selbe } from './bearbeiten.ts';
 import { GLYPHEN, type Glyph } from './glyphen.ts';
-import { TAKTE_PRO_ZEILE, wiederholungBei, type Beat, type Instrument, type Kopf, type Note, type Stimme, type Wiederholung } from './modell.ts';
+import { angabeBei, SPRUENGE, TAKTE_PRO_ZEILE, wiederholungBei, type Beat, type Instrument, type Kopf, type Note, type Stimme, type Wiederholung, type Ziel } from './modell.ts';
 import { balkengruppen, schreibe, type Ereignis, type Fenster } from './schreibregeln.ts';
-import { gleicheTaktart, schreibweise, taktLaenge, zaehlzeit, type Taktart } from './zeit.ts';
+import { gleicheTaktart, schreibweise, taktLaenge, zaehlsilbe, zaehlung, zaehlzeit, type Taktart } from './zeit.ts';
 
 // Rechnet einen Beat in Zeichenelemente um. Einheit: 1 = ein Zwischenraum, y = 0 ist die mittlere Linie,
 // y wächst nach unten. Gezeichnet wird in ui/Notenbild.svelte.
@@ -29,13 +29,15 @@ const BALKENABSTAND = 0.75;
 const LAUT = 'M-5 11L0 0L5 11';
 const KLAMMER = { links: 'M1 -6.5Q-3.4 0 1 6.5', rechts: 'M-1 -6.5Q3.4 0 -1 6.5' };
 
-export type Element = { note?: Note; wiederholung?: Wiederholung; teil: 'system' | 'note' | 'pause' | 'balken' | 'triole' | 'wiederholung' } & (
+export type Element = { note?: Note; wiederholung?: Wiederholung; teil: 'system' | 'note' | 'pause' | 'balken' | 'triole' | 'wiederholung' | 'angabe' | 'zahl' } & (
   | { art: 'glyph'; glyph: Glyph; x: number; y: number }
   | { art: 'linie'; x1: number; y1: number; x2: number; y2: number; dicke: number }
   | { art: 'flaeche'; x: number; y: number; b: number; h: number }
   | { art: 'kreis'; x: number; y: number; r: number }
   /** Gezogene Linie, 10 Einheiten = 1 Zwischenraum wie bei den Glyphen. */
   | { art: 'strich'; x: number; y: number; pfad: string; dicke: number }
+  /** y ist die Grundlinie. ort steht bei Zählzahlen, blass sind jene, die nur beim Bearbeiten da sind. */
+  | { art: 'text'; x: number; y: number; text: string; groesse: number; fett: boolean; anker: 'links' | 'mitte' | 'rechts'; ort?: { takt: number; start: number }; blass?: boolean }
 );
 export interface Zeile { ersterTakt: number; takte: number; elemente: Element[]; oben: number; unten: number; breite: number }
 
@@ -47,12 +49,14 @@ export interface Geometrie {
 
 /**
  * Der erste Takt jeder Zeile. Ein Wiederholungszeichen für zwei Takte steht auf dem Taktstrich dazwischen,
- * darum bricht die Zeile notfalls einen Takt früher um.
+ * darum bricht die Zeile notfalls einen Takt früher um. Die Coda beginnt wie üblich auf einer neuen Zeile.
  */
 export function zeilenanfaenge(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): number[] {
   const anfaenge = [1];
+  const codas = beat.angaben.filter((a) => a.ziel === 'coda' && !beat.wiederholungen.some((w) => w.takte === 2 && w.takt === a.takt - 1)).map((a) => a.takt);
   for (;;) {
-    let naechster = anfaenge.at(-1)! + proZeile;
+    const letzter = anfaenge.at(-1)!;
+    let naechster = Math.min(letzter + proZeile, ...codas.filter((t) => t > letzter));
     if (naechster > beat.takte) return anfaenge;
     if (beat.wiederholungen.some((w) => w.takte === 2 && w.takt === naechster - 1)) naechster--;
     anfaenge.push(naechster);
@@ -258,6 +262,109 @@ function zeichneStimme(
   }
 }
 
+// ---------- Taktstriche und Zeichen für den Ablauf ----------
+
+/** Doppelpunkt und Doppelstrich. x ist der Taktstrich; Ende und Anfang am selben Strich ergeben zusammen :||: */
+export function wiederholungsstrich(art: 'anfang' | 'ende', x: number): Element[] {
+  const [duenn, punkte] = art === 'anfang' ? [x + 0.4, x + 0.66] : [x - 0.9, x - 1.56];
+  return [
+    { art: 'linie', teil: 'system', x1: x - 0.25, y1: -2, x2: x - 0.25, y2: 2, dicke: 0.5 },
+    { art: 'linie', teil: 'system', x1: duenn, y1: -2, x2: duenn, y2: 2, dicke: 0.16 },
+    { art: 'glyph', teil: 'system', glyph: 'punkt', x: punkte, y: -0.5 },
+    { art: 'glyph', teil: 'system', glyph: 'punkt', x: punkte, y: 0.5 },
+  ];
+}
+
+/** Segno oder Coda, x und y sind die Mitte. Etwa 1.8 breit und 2.4 hoch. */
+export function zielzeichen(ziel: Ziel, x: number, y: number): Element[] {
+  const strich = (pfad: string, dicke: number): Element => ({ art: 'strich', teil: 'angabe', x, y, pfad, dicke });
+  if (ziel === 'coda') return [
+    strich('M0 -8C3.9 -8 5.6 -4.2 5.6 0C5.6 4.2 3.9 8 0 8C-3.9 8 -5.6 4.2 -5.6 0C-5.6 -4.2 -3.9 -8 0 -8Z', 0.2),
+    strich('M0 -11.5V11.5M-9 0H9', 0.13),
+  ];
+  return [
+    strich('M5 -6.4C4.6 -10.6 -4.8 -11.4 -5.4 -6.6C-5.9 -2 5.9 2 5.4 6.6C4.8 11.4 -4.6 10.6 -5 6.4', 0.17),
+    strich('M-4.6 -4C-2.6 -1.4 2.6 1.4 4.6 4', 0.3),
+    strich('M7.4 -11L-7.4 11', 0.13),
+    { art: 'glyph', teil: 'angabe', glyph: 'punkt', x: x - 0.95, y: y + 0.12 },
+    { art: 'glyph', teil: 'angabe', glyph: 'punkt', x: x + 0.55, y: y - 0.12 },
+  ];
+}
+
+const SCHRIFT = { text: 2.2, zahl: 1.8, klammer: 1.9 };
+/** Im Editor sind die Noten grösser, die Schrift darüber soll es nicht sein. */
+const SCHRIFT_FEST = { text: 1.75, zahl: 1.35, klammer: 1.6 };
+/** Grob geschätzt, reicht um Überlappungen zu vermeiden. */
+const textbreite = (text: string, groesse: number) => [...text].length * groesse * 0.6;
+
+/**
+ * Alles über den Noten. Jedes Stück sitzt so tief, wie es der Platz darunter erlaubt: zuerst die Zählzahlen, dann
+ * Texte und Zeichen, zuoberst die Klammern. Was sich in die Quere käme, rückt nach oben.
+ */
+function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, fest: boolean, schritt: number | undefined, grenze: number): Element[] {
+  const schrift = fest ? SCHRIFT_FEST : SCHRIFT;
+  const raus: Element[] = [];
+  const belegt = fest ? [{ x1: -Infinity, x2: Infinity, y1: oben + 0.6 }] : zeile.elemente.filter((e) => e.teil !== 'system').map(kasten);
+  const frei = (x1: number, x2: number) => Math.min(-2.3, ...belegt.filter((k) => k.x1 < x2 + 0.3 && k.x2 > x1 - 0.3).map((k) => k.y1)) - 0.55;
+  const lege = (...elemente: Element[]) => { raus.push(...elemente); belegt.push(...elemente.map(kasten)); };
+  const takte = Array.from({ length: zeile.takte }, (_, i) => zeile.ersterTakt + i);
+
+  const zahlen = takte.flatMap((takt) => {
+    const art = beat.taktarten[takt - 1];
+    const bleibend = new Set(beat.noten.filter((n) => n.takt === takt && n.zahl).map((n) => n.start));
+    const raster = schritt && !wiederholungBei(beat, takt) ? zaehlung(art, schritt).filter((z) => !bleibend.has(z.start)) : [];
+    return [...[...bleibend].map((start) => ({ start, text: zaehlsilbe(art, start) })), ...raster].map(({ start, text }) => ({
+      ort: { takt, start }, text, blass: !bleibend.has(start), x: zeitX(geo, takt, start) + MASS.kopfbreite / 2,
+    }));
+  });
+  const hoehe = Math.min(...zahlen.map(({ x }) => frei(x - 0.6, x + 0.6)));
+  lege(...zahlen.map(({ x, text, ort, blass }): Element =>
+    ({ art: 'text', teil: 'zahl', x, y: hoehe, text, groesse: schrift.zahl, fett: !blass || /\d/.test(text), anker: 'mitte', ort, ...(blass ? { blass } : {}) })));
+
+  for (const takt of takte) {
+    const a = angabeBei(beat, takt);
+    if (!a) continue;
+    const { links, rechts } = geo.takte[takt - 1];
+    if (a.ziel || a.text) {
+      const vorn = a.ziel ? 2.6 : 0;
+      const groesse = schrift.text * Math.min(1, (grenze - vorn) / textbreite(a.text ?? '', schrift.text));
+      const b = vorn + textbreite(a.text ?? '', groesse);
+      const x = Math.max(0, Math.min(links + 0.2, grenze - b));
+      const y = frei(x, x + b);
+      const teile: Element[] = a.ziel ? zielzeichen(a.ziel, x + 1, y - 0.85) : [];
+      if (a.text) teile.push({ art: 'text', teil: 'angabe', x: x + vorn, y, text: a.text, groesse, fett: true, anker: 'links' });
+      lege(...teile);
+    }
+    if (a.sprung) {
+      const text = SPRUENGE[a.sprung];
+      const hinten = a.sprung === 'zu-coda' ? 2.5 : 0;
+      const x2 = rechts - 0.2;
+      const y = frei(x2 - hinten - textbreite(text, schrift.text), x2);
+      lege({ art: 'text', teil: 'angabe', x: x2 - hinten, y, text, groesse: schrift.text, fett: false, anker: 'rechts' }, ...(hinten ? zielzeichen('coda', x2 - 0.95, y - 0.85) : []));
+    }
+    if (a.ende && a.ende > 2) {
+      const text = `${a.ende}×`;
+      lege({ art: 'text', teil: 'angabe', x: rechts, y: frei(rechts - textbreite(text, schrift.klammer), rechts), text, groesse: schrift.klammer, fett: true, anker: 'rechts' });
+    }
+  }
+
+  const name = (takt: number) => angabeBei(beat, takt)?.klammer?.map((n) => `${n}.`).join(' ') ?? '';
+  const klammern = takte.filter((t) => name(t) && (t === zeile.ersterTakt || name(t) !== name(t - 1))).map((von) => {
+    let bis = von;
+    while (bis + 1 < zeile.ersterTakt + zeile.takte && name(bis + 1) === name(von)) bis++;
+    return { von, bis, x1: geo.takte[von - 1].links + 0.2, x2: geo.takte[bis - 1].rechts - 0.3 };
+  });
+  const unten = Math.min(...klammern.map((k) => frei(k.x1, k.x2)));
+  for (const { von, bis, x1, x2 } of klammern) {
+    const y = unten - 1.9;
+    const l = (ax: number, ay: number, bx: number, by: number): Element => ({ art: 'linie', teil: 'angabe', x1: ax, y1: ay, x2: bx, y2: by, dicke: 0.16 });
+    lege(l(x1, y, x2, y));
+    if (name(von) !== name(von - 1)) lege(l(x1, y, x1, unten), { art: 'text', teil: 'angabe', x: x1 + 0.5, y: unten - 0.1, text: name(von), groesse: schrift.klammer, fett: true, anker: 'links' });
+    if (angabeBei(beat, bis)?.ende) lege(l(x2, y, x2, unten));
+  }
+  return raus;
+}
+
 // ---------- Ganzer Beat ----------
 
 export interface Optionen {
@@ -267,9 +374,11 @@ export interface Optionen {
   fest?: boolean;
   /** Zeichnet nur diese Noten, ohne System und Pausen, aber so lang wie im ganzen Beat (für die Vorschau beim Hovern). */
   nur?: Note[];
+  /** Abstand der Zählzahlen, die beim Bearbeiten über den Noten stehen. */
+  schritt?: number;
 }
 
-export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nur }: Optionen = {}): Zeile[] {
+export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nur, schritt }: Optionen = {}): Zeile[] {
   const beat = ordne(eingabe);
   const alle = beat.noten.flatMap((note) => {
     const instrument = instrumentVon(beat.key, note.instrument);
@@ -299,12 +408,18 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
           ziffern.forEach((glyph, k) => el.push({ art: 'glyph', teil: 'system', glyph, x: mitte - breite / 2 + k * 1.6, y: i === 0 ? -1 : 1 }));
         });
       }
-      for (let i = 1; i <= takte; i++) {
-        const x = geo.takte[erster + i - 2].rechts;
-        if (erster + i - 1 === beat.takte) {
+      for (let takt = erster; takt < erster + takte; takt++) {
+        const { links, rechts: x } = geo.takte[takt - 1];
+        const { anfang, ende, sprung } = angabeBei(beat, takt) ?? {};
+        if (anfang) el.push(...wiederholungsstrich('anfang', links));
+        if (ende) el.push(...wiederholungsstrich('ende', x));
+        else if (takt === beat.takte) {
           system(x - 0.95, -2, x - 0.95, 2, 0.16);
           system(x - 0.25, -2, x - 0.25, 2, 0.5);
-        } else system(x, -2, x, 2, 0.16);
+        } else if (sprung && sprung !== 'zu-coda') {
+          system(x - 0.55, -2, x - 0.55, 2, 0.16);
+          system(x, -2, x, 2, 0.16);
+        } else if (takt === erster + takte - 1 || !angabeBei(beat, takt + 1)?.anfang) system(x, -2, x, 2, 0.16);
       }
     }
 
@@ -358,7 +473,12 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
     const [festOben, festUnten] = festeGrenzen(beat);
     [oben, unten] = [Math.min(oben, festOben), Math.max(unten, festUnten)];
   }
-  return zeilen.map((z) => ({ ...z, oben, unten }));
+  // Nur Zeilen, über denen wirklich etwas steht, werden höher.
+  const grenze = Math.max(...zeilen.map((z) => z.breite)) - 0.3;
+  return zeilen.map((z) => {
+    const drueber = nur ? [] : ueberDenNoten(beat, geo, z, oben, fest, schritt, grenze);
+    return { ...z, elemente: [...z.elemente, ...drueber], oben: Math.min(oben, ...drueber.map((e) => kasten(e).y1 - 0.4)), unten };
+  });
 }
 
 function festeGrenzen(beat: Beat): [number, number] {
@@ -366,17 +486,25 @@ function festeGrenzen(beat: Beat): [number, number] {
   return [linieY(Math.max(4, ...linien)) - 6.9, linieY(Math.min(-4, ...linien)) + 6.9];
 }
 
-function grenzen(elemente: Element[]): [number, number] {
-  let oben = -3, unten = 3;
-  for (const e of elemente) {
-    const [a, b] = e.art === 'linie' ? [Math.min(e.y1, e.y2), Math.max(e.y1, e.y2)]
-      : e.art === 'flaeche' ? [e.y, e.y + e.h]
-        : e.art === 'strich' ? [e.y - 1.1, e.y + 1.1]
-        : e.art === 'kreis' ? [e.y - e.r, e.y + e.r]
-          : e.teil === 'triole' ? [e.y - 1.5, e.y]
-            : e.teil === 'wiederholung' && e.y < 0 ? [e.y - 1.6, e.y] : e.teil === 'pause' ? [e.y - 1.7, e.y + 1.7] : [e.y - 0.7, e.y + 0.7];
-    oben = Math.min(oben, a);
-    unten = Math.max(unten, b);
+function kasten(e: Element): { x1: number; x2: number; y1: number; y2: number } {
+  switch (e.art) {
+    case 'linie': return { x1: Math.min(e.x1, e.x2), x2: Math.max(e.x1, e.x2), y1: Math.min(e.y1, e.y2), y2: Math.max(e.y1, e.y2) };
+    case 'flaeche': return { x1: e.x, x2: e.x + e.b, y1: e.y, y2: e.y + e.h };
+    case 'strich': return { x1: e.x - 0.9, x2: e.x + 0.9, y1: e.y - 1.1, y2: e.y + 1.1 };
+    case 'kreis': return { x1: e.x - e.r, x2: e.x + e.r, y1: e.y - e.r, y2: e.y + e.r };
+    case 'text': {
+      const b = textbreite(e.text, e.groesse);
+      const x1 = e.x - (e.anker === 'links' ? 0 : e.anker === 'mitte' ? b / 2 : b);
+      return { x1, x2: x1 + b, y1: e.y - e.groesse * 0.72, y2: e.y + e.groesse * 0.2 };
+    }
+    default: {
+      const [a, b] = e.teil === 'triole' ? [1.5, 0] : e.teil === 'wiederholung' && e.y < 0 ? [1.6, 0] : e.teil === 'pause' ? [1.7, 1.7] : [0.7, 0.7];
+      return { x1: e.x, x2: e.x + GLYPHEN[e.glyph].breite, y1: e.y - a, y2: e.y + b };
+    }
   }
-  return [oben - 0.8, unten + 0.8];
+}
+
+function grenzen(elemente: Element[]): [number, number] {
+  const kaesten = elemente.map(kasten);
+  return [Math.min(-3, ...kaesten.map((k) => k.y1)) - 0.8, Math.max(3, ...kaesten.map((k) => k.y2)) + 0.8];
 }

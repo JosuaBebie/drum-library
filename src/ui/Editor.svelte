@@ -4,17 +4,20 @@
 </script>
 
 <script lang="ts">
-  import { fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, naechsterAkzent, naechstesInstrument, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
+  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, naechstesInstrument, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
-  import { schreibeBeat, wiederholungBei, type Beat, type Key } from '../lib/modell.ts';
+  import { angabeBei, schreibeBeat, SPRUENGE, TEMPO, wiederholungBei, ZIELE, type Beat, type Key, type Sprung, type Taktangabe } from '../lib/modell.ts';
+  import { wiederholungsstrich, zielzeichen, type Element } from '../lib/notenbild.ts';
   import { anzeigename, elternpfad } from '../lib/pfade.ts';
   import { einrasten, rasterSchritt, ziel, type Raster } from '../lib/raster.ts';
   import { gleicheTaktart, GRUNDWERTE, type Taktart } from '../lib/zeit.ts';
   import { benenneBeatUm } from './aktionen.ts';
   import KeyVergleich from './KeyVergleich.svelte';
   import Notenbild, { type Auswahl, type Ort } from './Notenbild.svelte';
+  import { exportiere } from './export.ts';
   import Symbol from './Symbol.svelte';
+  import Zeichnung from './Zeichnung.svelte';
   import { api, ersetzeAdresse, ladeBeat, ladeHauptKey, link, melde, tue, zustand } from './zustand.svelte.ts';
 
   let { pfad }: { pfad: string } = $props();
@@ -22,6 +25,8 @@
   const NAMEN: Record<number, string> = { 192: 'Ganze', 96: 'Halbe', 48: 'Viertel', 24: 'Achtel', 12: '16tel', 6: '32tel' };
   /** Weniger als in der Übersicht, damit beim Bearbeiten alles gross genug bleibt. */
   const PRO_ZEILE = 2;
+  const ZIELNAMEN = { segno: 'Segno', coda: 'Coda' };
+  const KLAMMERN = ['1', '2', '3', '4', '1,2', '1,2,3'];
   const TAKTARTEN = ['2/4', '3/4', '4/4', '5/4', '6/4', '7/4', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8'];
 
   let beat = $state.raw<Beat | null>(null);
@@ -29,6 +34,10 @@
   let fehler = $state('');
   let titel = $state('');
   let notiz = $state('');
+  // Bei einem Song sind Interpret und Tempo Pflicht, beim Tippen dürfen sie kurz leer sein.
+  let istSong = $state(false);
+  let song = $state<{ interpret: string; tempo: number | null; drummer: string; transcriber: string }>({ interpret: '', tempo: null, drummer: '', transcriber: '' });
+  let exportiert = $state(false);
   let gespeichert = $state('');
   let speichert = $state(false);
   let zurueck = $state.raw<Beat[]>([]);
@@ -49,11 +58,26 @@
     Promise.all([ladeBeat(pfad), ladeHauptKey()]).then(([b, k]) => {
       if (gefragt !== geladenerPfad) return;
       beat = b; haupt = k; titel = b.titel; notiz = b.notiz;
+      istSong = !!b.song;
+      song = b.song ? { ...b.song } : { interpret: '', tempo: null, drummer: '', transcriber: '' };
       gespeichert = schreibeBeat(b);
     }, (e: Error) => (fehler = e.message));
   });
 
-  const ganz = $derived(beat && { ...beat, titel: titel.trim(), notiz: notiz.trim() });
+  const ganz = $derived.by((): Beat | null => {
+    if (!beat) return null;
+    const { song: _, ...rest } = beat;
+    const angaben = { interpret: song.interpret.trim(), tempo: song.tempo ?? 0, drummer: song.drummer.trim(), transcriber: song.transcriber.trim() };
+    return { ...rest, titel: titel.trim(), notiz: notiz.trim(), ...(istSong ? { song: angaben } : {}) };
+  });
+  /** Was noch fehlt, damit sich der Beat speichern oder exportieren lässt. */
+  const mangel = $derived.by(() => {
+    if (!ganz?.titel) return istSong ? 'Der Song braucht einen Titel' : 'Der Beat braucht einen Titel';
+    if (!ganz.song) return '';
+    if (!ganz.song.interpret) return 'Der Song braucht einen Interpreten';
+    const { tempo } = ganz.song;
+    return Number.isInteger(tempo) && tempo >= TEMPO.min && tempo <= TEMPO.max ? '' : `Der Song braucht ein Tempo, eine ganze Zahl von ${TEMPO.min} bis ${TEMPO.max}`;
+  });
   const geaendert = $derived(!!ganz && schreibeBeat(ganz) !== gespeichert);
   $effect(() => { zustand.ungespeichert = geaendert; });
 
@@ -80,6 +104,8 @@
   const takt = $derived(Math.min(gewaehlterTakt, beat?.takte ?? 1));
   const taktart = $derived(beat?.taktarten[takt - 1].join('/') ?? '');
   const gemischt = $derived(!!beat && beat.taktarten.some((t) => !gleicheTaktart(t, beat!.taktarten[0])));
+  const angabe = $derived(beat ? angabeBei(beat, takt) : undefined);
+  const zeichenFehlen = $derived(beat ? fehlendeZeichen(beat) : []);
   const wiederholt = $derived(beat ? wiederholungBei(beat, takt) : undefined);
   const wiederholungHier = $derived(beat && ort ? wiederholungBei(beat, ort.takt) : undefined);
 
@@ -94,10 +120,13 @@
     return `${instrumentVon(beat.key, getroffen.treffer.instrument)!.name}. Klick: ${n ? `zu ${n.name} wechseln` : 'löschen'}. Rechtsklick: ${akzent}. Alt-Klick: löschen`;
   });
 
-  function aendere(neu: Beat | null) {
+  // Beim Tippen soll ⌘Z das ganze Wort zurücknehmen, nicht jeden Buchstaben.
+  let zuletzt = '';
+  function aendere(neu: Beat | null, art = '') {
     if (!beat || !neu || neu === beat) return;
     const weg = beat.noten.length - neu.noten.length;
-    zurueck = [...zurueck.slice(-199), beat];
+    if (!art || art !== zuletzt) zurueck = [...zurueck.slice(-199), beat];
+    zuletzt = art;
     vor = [];
     beat = neu;
     auswahl = NICHTS;
@@ -105,6 +134,7 @@
   }
   function rueckgaengig() {
     if (!beat || !zurueck.length) return;
+    zuletzt = '';
     vor = [...vor, beat];
     auswahl = NICHTS;
     beat = zurueck.at(-1)!;
@@ -112,6 +142,7 @@
   }
   function wiederherstellen() {
     if (!beat || !vor.length) return;
+    zuletzt = '';
     zurueck = [...zurueck, beat];
     auswahl = NICHTS;
     beat = vor.at(-1)!;
@@ -160,9 +191,24 @@
     else melde('Davor braucht es zwei Takte', true);
   }
 
+  const gibAn = (neu: Partial<Taktangabe>, art = '') => aendere(setzeAngabe(beat!, takt, neu), art);
+  function zahlen() {
+    if (!beat || !auswahl.noten.length) return;
+    const behalten = auswahl;
+    aendere(schalteZahlen(beat, auswahl.noten));
+    auswahl = behalten;
+  }
+  async function alsPdf() {
+    if (!ganz || exportiert) return;
+    if (mangel) return melde(mangel, true);
+    exportiert = true;
+    await exportiere(ganz);
+    exportiert = false;
+  }
+
   async function speichern() {
     if (!ganz || !geaendert || speichert) return;
-    if (!ganz.titel) return melde('Der Beat braucht einen Titel', true);
+    if (mangel) return melde(mangel, true);
     speichert = true;
     const inhalt = schreibeBeat(ganz);
     let neuerPfad = pfad;
@@ -206,6 +252,10 @@
 
 <a class="leise zurueck" href={link('ordner', elternpfad(pfad))}>Zurück zu {elternpfad(pfad).split('/').at(-1) || 'Alle Kapitel'}</a>
 
+{#snippet bild(elemente: Element[], mitte?: number)}
+  <svg viewBox="{mitte === undefined ? (elemente.some((e) => e.art === 'glyph' && e.x > 0) ? -13 : -23) : -18} -18 36 36" height="34" aria-hidden="true"><Zeichnung {elemente} /></svg>
+{/snippet}
+
 {#snippet werkzeug()}
   {#if beat}
     <div class="leiste">
@@ -224,6 +274,15 @@
           <Symbol glyph="triole" hoehe={24} box="-3 -18 18 21" />
         </button>
       </div>
+      <div class="gruppe">
+        <button aria-pressed={mitZahl(beat, auswahl.noten)} disabled={!auswahl.noten.length} onclick={zahlen}
+          title="Zeigt über den ausgewählten Noten dauerhaft die Zählzahlen">Schlagzahlen</button>
+      </div>
+      <div class="gruppe">
+        <button onclick={rueckgaengig} disabled={!zurueck.length} title="⌘Z">Rückgängig</button>
+        <button onclick={wiederherstellen} disabled={!vor.length} title="⇧⌘Z">Wiederherstellen</button>
+      </div>
+      <div class="umbruch"></div>
       <div class="gruppe">
         <label title={wiederholt ? 'Eine Wiederholung hat die Taktart ihres Originals' : undefined}>Taktart Takt {takt}
           <select value={taktart} disabled={!!wiederholt}
@@ -248,10 +307,42 @@
           <Symbol glyph="wiederholung2" hoehe={24} box="-2 -13 34.5 26" />
         </button>
       </div>
-      <div class="gruppe">
-        <button onclick={rueckgaengig} disabled={!zurueck.length} title="⌘Z">Rückgängig</button>
-        <button onclick={wiederherstellen} disabled={!vor.length} title="⇧⌘Z">Wiederherstellen</button>
+      <div class="gruppe" role="group" aria-label="Wiederholungszeichen">
+        <button class="note" aria-pressed={!!angabe?.anfang} aria-label="Wiederholung beginnt vor Takt {takt}" title="Wiederholung beginnt vor Takt {takt}" onclick={() => gibAn({ anfang: angabe?.anfang ? undefined : true })}>
+          {@render bild(wiederholungsstrich('anfang', 0))}
+        </button>
+        <button class="note" aria-pressed={!!angabe?.ende} aria-label="Wiederholung endet nach Takt {takt}" title="Wiederholung endet nach Takt {takt}" onclick={() => gibAn({ ende: angabe?.ende ? undefined : 2 })}>
+          {@render bild(wiederholungsstrich('ende', 0))}
+        </button>
+        {#if angabe?.ende}
+          <select aria-label="So oft spielen" value={angabe.ende} onchange={(e) => gibAn({ ende: Number(e.currentTarget.value) })}>
+            {#each new Set([2, 3, 4, 5, 6, 7, 8, angabe.ende]) as n (n)}<option value={n}>{n}×</option>{/each}
+          </select>
+        {/if}
+        <label title="Klammer für den ersten, zweiten … Durchgang">Klammer
+          <select value={angabe?.klammer?.join() ?? ''} onchange={(e) => gibAn({ klammer: e.currentTarget.value.split(',').filter(Boolean).map(Number) })}>
+            <option value="">keine</option>
+            {#each new Set([...KLAMMERN, ...(angabe?.klammer ? [angabe.klammer.join()] : [])]) as k (k)}<option value={k}>{k.split(',').map((n) => `${n}.`).join(' ')}</option>{/each}
+          </select>
+        </label>
       </div>
+      <div class="gruppe" role="group" aria-label="Sprünge">
+        {#each ZIELE as ziel (ziel)}
+          <button class="note" aria-pressed={angabe?.ziel === ziel} aria-label="{ZIELNAMEN[ziel]} über Takt {takt}" title="{ZIELNAMEN[ziel]} über Takt {takt}" onclick={() => gibAn({ ziel: angabe?.ziel === ziel ? undefined : ziel })}>
+            {@render bild(zielzeichen(ziel, 0, 0), 0)}
+          </button>
+        {/each}
+        <label title="Steht am Ende des Takts">Sprung
+          <select value={angabe?.sprung ?? ''} onchange={(e) => gibAn({ sprung: (e.currentTarget.value || undefined) as Sprung | undefined })}>
+            <option value="">keiner</option>
+            {#each Object.entries(SPRUENGE) as [wert, name] (wert)}<option value={wert}>{name}</option>{/each}
+          </select>
+        </label>
+      </div>
+      <label class="taktnotiz">Notiz Takt {takt}
+        <input value={angabe?.text ?? ''} maxlength="40" placeholder="Vers, Chorus, Bridge …" oninput={(e) => gibAn({ text: e.currentTarget.value }, `text${takt}`)} />
+      </label>
+      {#if zeichenFehlen.length}<span class="fehlt">Für den Ablauf fehlt noch: {zeichenFehlen.join(', ')}</span>{/if}
     </div>
     <p class="hinweis" aria-live="off">{hinweis}</p>
   {/if}
@@ -264,7 +355,17 @@
 <div class={{ editor: true, lang: beat.takte > PRO_ZEILE }}>
   <div class="oben">
     <input class="titel" bind:value={titel} aria-label="Titel" maxlength="100" />
+    {#if istSong}<button disabled={exportiert} onclick={alsPdf}>Als PDF exportieren</button>{/if}
     <button class="haupt" disabled={!geaendert || speichert} onclick={speichern}>Speichern</button>
+  </div>
+  <div class="song">
+    <label class="schalter"><input type="checkbox" bind:checked={istSong} /> Song</label>
+    {#if istSong}
+      <label>Interpret <input bind:value={song.interpret} maxlength="100" required /></label>
+      <label>Tempo <input class="tempo" type="number" min={TEMPO.min} max={TEMPO.max} step="1" bind:value={song.tempo} required /></label>
+      <label>Drummer <input bind:value={song.drummer} maxlength="100" placeholder="freiwillig" /></label>
+      <label>Transcriber <input bind:value={song.transcriber} maxlength="100" placeholder="freiwillig" /></label>
+    {/if}
   </div>
 
   {#if abweichend || fehlende.length}
@@ -306,6 +407,17 @@
   .gruppe { display: flex; align-items: center; gap: 0.3rem; }
   .note { width: 2.9rem; height: 2.9rem; padding: 0; }
   .note[aria-pressed='true'] { background: var(--blech-dunkel); border-color: var(--blech-dunkel); color: #7d8b8f; box-shadow: inset 0 1px 3px #0b2a2e40; }
+  .leiste button[aria-pressed='true']:not(.note) { background: var(--blech-dunkel); }
+  .umbruch { flex-basis: 100%; height: 0; margin-top: -0.7rem; }
+  .taktnotiz { flex: 1; min-width: 18rem; white-space: nowrap; }
+  .taktnotiz input { flex: 1; min-width: 0; max-width: 22rem; }
+  .fehlt { color: var(--kopf); font-size: 0.93rem; }
+  .song { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.2rem; min-height: 2.35rem; color: var(--grau); }
+  .song label { display: flex; align-items: center; gap: 0.5rem; }
+  .song input { color: var(--tinte); width: 12rem; }
+  .song input.tempo { width: 5.5rem; }
+  .song .schalter { cursor: pointer; }
+  .song .schalter input { width: 1.1rem; height: 1.1rem; min-height: 0; accent-color: var(--lack); }
   .takte { min-width: 4.6rem; text-align: center; font-variant-numeric: tabular-nums; }
   .leiste label { display: flex; align-items: center; gap: 0.5rem; }
   .abweichung { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin-top: 0.8rem; padding-left: 0.8rem; border-left: 4px solid var(--kopf); font-size: 0.93rem; }

@@ -1,4 +1,4 @@
-import { neuerBeat, schreibeBeat } from '../lib/modell.ts';
+import { neuerBeat, schreibeBeat, type Song } from '../lib/modell.ts';
 import { BEAT, elternpfad, saubererName, verbinde, type Eintrag } from '../lib/pfade.ts';
 import { api, frage, ladeBeat, ladeHauptKey, link, tue } from './zustand.svelte.ts';
 
@@ -15,6 +15,18 @@ export async function beatAnlegen(ordner: string) {
   const ok = await tue(async () => {
     pfad = verbinde(ordner, alsDatei(name, BEAT));
     await api.schreibe(pfad, schreibeBeat(neuerBeat(name, await ladeHauptKey())), true);
+  });
+  if (ok) location.hash = link('beat', pfad);
+}
+
+export async function songAnlegen(ordner: string) {
+  const antwort = await frage({ art: 'song', titel: 'Neuer Song', wert: '', knopf: 'Song anlegen' });
+  if (!antwort) return;
+  const { titel, song } = JSON.parse(antwort) as { titel: string; song: Song };
+  let pfad = '';
+  const ok = await tue(async () => {
+    pfad = verbinde(ordner, alsDatei(titel, BEAT));
+    await api.schreibe(pfad, schreibeBeat({ ...neuerBeat(titel, await ladeHauptKey()), song }), true);
   });
   if (ok) location.hash = link('beat', pfad);
 }

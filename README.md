@@ -1,7 +1,7 @@
 # Drum Library
 
-Eigenes Notenheft für Schlagzeug: Beats und Fills, nach Kapiteln in Ordnern, direkt gerendert. Ganze Songs liegen
-als PDF aus Aered dabei.
+Eigenes Notenheft für Schlagzeug: Beats und Fills, nach Kapiteln in Ordnern, direkt gerendert. Ganze Songs
+lassen sich ebenfalls schreiben und als A4-PDF exportieren, oder liegen als PDF aus Aered dabei.
 
 **Stand:** Phasen 0–5 gebaut (Notenbild, Bibliothek, Editor, Notation Key). Als Nächstes: Phase 6, Komfort.
 
@@ -19,6 +19,8 @@ Seite neu und zeigt sie auf Pages, dort nur zum Ansehen. Einmalig nötig: im Rep
 - **Kapitel** sind Ordner in `library/`. Songs aus Aered kommen als PDF dazu (Knopf oder hineinziehen).
 - **Editor:** Klick setzt eine Note, Klick auf eine Note wechselt das Instrument auf derselben Linie, Rechtsklick
   setzt einen Akzent (laut, leise, ohne), Alt-Klick löscht. Ziehen wählt aus, ⌘C kopiert, ⌘V fügt bei der Maus ein. ⌘Z / ⇧⌘Z / ⌘S funktionieren.
+- **Songs** haben Interpret und Tempo und lassen sich als A4-PDF exportieren. Notizen, Wiederholungen und Sprünge
+  (D.S. al Coda usw.) stehen in der zweiten Zeile der Editor-Leiste und gelten für den gewählten Takt.
 - **Gelöschtes** liegt in `library/.papierkorb/` (nicht in Git).
 
 ## Entwickeln

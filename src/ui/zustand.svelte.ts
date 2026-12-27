@@ -8,6 +8,8 @@ export type Seite = { art: 'ordner' | 'beat'; pfad: string } | { art: 'key' };
 type Frage =
   | { art: 'name'; titel: string; wert: string; knopf: string; fertig: (w: string | null) => void }
   | { art: 'ordner'; titel: string; wert: string; ohne: string; knopf: string; fertig: (w: string | null) => void }
+  /** Die Antwort ist JSON: { titel, song }. */
+  | { art: 'song'; titel: string; wert: string; knopf: string; fertig: (w: string | null) => void }
   | { art: 'ja'; titel: string; text: string; knopf: string; fertig: (w: string | null) => void };
 
 export const zustand = $state({

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { elternpfad, type Eintrag } from '../lib/pfade.ts';
-  import { beatAnlegen, loeschen, ordnerAnlegen, pdfsHinzufuegen, umbenennen, verschieben } from './aktionen.ts';
+  import { beatAnlegen, loeschen, ordnerAnlegen, pdfsHinzufuegen, songAnlegen, umbenennen, verschieben } from './aktionen.ts';
   import BeatKarte from './BeatKarte.svelte';
   import PdfKarte from './PdfKarte.svelte';
+  import Startgrafik from './Startgrafik.svelte';
   import { api, finde, link, LOKAL, tue, zustand } from './zustand.svelte.ts';
 
   let { pfad }: { pfad: string } = $props();
@@ -11,6 +12,8 @@
   const kinder = $derived(pfad ? (selbst?.kinder ?? []) : zustand.baum);
   const unterordner = $derived(kinder.filter((e) => e.art === 'ordner'));
   const inhalt = $derived(kinder.filter((e) => e.art !== 'ordner'));
+
+  const songs = $derived(/^songs?$/i.test(pfad.split('/')[0]));
 
   let alles = $state(localStorage.getItem('unterkapitel') === 'ja');
   $effect(() => localStorage.setItem('unterkapitel', alles ? 'ja' : 'nein'));
@@ -95,7 +98,13 @@
 
     {#if LOKAL}
       <div class="leiste nurlokal">
-        <button class="haupt" onclick={() => beatAnlegen(pfad)}>Neuer Beat</button>
+        {#if songs}
+          <button class="haupt" onclick={() => songAnlegen(pfad)}>Neuer Song</button>
+          <button onclick={() => beatAnlegen(pfad)}>Neuer Beat</button>
+        {:else}
+          <button class="haupt" onclick={() => beatAnlegen(pfad)}>Neuer Beat</button>
+          <button onclick={() => songAnlegen(pfad)}>Neuer Song</button>
+        {/if}
         <button onclick={() => ordnerAnlegen(pfad)}>{pfad ? 'Neues Unterkapitel' : 'Neues Kapitel'}</button>
         <label class="knopf">PDF hinzufügen
           <input type="file" accept="application/pdf,.pdf" multiple onchange={async (e) => {
@@ -126,6 +135,7 @@
 
     {#each inhalt as e (e.pfad)}{@render stueck(e, true)}{/each}
     {#if alles}{#each unterordner as e (e.pfad)}{@render kapitel(e)}{/each}{/if}
+    {#if !pfad && !alles && !inhalt.length}<Startgrafik anzahl={unterordner.length} />{/if}
     {#if !kinder.length}
       <p class="leer">{LOKAL ? 'Hier ist noch nichts. Leg einen Beat an oder zieh ein PDF hierher.' : 'In diesem Kapitel ist noch nichts.'}</p>
     {/if}

@@ -3,6 +3,15 @@ import { alsBruch, ausBruch, gleicheTaktart, taktLaenge, wunschLaenge, type Takt
 export const KOEPFE = ['normal', 'schraeg', 'kreuz', 'kreis', 'kreuz-kreis', 'dreieck', 'dreieck-leer', 'raute', 'raute-leer'] as const;
 export const ZEICHEN = ['offen', 'halboffen'] as const;
 export const AKZENTE = ['laut', 'leise'] as const;
+/** Steht am Taktanfang: Ziel eines Sprungs. */
+export const ZIELE = ['segno', 'coda'] as const;
+/** Steht am Taktende. «To Coda» und «Fine» gelten erst nach dem Sprung zurück. */
+export const SPRUENGE = {
+  'zu-coda': 'To Coda', fine: 'Fine',
+  dc: 'D.C.', 'dc-fine': 'D.C. al Fine', 'dc-coda': 'D.C. al Coda',
+  ds: 'D.S.', 'ds-fine': 'D.S. al Fine', 'ds-coda': 'D.S. al Coda',
+} as const;
+export const TEMPO = { min: 20, max: 400 };
 export const NENNER = [2, 4, 8, 16];
 export const LINIE_MAX = 7;
 export const TAKTE_PRO_ZEILE = 4;
@@ -10,6 +19,8 @@ export const TAKTE_PRO_ZEILE = 4;
 export type Kopf = (typeof KOEPFE)[number];
 export type Zeichen = (typeof ZEICHEN)[number];
 export type Akzent = (typeof AKZENTE)[number];
+export type Ziel = (typeof ZIELE)[number];
+export type Sprung = keyof typeof SPRUENGE;
 export type Stimme = 'oben' | 'unten';
 
 export interface Instrument {
@@ -31,7 +42,25 @@ export interface Note {
   lang?: number;
   /** laut = ^ über dem Balken, leise = Klammern um den Kopf (Ghost Note). */
   akzent?: Akzent;
+  /** Über diesem Schlag steht dauerhaft seine Zählzahl. */
+  zahl?: true;
 }
+/** Was über einem Takt oder an seinen Taktstrichen steht. Jeder Takt kommt höchstens einmal vor. */
+export interface Taktangabe {
+  takt: number;
+  /** Freitext wie «Vers» oder «Chorus». */
+  text?: string;
+  /** Wiederholungszeichen am Taktanfang. */
+  anfang?: true;
+  /** Wiederholungszeichen am Taktende: So oft wird der Teil insgesamt gespielt. */
+  ende?: number;
+  /** Klammer für den ersten, zweiten … Durchgang. Gleiche Nachbartakte teilen sich eine Klammer. */
+  klammer?: number[];
+  ziel?: Ziel;
+  sprung?: Sprung;
+}
+/** Angaben für ganze Songs. Der Titel steht im Beat. */
+export interface Song { interpret: string; tempo: number; drummer: string; transcriber: string }
 /** Wiederholungszeichen: Die `takte` Takte ab `takt` spielen dasselbe wie die `takte` Takte davor. */
 export interface Wiederholung { takt: number; takte: 1 | 2 }
 export interface Beat {
@@ -41,6 +70,8 @@ export interface Beat {
   taktarten: Taktart[];
   takte: number;
   wiederholungen: Wiederholung[];
+  angaben: Taktangabe[];
+  song?: Song;
   key: Key;
   noten: Note[];
   notiz: string;
@@ -101,6 +132,40 @@ export const passtWiederholung = ({ takt, takte }: Wiederholung) => takt > takte
 export const wiederholungBei = (beat: Beat, takt: number) =>
   beat.wiederholungen.find((w) => takt >= w.takt && takt < w.takt + w.takte);
 
+export const angabeBei = (beat: Beat, takt: number) => beat.angaben.find((a) => a.takt === takt);
+
+function leseAngaben(daten: unknown, takte: number): Taktangabe[] {
+  const belegt = new Set<number>();
+  return liste(daten, 'angaben').map((w, i) => {
+    const r = objekt(w, `Angabe ${i + 1}`);
+    const takt = ganzzahl(r.takt, `Angabe ${i + 1}, takt`, 1, takte);
+    const hier = `Angaben zu Takt ${takt}`;
+    if (belegt.has(takt)) throw new Error(`${hier}: doppelt`);
+    belegt.add(takt);
+    return {
+      takt,
+      ...(r.text ? { text: text(r.text, `${hier}, text`) } : {}),
+      ...(r.anfang ? { anfang: eines(r.anfang, `${hier}, anfang`, [true] as const) } : {}),
+      ...(r.ende === undefined ? {} : { ende: ganzzahl(r.ende, `${hier}, ende`, 2, 99) }),
+      ...(r.klammer === undefined ? {} : { klammer: liste(r.klammer, `${hier}, klammer`).map((n) => ganzzahl(n, `${hier}, klammer`, 1, 99)) }),
+      ...(r.ziel === undefined ? {} : { ziel: eines(r.ziel, `${hier}, ziel`, ZIELE) }),
+      ...(r.sprung === undefined ? {} : { sprung: eines(r.sprung, `${hier}, sprung`, Object.keys(SPRUENGE) as Sprung[]) }),
+    };
+  });
+}
+
+function leseSong(daten: unknown): Song {
+  const r = objekt(daten, 'song');
+  const interpret = text(r.interpret, 'song, interpret');
+  if (!interpret.trim()) throw new Error('song: Interpret fehlt');
+  return {
+    interpret,
+    tempo: ganzzahl(r.tempo, 'song, tempo', TEMPO.min, TEMPO.max),
+    drummer: text(r.drummer ?? '', 'song, drummer'),
+    transcriber: text(r.transcriber ?? '', 'song, transcriber'),
+  };
+}
+
 export function leseBeat(daten: unknown): Beat {
   const roh = objekt(daten, 'Beat');
   eines(roh.format, 'format', [1]);
@@ -138,9 +203,11 @@ export function leseBeat(daten: unknown): Beat {
     // Ältere Dateien haben bei jeder Note eine dauer. Was in eine Zählzeit passt, ergibt sich heute aus den Regeln.
     const lang = r.dauer === undefined ? undefined : wunschLaenge(ausBruch(text(r.dauer, `${hier}, dauer`)), taktarten[note.takt - 1]);
     const akzent = r.akzent === undefined ? undefined : eines(r.akzent, `${hier}, akzent`, AKZENTE);
-    return { ...note, ...(lang ? { lang } : {}), ...(akzent ? { akzent } : {}) };
+    return { ...note, ...(lang ? { lang } : {}), ...(akzent ? { akzent } : {}), ...(r.zahl === true ? { zahl: true } : {}) };
   });
-  return { format: 1, titel: text(roh.titel, 'titel'), taktarten, takte, wiederholungen, key, noten, notiz: roh.notiz === undefined ? '' : text(roh.notiz, 'notiz') };
+  const angaben = leseAngaben(roh.angaben ?? [], takte);
+  const song = roh.song === undefined ? {} : { song: leseSong(roh.song) };
+  return { format: 1, titel: text(roh.titel, 'titel'), ...song, taktarten, takte, wiederholungen, angaben, key, noten, notiz: roh.notiz === undefined ? '' : text(roh.notiz, 'notiz') };
 }
 
 const zeilen = (werte: unknown[], einzug: string) =>
@@ -154,18 +221,19 @@ export function schreibeKey(key: Key, einzug = ''): string {
 export function schreibeBeat(b: Beat): string {
   const noten = [...b.noten]
     .sort((x, y) => x.takt - y.takt || x.start - y.start)
-    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}), ...(n.akzent ? { akzent: n.akzent } : {}) }));
+    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.zahl ? { zahl: true } : {}) }));
+  const angaben = [...b.angaben].sort((x, y) => x.takt - y.takt);
   const gleich = b.taktarten.every((t) => gleicheTaktart(t, b.taktarten[0]));
   return `{
   "format": 1,
   "titel": ${JSON.stringify(b.titel)},
-  ${gleich ? `"taktart": [${b.taktarten[0].join(', ')}]` : `"taktarten": ${JSON.stringify(b.taktarten)}`},
+${b.song ? `  "song": ${JSON.stringify(b.song)},\n` : ''}  ${gleich ? `"taktart": [${b.taktarten[0].join(', ')}]` : `"taktarten": ${JSON.stringify(b.taktarten)}`},
   "takte": ${b.takte},
-${b.wiederholungen.length ? `  "wiederholungen": ${JSON.stringify(b.wiederholungen)},\n` : ''}  "notiz": ${JSON.stringify(b.notiz)},
+${b.wiederholungen.length ? `  "wiederholungen": ${JSON.stringify(b.wiederholungen)},\n` : ''}${angaben.length ? `  "angaben": ${zeilen(angaben, '  ')},\n` : ''}  "notiz": ${JSON.stringify(b.notiz)},
   "noten": ${zeilen(noten, '  ')},
   "key": ${schreibeKey(b.key, '  ')}
 }
 `;
 }
 
-export const neuerBeat = (titel: string, key: Key): Beat => ({ format: 1, titel, taktarten: [[4, 4], [4, 4]], takte: 2, wiederholungen: [], key, noten: [], notiz: '' });
+export const neuerBeat = (titel: string, key: Key): Beat => ({ format: 1, titel, taktarten: [[4, 4], [4, 4]], takte: 2, wiederholungen: [], angaben: [], key, noten: [], notiz: '' });

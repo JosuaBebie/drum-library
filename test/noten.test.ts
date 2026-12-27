@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, ordne, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, ordne, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { sichtbarGeaendert, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
 import { geometrie, MASS, notenbild, zeilenanfaenge, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
@@ -489,5 +489,74 @@ describe('Haupt-Key', () => {
     const c = beat([N('kick', '0', '1/4'), N('hihat', '0', '1/8'), N('hihat', '1/8', '1/8')]);
     expect(kurz(uebernehmeKey(c, neu))).toContain('kick 0 1/8');
     expect(ordne(c).noten).toHaveLength(3);
+  });
+});
+
+describe('Angaben zu Takten', () => {
+  const lang = (angaben: Beat['angaben'], takte = 8) => beat([N('hihat', '0'), N('kick', '0', '1/4', 2)], { takte, angaben });
+  const texte = (b: Beat, optionen = {}) => notenbild(b, optionen).flatMap((z) => z.elemente).filter((e): e is Element & { art: 'text' } => e.art === 'text');
+
+  it('überleben Schreiben und Lesen, samt Song und Zählzahlen', () => {
+    const b: Beat = {
+      ...schalteZahlen(lang([{ takt: 1, text: 'Vers "1"', anfang: true, ziel: 'segno' }, { takt: 2, ende: 3, klammer: [1, 2], sprung: 'ds-coda' }]), [N('hihat', '0')]),
+      song: { interpret: 'X', tempo: 104, drummer: '', transcriber: 'Y' },
+    };
+    expect(leseBeat(JSON.parse(schreibeBeat(b)))).toEqual(b);
+    const roh = JSON.parse(schreibeBeat(b));
+    expect(() => leseBeat({ ...roh, song: { ...roh.song, interpret: ' ' } })).toThrow(/Interpret/);
+    expect(() => leseBeat({ ...roh, song: { ...roh.song, tempo: 0 } })).toThrow(/tempo/);
+    expect(() => leseBeat({ ...roh, angaben: [{ takt: 1 }, { takt: 1 }] })).toThrow(/doppelt/);
+    expect(() => leseBeat({ ...roh, angaben: [{ takt: 1, sprung: 'x' }] })).toThrow(/sprung/);
+  });
+  it('lassen sich setzen und spurlos entfernen', () => {
+    const b = setzeAngabe(lang([]), 3, { text: 'Chorus', ende: 2 });
+    expect(b.angaben).toEqual([{ takt: 3, text: 'Chorus', ende: 2 }]);
+    expect(setzeAngabe(setzeAngabe(b, 3, { text: '' }), 3, { ende: undefined }).angaben).toEqual([]);
+  });
+  it('wandern mit, wenn Takte dazukommen oder wegfallen', () => {
+    const b = lang([{ takt: 2, text: 'A' }, { takt: 5, text: 'B' }]);
+    expect(fuegeTaktEin(b, 2).angaben.map((a) => a.takt)).toEqual([2, 6]);
+    expect(loescheTakt(b, 2).angaben).toEqual([{ takt: 4, text: 'B' }]);
+    expect(setzeTakte(b, 4).angaben).toHaveLength(1);
+  });
+  it('die Coda beginnt eine neue Zeile, ausser mitten in einer Wiederholung über zwei Takte', () => {
+    expect(zeilenanfaenge(lang([{ takt: 7, ziel: 'coda' }]))).toEqual([1, 5, 7]);
+    expect(zeilenanfaenge({ ...lang([{ takt: 7, ziel: 'coda' }]), wiederholungen: [{ takt: 6, takte: 2 }] })).toEqual([1, 5]);
+  });
+  it('meldet, was für den Ablauf fehlt', () => {
+    expect(fehlendeZeichen(lang([{ takt: 5, sprung: 'ds-coda' }]))).toEqual(['Segno davor', 'To Coda davor', 'Coda danach']);
+    expect(fehlendeZeichen(lang([{ takt: 1, ziel: 'segno' }, { takt: 3, sprung: 'zu-coda' }, { takt: 5, sprung: 'ds-coda' }, { takt: 6, ziel: 'coda' }]))).toEqual([]);
+    expect(fehlendeZeichen(lang([{ takt: 2, anfang: true }]))).toEqual(['Ende der Wiederholung']);
+    expect(fehlendeZeichen(lang([{ takt: 2, sprung: 'fine' }, { takt: 8, sprung: 'dc-fine' }]))).toEqual([]);
+  });
+  it('machen nur ihre eigene Zeile höher, und der Zeilenabstand der anderen bleibt', () => {
+    const ohne = notenbild(lang([]));
+    const mit = notenbild(lang([{ takt: 1, text: 'Vers', ziel: 'segno' }]));
+    expect(mit[1].oben).toBe(ohne[1].oben);
+    expect(mit[0].oben).toBeLessThan(ohne[0].oben);
+    expect(ohne[0].oben - mit[0].oben).toBeLessThan(4);
+  });
+  it('Zählzahlen stehen nur über Schlägen, die Notiz weicht ihnen nach oben aus', () => {
+    const noten = [N('hihat', '0'), N('snare', '3/16'), N('kick', '1/2')];
+    const b = beat(noten, { angaben: [{ takt: 1, text: 'Vers' }] });
+    const mit = schalteZahlen(b, noten.slice(0, 2));
+    expect(texte(mit).filter((t) => t.teil === 'zahl').map((t) => t.text)).toEqual(['1', 'a']);
+    const y = (c: Beat, text: string) => texte(c).find((t) => t.text === text)!.y;
+    expect(y(mit, 'Vers')).toBeLessThan(y(mit, '1'));
+    expect(y(mit, 'Vers')).toBeLessThan(y(b, 'Vers'));
+    expect(mitZahl(mit, noten.slice(0, 2))).toBe(true);
+    expect(mitZahl(mit, noten)).toBe(false);
+    expect(schalteZahlen(mit, noten.slice(0, 2))).toEqual(b);
+  });
+  it('im Editor stehen alle Zählzahlen auf gleicher Höhe über den Noten', () => {
+    const b = schalteZahlen(beat([N('hihat', '1/16')]), [N('hihat', '1/16')]);
+    const zahlen = texte(b, { fest: true, schritt: 48 });
+    expect(zahlen.map((t) => t.text).sort()).toEqual(['1', '2', '3', '4', 'e']);
+    expect(new Set(zahlen.map((t) => t.y)).size).toBe(1);
+    expect(zahlen.filter((t) => !t.blass).map((t) => t.text)).toEqual(['e']);
+  });
+  it('gleiche Nachbartakte teilen sich eine Klammer', () => {
+    const b = lang([{ takt: 1, klammer: [1] }, { takt: 2, klammer: [1], ende: 2 }, { takt: 3, klammer: [2] }]);
+    expect(texte(b).map((t) => t.text)).toEqual(['1.', '2.']);
   });
 });
