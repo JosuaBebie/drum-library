@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pdfjsLaden } from './pdfimport.ts';
   import { sichtbar } from './sichtbar.ts';
   import { dateiUrl } from './zustand.svelte.ts';
 
@@ -8,8 +9,7 @@
 
   async function lade() {
     try {
-      const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
-      pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+      const pdfjs = await pdfjsLaden();
       const auftrag = pdfjs.getDocument({ url: new URL(dateiUrl(pfad), location.href).href });
       const seite = await (await auftrag.promise).getPage(1);
       const viewport = seite.getViewport({ scale: 700 / seite.getViewport({ scale: 1 }).width });

@@ -1,6 +1,7 @@
 import { neuerBeat, schreibeBeat, type Song } from '../lib/modell.ts';
+import { liesDatei } from './pdfimport.ts';
 import { BEAT, elternpfad, saubererName, verbinde, type Eintrag } from '../lib/pfade.ts';
-import { api, frage, ladeBeat, ladeHauptKey, link, tue } from './zustand.svelte.ts';
+import { api, dateiUrl, frage, ladeBaum, ladeBeat, ladeHauptKey, link, melde, merkePruefen, pruefListe, tue, zustand } from './zustand.svelte.ts';
 
 const alsDatei = (name: string, endung: string) => {
   const sauber = saubererName(name);
@@ -36,19 +37,59 @@ export async function ordnerAnlegen(ordner: string) {
   if (name) await tue(async () => api.ordner(verbinde(ordner, alsDatei(name, ''))), `«${name}» angelegt`);
 }
 
-export async function pdfsHinzufuegen(ordner: string, dateien: File[]) {
-  await tue(async () => {
-    for (const d of dateien) {
-      if (!/\.pdf$/i.test(d.name)) throw new Error(`«${d.name}» ist keine PDF-Datei`);
-      await api.pdf(verbinde(ordner, alsDatei(d.name.replace(/\.pdf$/i, ''), '.pdf')), d);
+const zahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+
+/** Liest Noten aus PDFs, Scans oder Fotos und legt sie als Songs an. Die Dateien selbst werden nicht gespeichert. */
+export async function importiere(ordner: string, dateien: { name: string; inhalt: () => Promise<Blob> }[]) {
+  let letzter = '';
+  for (const d of dateien) {
+    const name = d.name.replace(/\.[^.]+$/, '');
+    try {
+      melde(`Lese «${name}» …`, false, true);
+      const key = await ladeHauptKey();
+      const e = await liesDatei(await d.inhalt(), key, (text) => melde(`«${name}»: ${text}`, false, true));
+      if (!e) { melde(`In «${name}» sind keine Schlagzeugnoten zu erkennen. Bei einem Scan oder Foto hilft es, wenn die Seite gerade, scharf und ganz im Bild ist.`, true); continue; }
+      zustand.meldung = null;
+      const text = e.eigenes ? 'Dieses PDF kommt aus dem Drum Notebook. Alle Noten sind genau übernommen.' : [
+        `Erkannt: ${zahl(e.beat.takte, 'Takt', 'Takte')} mit ${zahl(e.beat.noten.length, 'Note', 'Noten')}.`,
+        e.ausBild ? 'Die Noten stammen aus einem Bild. Vergleich sie darum mit dem Original.' : '',
+        e.unsicher.length ? `${zahl(e.unsicher.length, 'Takt geht', 'Takte gehen')} im Rhythmus nicht sicher auf. Der Editor zeigt dir, welche.` : '',
+        e.neu.length ? `Nicht in deinem Key: ${e.neu.join(', ')}.` : '',
+      ].filter(Boolean).join(' ');
+      let titel = e.titel || name;
+      let song: Song | { interpret: string; tempo: number | null; drummer: string; transcriber: string } = { interpret: e.interpret, tempo: e.tempo, drummer: e.drummer, transcriber: e.transcriber };
+      // Gibt es den Titel schon, soll das Erkannte nicht verloren gehen: nochmals fragen.
+      for (;;) {
+        const antwort = await frage({ art: 'song', titel: 'Noten übernehmen', wert: titel, song, text, knopf: 'Song anlegen' });
+        if (!antwort) break;
+        ({ titel, song } = JSON.parse(antwort) as { titel: string; song: Song });
+        const pfad = verbinde(ordner, alsDatei(titel, BEAT));
+        try {
+          await api.schreibe(pfad, schreibeBeat({ ...e.beat, titel, song: song as Song }), true);
+        } catch (f) { melde((f as Error).message, true); continue; }
+        zustand.meldung = null;
+        merkePruefen(pfad, e.unsicher);
+        letzter = pfad;
+        break;
+      }
+    } catch (f) {
+      console.error(f);
+      const grund = (f as Error).name === 'PasswordException' ? 'Das PDF ist mit einem Passwort geschützt' : (f as Error).name === 'InvalidPDFException' ? 'Die Datei ist kein lesbares PDF' : (f as Error).message;
+      melde(`«${name}» lässt sich nicht einlesen: ${grund}`, true);
     }
-  }, dateien.length === 1 ? 'PDF hinzugefügt' : `${dateien.length} PDFs hinzugefügt`);
+  }
+  await ladeBaum();
+  if (letzter) location.hash = link('beat', letzter);
 }
+export const importiereDateien = (ordner: string, dateien: File[]) => importiere(ordner, dateien.map((d) => ({ name: d.name, inhalt: async () => d })));
+export const importierePdf = (e: Eintrag) => importiere(elternpfad(e.pfad), [{ name: e.datei, inhalt: async () => (await fetch(dateiUrl(e.pfad))).blob() }]);
 
 /** Datei und Titel eines Beats heissen immer gleich. Gibt den neuen Pfad zurück. */
 export async function benenneBeatUm(pfad: string, titel: string): Promise<string> {
   const neu = verbinde(elternpfad(pfad), alsDatei(titel, BEAT));
   await api.verschiebe(pfad, neu);
+  merkePruefen(neu, pruefListe(pfad));
+  merkePruefen(pfad, []);
   return neu;
 }
 

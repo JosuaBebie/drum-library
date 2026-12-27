@@ -9,7 +9,7 @@ type Frage =
   | { art: 'name'; titel: string; wert: string; knopf: string; fertig: (w: string | null) => void }
   | { art: 'ordner'; titel: string; wert: string; ohne: string; knopf: string; fertig: (w: string | null) => void }
   /** Die Antwort ist JSON: { titel, song }. */
-  | { art: 'song'; titel: string; wert: string; knopf: string; fertig: (w: string | null) => void }
+  | { art: 'song'; titel: string; wert: string; text?: string; song?: { interpret: string; tempo: number | null; drummer: string; transcriber: string }; knopf: string; fertig: (w: string | null) => void }
   | { art: 'ja'; titel: string; text: string; knopf: string; fertig: (w: string | null) => void };
 
 export const zustand = $state({
@@ -94,16 +94,23 @@ export const api = {
   verschiebe: (von: string, nach: string) => sende('verschiebe', JSON.stringify({ von, nach })),
   wegwerfen: (pfad: string) => sende('wegwerfen', JSON.stringify({ pfad })),
   reihenfolge: (pfad: string, reihenfolge: string[]) => sende('reihenfolge', JSON.stringify({ pfad, reihenfolge })),
-  pdf: (pfad: string, datei: File) => sende(`pdf?pfad=${encodeURIComponent(pfad)}`, datei),
 };
+
+// ---------- Takte, die nach dem Einlesen noch zu prüfen sind ----------
+
+/** Nur eine Notiz auf diesem Gerät, darum nicht in der Datei. */
+export const pruefListe = (pfad: string): number[] => JSON.parse(localStorage.getItem(`pruefen:${pfad}`) ?? '[]');
+export function merkePruefen(pfad: string, takte: number[]) {
+  if (takte.length) localStorage.setItem(`pruefen:${pfad}`, JSON.stringify(takte)); else localStorage.removeItem(`pruefen:${pfad}`);
+}
 
 // ---------- Meldungen und Fragen ----------
 
 let uhr: ReturnType<typeof setTimeout>;
-export function melde(text: string, fehler = false) {
+export function melde(text: string, fehler = false, bleibt = false) {
   clearTimeout(uhr);
   zustand.meldung = { text, fehler };
-  if (!fehler) uhr = setTimeout(() => (zustand.meldung = null), 4000);
+  if (!fehler && !bleibt) uhr = setTimeout(() => (zustand.meldung = null), 4000);
 }
 
 /** Führt eine Aktion aus, zeigt Fehler an und lädt den Ordnerbaum neu. */

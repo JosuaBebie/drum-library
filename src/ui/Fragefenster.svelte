@@ -8,7 +8,7 @@
   let song = $state<Omit<Song, 'tempo'> & { tempo: number | null }>({ interpret: '', tempo: null, drummer: '', transcriber: '' });
   $effect(() => {
     if (frage && frage.art !== 'ja') wert = frage.wert;
-    if (frage?.art === 'song') song = { interpret: '', tempo: null, drummer: '', transcriber: '' };
+    if (frage?.art === 'song') song = frage.song ? { ...frage.song } : { interpret: '', tempo: null, drummer: '', transcriber: '' };
   });
 
   const ordner = $derived.by(() => {
@@ -38,6 +38,7 @@
       {#if frage.art === 'name'}
         <input bind:value={wert} aria-labelledby="fragetitel" maxlength="100" required />
       {:else if frage.art === 'song'}
+        {#if frage.text}<p>{frage.text}</p>{/if}
         <label><span>Titel <b>*</b></span> <input bind:value={wert} maxlength="100" required /></label>
         <label><span>Interpret <b>*</b></span> <input bind:value={song.interpret} maxlength="100" required /></label>
         <label><span>Tempo in Vierteln pro Minute <b>*</b></span> <input type="number" min={TEMPO.min} max={TEMPO.max} step="1" bind:value={song.tempo} required /></label>

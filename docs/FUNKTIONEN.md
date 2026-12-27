@@ -6,10 +6,10 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 |---|---|---|
 | Bibliothek | Ordner = Kapitel | Beliebig tief verschachtelt. Ein Ordner ist eine Seite im Notenheft. |
 | Bibliothek | Beats untereinander | Alle Beats eines Ordners erscheinen gerendert, ohne eine Datei zu öffnen. |
-| Bibliothek | Songs als PDF | Ganze Songs aus Aered als PDF, mit Vorschau der ersten Seite. |
+| Bibliothek | PDF importieren | Macht aus PDFs, Scans und Fotos Songs zum Bearbeiten. Unsichere Takte zeigt der Editor an. PDFs, die schon im Ordner liegen, lassen sich ebenso übertragen. |
 | Bibliothek | Ordnen | Kapitel und Beats anlegen, umbenennen, verschieben, per Ziehen sortieren, in den Papierkorb legen (nur lokal). |
 | Notenbild | Proportionale Abstände | Gleiche Notenlänge bedeutet gleiche Breite, für ein Gefühl für die Pausen. |
-| Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, in der Übersicht höchstens 4 pro Zeile, im Editor höchstens 2. |
+| Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, in der Übersicht höchstens 4 pro Zeile, im Editor höchstens 3. |
 | Notenbild | Feste Schreibregeln | Das Notenbild ergibt sich nur daraus, wo geschlagen wird, nicht aus dem Raster beim Schreiben. |
 | Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, automatische Pausen (eine für Hände und Füsse zusammen), Triolen mit Ziffer und Klammer. |
 | Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Schalter für Triole und Punkt. |
@@ -25,7 +25,7 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Songs | Angaben | Titel, Interpret und Tempo sind Pflicht, Drummer und Transcriber freiwillig. |
 | Songs | Blätter | In der Bibliothek erscheinen Songs als kleine A4-Seiten, ein Klick zeigt sie gross. |
 | Editor | Automatisch speichern | Kurz nach jeder Änderung, ohne Knopf. |
-| Songs | Export | A4-PDF mit Titelkopf, Tempo und Seitenzahl. |
+| Songs | Export | A4-PDF mit Titelkopf, Tempo und Seitenzahl. Es enthält auch die Noten selbst und lässt sich darum ohne Verlust wieder importieren. |
 | Key | Notation Key als Grid | Linie, Notenkopf, Zeichen und Stimme pro Instrument, erweiterbar. |
 | Key | Kopie pro Beat | Alte Beats ändern sich nie von selbst. Ein Hinweis erscheint bei Abweichung, „Haupt-Key übernehmen“ mit einem Klick. |
 | Veröffentlichen | GitHub Pages | Ansehen überall, schreiben lokal am Mac, ein Push veröffentlicht. |

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { elternpfad, type Eintrag } from '../lib/pfade.ts';
-  import { beatAnlegen, loeschen, ordnerAnlegen, pdfsHinzufuegen, songAnlegen, umbenennen, verschieben } from './aktionen.ts';
+  import { beatAnlegen, importiereDateien, importierePdf, loeschen, ordnerAnlegen, songAnlegen, umbenennen, verschieben } from './aktionen.ts';
   import BeatKarte from './BeatKarte.svelte';
   import PdfKarte from './PdfKarte.svelte';
   import Startgrafik from './Startgrafik.svelte';
@@ -56,6 +56,7 @@
       {#if LOKAL}
         <div class="werkzeug nurlokal">
           {#if e.art === 'beat'}<a class="leise" href={link('beat', e.pfad)}>Bearbeiten</a>{/if}
+          {#if e.art === 'pdf'}<button class="leise" onclick={() => importierePdf(e)}>In Noten übertragen</button>{/if}
           <button class="leise" onclick={() => umbenennen(e)}>Umbenennen</button>
           <button class="leise" onclick={() => verschieben(e)}>Verschieben</button>
           <button class="leise" onclick={() => loeschen(e)}>Löschen</button>
@@ -84,7 +85,7 @@
   <div class={['seite', { dateiDrueber }]}
     ondragover={(e) => { if (mitDateien(e)) { e.preventDefault(); dateiDrueber = true; } }}
     ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dateiDrueber = false; }}
-    ondrop={(e) => { if (mitDateien(e)) { e.preventDefault(); dateiDrueber = false; void pdfsHinzufuegen(pfad, [...e.dataTransfer!.files]); } }}>
+    ondrop={(e) => { if (mitDateien(e)) { e.preventDefault(); dateiDrueber = false; void importiereDateien(pfad, [...e.dataTransfer!.files]); } }}>
     <header class="titel">
       <h1>{selbst?.name ?? 'Alle Kapitel'}</h1>
       {#if LOKAL && selbst}
@@ -106,10 +107,10 @@
           <button onclick={() => songAnlegen(pfad)}>Neuer Song</button>
         {/if}
         <button onclick={() => ordnerAnlegen(pfad)}>{pfad ? 'Neues Unterkapitel' : 'Neues Kapitel'}</button>
-        <label class="knopf">PDF hinzufügen
-          <input type="file" accept="application/pdf,.pdf" multiple onchange={async (e) => {
+        <label class="knopf">PDF importieren
+          <input type="file" accept="application/pdf,.pdf,image/*" multiple onchange={async (e) => {
             const feld = e.currentTarget;
-            if (feld.files?.length) await pdfsHinzufuegen(pfad, [...feld.files]);
+            if (feld.files?.length) await importiereDateien(pfad, [...feld.files]);
             feld.value = '';
           }} />
         </label>
@@ -137,7 +138,7 @@
     {#if alles}{#each unterordner as e (e.pfad)}{@render kapitel(e)}{/each}{/if}
     {#if !pfad && !alles && !inhalt.length}<Startgrafik anzahl={unterordner.length} />{/if}
     {#if !kinder.length}
-      <p class="leer">{LOKAL ? 'Hier ist noch nichts. Leg einen Beat an oder zieh ein PDF hierher.' : 'In diesem Kapitel ist noch nichts.'}</p>
+      <p class="leer">{LOKAL ? 'Hier ist noch nichts. Leg einen Beat an oder zieh ein PDF mit Noten hierher.' : 'In diesem Kapitel ist noch nichts.'}</p>
     {/if}
   </div>
 {/if}

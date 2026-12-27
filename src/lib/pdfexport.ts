@@ -2,7 +2,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { LineCapStyle, PDFDocument, rgb, type PDFPage } from 'pdf-lib';
 import { A4, blaetter, RAND, type Satz, type Schrift } from './blatt.ts';
 import { GLYPHEN } from './glyphen.ts';
-import type { Beat } from './modell.ts';
+import { ANHANG, schreibeBeat, type Beat } from './modell.ts';
 import type { Element } from './notenbild.ts';
 
 // Zeichnet die Blätter aus blatt.ts in ein PDF. Im PDF wächst y nach oben.
@@ -77,5 +77,6 @@ export async function songPdf(beat: Beat, schriften: Schriften): Promise<Uint8Ar
     if (blatt.tempo) zeichne(seite, { art: 'glyph', teil: 'note', glyph: 'knopf48', x: 0, y: 0 }, blatt.tempo.x, blatt.tempo.y, blatt.tempo.punkte);
     for (const { zeile, y } of blatt.zeilen) for (const el of zeile.elemente) zeichne(seite, el, RAND, y - zeile.oben * blatt.punkte, blatt.punkte);
   }
+  await pdf.attach(new TextEncoder().encode(schreibeBeat(beat)), ANHANG, { mimeType: 'application/json', description: 'Noten für das Drum Notebook' });
   return pdf.save();
 }

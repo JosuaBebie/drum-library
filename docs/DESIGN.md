@@ -9,7 +9,7 @@ Groove sehen, spielen. Heute schreibt Josua kurze Beats in Aered. Das lohnt sich
 exportiert nur ganze A4-Seiten.
 
 **Aufteilung:**
-- **Ganze Songs:** im eigenen Editor, mit Export auf A4, oder in Aered schreiben und als PDF in die Library legen.
+- **Ganze Songs:** im eigenen Editor, mit Export auf A4, oder aus einem PDF importieren.
 - **Beats und Fills (beliebig viele Takte):** im eigenen Editor dieser App.
 
 ## Ziele
@@ -205,6 +205,24 @@ Die Notiz zum Song steht unter dem Tempo. 4 Takte füllen die Seitenbreite.
 In der Bibliothek zeigt ein Song diese Blätter klein nebeneinander, ein Klick zeigt sie gross. `src/lib/blatt.ts` verteilt
 den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Titel und Interpret sind in Syne gesetzt. Alles ist als Form gezeichnet,
 auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
+Im PDF liegt der Song zusätzlich als Anhang `drum-notebook.beat.json`.
+
+## PDF-Import
+
+Läuft ganz im Browser, nichts wird verschickt. Der Weg einer Datei:
+
+1. **Eigenes PDF:** Der Anhang enthält die Noten, sie kommen unverändert zurück.
+2. **PDF aus einem Notenprogramm** (`pdflesen.ts`): Linien, Balken und Umrisse kommen direkt aus dem PDF.
+3. **Scan, Foto oder nicht deutbares PDF** (`bildlesen.ts`): Die Seite wird gerade gestellt, geschärft und in dieselben
+   Teile zerlegt. `einlesen.ts` entscheidet pro Seite und nimmt das bessere Ergebnis.
+
+Danach ist alles gleich: `notenformen.ts` vergleicht jede Form mit Vorlagen (12 × 12 Felder), unabhängig von der Schrift.
+`notenerkennung.ts` setzt Köpfe, Hälse, Balken, Taktstriche und Text zu Takten zusammen. `rhythmus.ts` sucht für jeden
+Takt die Einsätze, die am besten aufgehen. Geht ein Takt nicht sicher auf, steht er im Editor zum Prüfen; diese Liste
+liegt nur im Browser. Köpfe auf Plätzen, die der Key nicht kennt, werden im Key des Songs neue Instrumente.
+
+**Grenzen:** Text wird auf Scans nicht gelesen. Handsatz (R/L), Vorschlagsnoten und Wirbelstriche fallen weg. Handschriftliche
+Noten sind nicht vorgesehen. Eine Garantie für fehlerfreies Lesen gibt es nicht.
 
 ## Editor
 
@@ -258,7 +276,7 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 - **Schalter „Unterkapitel einblenden“:** zeigt alles darunter fortlaufend wie ein Buch.
 - **Reihenfolge:** steht in `_ordner.json`, im lokalen Modus per Ziehen änderbar. Nicht aufgeführte Einträge
   folgen alphabetisch.
-- **Lokal zusätzlich:** neuer Ordner, neuer Beat, umbenennen, verschieben, PDF hineinziehen.
+- **Lokal zusätzlich:** neuer Ordner, neuer Beat, umbenennen, verschieben, PDF importieren (Knopf oder hineinziehen).
 
 ## Präzisierungen nach der Prüfung (Claudes Entscheidungen, von Josua noch zu prüfen)
 
@@ -291,7 +309,7 @@ Zeichen und Stimme. Man kann Instrumente hinzufügen, umbenennen und sortieren. 
 - **Triole in beiden Stimmen:** Die Klammer steht nur einmal, oben.
 - **Triolenklammer:** Sie entfällt, wenn ein Balken genau die Gruppe zeigt. Dann steht nur die «3» darüber.
 - **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien
-  gut treffen lassen. Es stehen höchstens 2 Takte pro Zeile (Übersicht: 4), auf schmalen Bildschirmen scrollt die Zeile.
+  gut treffen lassen. Es stehen höchstens 3 Takte pro Zeile (Übersicht: 4), auf schmalen Bildschirmen scrollt die Zeile.
 - **Titel = Dateiname:** Ein geänderter Titel benennt beim Speichern auch die Datei um (`/` wird zu `-`).
 - **Reihenfolge im Key** bestimmt, welches Instrument der erste Klick auf eine Linie setzt.
 - **Automatisch speichern:** Der Editor speichert kurz nach jeder Änderung. Solange bei einem Song Interpret oder Tempo

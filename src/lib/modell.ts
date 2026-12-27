@@ -15,6 +15,8 @@ export const TEMPO = { min: 20, max: 400 };
 export const NENNER = [2, 4, 8, 16];
 export const LINIE_MAX = 7;
 export const TAKTE_PRO_ZEILE = 4;
+/** Unter diesem Namen liegen die Noten im exportierten PDF, damit es sich ohne Verlust wieder einlesen lässt. */
+export const ANHANG = 'drum-notebook.beat.json';
 
 export type Kopf = (typeof KOEPFE)[number];
 export type Zeichen = (typeof ZEICHEN)[number];

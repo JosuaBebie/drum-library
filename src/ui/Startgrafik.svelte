@@ -37,7 +37,7 @@
     { text: 'Akzente', x: x(2, 48), y: OBEN, bis: hoehe((e) => e.art === 'strich' && e.note?.akzent === 'laut') - 0.7, anker: 'middle' },
     { text: 'Wiederholungen und Coda', x: z.breite - 4, y: OBEN, bis: hoehe((e) => e.art === 'text' && e.text.startsWith('D.S.')) - 2.1, anker: 'end' },
     { text: 'Ein Klick setzt eine Note', x: x(1, 120), y: UNTEN, bis: z.unten - 0.3, anker: 'middle' },
-    { text: 'Ganze Songs als A4-PDF exportieren', x: x(2, 90), y: UNTEN, anker: 'middle' },
+    { text: 'Songs aus PDFs einlesen und auf A4 exportieren', x: x(2, 90), y: UNTEN, anker: 'middle' },
   ];
   const E = 10;
   const ausschnitt = { oben: OBEN - 2.2, hoehe: UNTEN + 1.2 - OBEN + 2.2 };
@@ -76,7 +76,7 @@
   .platz { display: grid; place-items: center; }
   /* Der untere Rand der Seite zählt zum freien Platz. */
   .voll { margin-bottom: -6rem; }
-  svg { display: block; width: 100%; fill: currentColor; opacity: 0.42; }
+  svg { display: block; width: 100%; fill: currentColor; opacity: 0.62; }
   line { stroke: var(--lack); stroke-width: 1; opacity: 0.55; }
   text { font-size: 17px; font-weight: 600; fill: var(--lack); }
 </style>

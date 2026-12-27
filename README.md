@@ -3,7 +3,7 @@
 (Repository und Adresse heissen aus der Anfangszeit noch `drum-library`.)
 
 Eigenes Notenheft für Schlagzeug: Beats und Fills, nach Kapiteln in Ordnern, direkt gerendert. Ganze Songs
-lassen sich ebenfalls schreiben und als A4-PDF exportieren, oder liegen als PDF aus Aered dabei.
+lassen sich ebenfalls schreiben und als A4-PDF exportieren oder aus fremden PDFs, Scans und Fotos einlesen.
 
 **Stand:** Phasen 0–5 gebaut (Notenbild, Bibliothek, Editor, Notation Key). Als Nächstes: Phase 6, Komfort.
 
@@ -18,7 +18,8 @@ Lokal lässt sich alles bearbeiten, die App speichert direkt in `library/`. Nach
 Seite neu und zeigt sie auf Pages, dort nur zum Ansehen. Einmalig nötig: im Repo unter Settings → Pages als Source
 «GitHub Actions» wählen.
 
-- **Kapitel** sind Ordner in `library/`. Songs aus Aered kommen als PDF dazu (Knopf oder hineinziehen).
+- **Kapitel** sind Ordner in `library/`. «PDF importieren» (oder eine Datei hineinziehen) macht aus einem
+  Notenblatt einen Song zum Bearbeiten. Das PDF selbst wird nicht gespeichert.
 - **Editor:** Klick setzt eine Note, Klick auf eine Note wechselt das Instrument auf derselben Linie, Rechtsklick
   setzt einen Akzent (laut, leise, ohne), Alt-Klick löscht. Ziehen wählt aus, ⌘C kopiert, ⌘V fügt bei der Maus ein. ⌘Z / ⇧⌘Z / ⌘S funktionieren.
 - **Songs** haben Interpret und Tempo und lassen sich als A4-PDF exportieren. Notizen, Wiederholungen und Sprünge

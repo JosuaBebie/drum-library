@@ -19,13 +19,13 @@
   import { exportiere } from './export.ts';
   import Symbol from './Symbol.svelte';
   import Zeichnung from './Zeichnung.svelte';
-  import { api, ersetzeAdresse, ladeBaum, ladeBeat, ladeHauptKey, link, melde, zustand } from './zustand.svelte.ts';
+  import { api, ersetzeAdresse, ladeBaum, ladeBeat, ladeHauptKey, link, melde, merkePruefen, pruefListe, zustand } from './zustand.svelte.ts';
 
   let { pfad }: { pfad: string } = $props();
 
   const NAMEN: Record<number, string> = { 192: 'Ganze', 96: 'Halbe', 48: 'Viertel', 24: 'Achtel', 12: '16tel', 6: '32tel' };
   /** Weniger als in der Übersicht, damit beim Bearbeiten alles gross genug bleibt. */
-  const PRO_ZEILE = 2;
+  const PRO_ZEILE = 3;
   const ZIELNAMEN = { segno: 'Segno', coda: 'Coda' };
   const KLAMMERN = ['1', '2', '3', '4', '1,2', '1,2,3'];
   const TAKTARTEN = ['2/4', '3/4', '4/4', '5/4', '6/4', '7/4', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8'];
@@ -50,11 +50,21 @@
   let auswahl = $state.raw<Auswahl>(NICHTS);
   let gewaehlterTakt = $state(1);
 
+  /** Takte, bei denen das Einlesen eines PDFs unsicher war. */
+  let pruefen = $state.raw<number[]>([]);
+  function geprueft(liste: number[]) { pruefen = liste; merkePruefen(geladenerPfad, liste); }
+
+  async function springe(t: number) {
+    gewaehlterTakt = t;
+    await tick();
+    document.querySelector('.taktkopf.aktiv')?.scrollIntoView({ block: 'center' });
+  }
+
   let geladenerPfad = '';
   $effect(() => {
     if (pfad === geladenerPfad) return;
     geladenerPfad = pfad;
-    beat = null; fehler = ''; speicherfehler = ''; gescheitert = null; zurueck = []; vor = []; ort = null; auswahl = NICHTS; gewaehlterTakt = 1;
+    beat = null; fehler = ''; speicherfehler = ''; gescheitert = null; zurueck = []; vor = []; ort = null; auswahl = NICHTS; gewaehlterTakt = 1; pruefen = pruefListe(pfad);
     const gefragt = pfad;
     Promise.all([ladeBeat(pfad), ladeHauptKey()]).then(([b, k]) => {
       if (gefragt !== geladenerPfad) return;
@@ -419,6 +429,15 @@
         <span>{i.name} fehlt im Haupt-Key, die Noten bleiben erhalten.</span>
         <button onclick={() => aendere({ ...beat!, noten: beat!.noten.filter((n) => n.instrument !== i.id) })}>Noten von {i.name} löschen</button>
       {/each}
+    </div>
+  {/if}
+
+  {#if pruefen.length}
+    <div class="abweichung">
+      <span>Beim Einlesen unsicher, bitte mit dem Original vergleichen. Takt:</span>
+      {#each pruefen as t (t)}<button onclick={() => springe(t)} aria-pressed={takt === t}>{t}</button>{/each}
+      {#if pruefen.includes(takt) && pruefen.length > 1}<button onclick={() => geprueft(pruefen.filter((t) => t !== takt))}>Takt {takt} stimmt</button>{/if}
+      <button onclick={() => geprueft([])}>Alles geprüft</button>
     </div>
   {/if}
 
