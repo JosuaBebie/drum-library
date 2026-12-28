@@ -68,3 +68,25 @@ export function blaetter(beat: Beat, wahl: Einstellungen = STANDARD): Blatt[] {
   seiten.forEach((s, i) => s.texte.push({ text: `${i + 1}/${seiten.length}`, x: mitte, y: A4.hoehe - 24, groesse: 9, schrift: 'normal', anker: 'mitte' }));
   return seiten;
 }
+
+export interface Anordnung {
+  /** So viele Blätter stehen nebeneinander. */
+  spalten: 1 | 2;
+  /** Breite eines Blatts, bei der es ganz sichtbar ist. */
+  breite: number;
+  /** Wo die Knöpfe Platz haben, ohne Noten zu verdecken und mit dem kleinsten Verlust. */
+  leiste: 'seite' | 'oben';
+}
+export const LEISTE = 56;
+export const LUECKE = 12;
+
+/** Grösste Blätter, die ganz auf den Bildschirm passen. Zwei nebeneinander, wenn sie dafür kaum kleiner werden. */
+export function anordnung(breite: number, hoehe: number, seiten: number): Anordnung {
+  const passe = (spalten: 1 | 2): Anordnung => {
+    const mit = (b: number, h: number) => Math.max(1, Math.floor(Math.min((b - LUECKE * (spalten - 1)) / spalten, (h * A4.breite) / A4.hoehe)));
+    const [seite, oben] = [mit(breite - LEISTE, hoehe), mit(breite, hoehe - LEISTE)];
+    return seite >= oben ? { spalten, breite: seite, leiste: 'seite' } : { spalten, breite: oben, leiste: 'oben' };
+  };
+  const [eins, zwei] = [passe(1), passe(2)];
+  return seiten > 1 && zwei.breite >= eins.breite * 0.8 ? zwei : eins;
+}

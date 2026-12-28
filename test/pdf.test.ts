@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { expect, it } from 'vitest';
 import { leseKey, neuerBeat, type Beat } from '../src/lib/modell.ts';
-import { blaetter, umbrich } from '../src/lib/blatt.ts';
+import { A4, anordnung, blaetter, LEISTE, LUECKE, umbrich } from '../src/lib/blatt.ts';
 import { SCHRIFT_IDS, SCHRIFTEN } from '../src/lib/schriften.ts';
 import { songPdf } from '../src/lib/pdfexport.ts';
 
@@ -75,4 +75,15 @@ it('schreibt auf jedes Blatt über jede Zeile die Nummer ihres ersten Takts, ohn
     expect(nummer, `Takt ${zeile.ersterTakt}`).toBeTruthy();
     for (const t of texte) if (t !== nummer && t.x < 4) expect(t.y).toBeLessThan(nummer.y - nummer.groesse * 0.7);
   }
+});
+
+it('zeigt Blätter so gross wie möglich, ganz sichtbar und im Querformat zu zweit', () => {
+  const verhaeltnis = A4.hoehe / A4.breite;
+  for (const [b, h, spalten] of [[820, 1106, 1], [1180, 746, 2], [1024, 768, 2], [768, 1024, 1], [1440, 790, 2], [1920, 1080, 2], [390, 760, 1], [844, 340, 2]] as const) {
+    const a = anordnung(b, h, 5);
+    expect([b, h, a.spalten]).toEqual([b, h, spalten]);
+    expect(a.breite * a.spalten + LUECKE * (a.spalten - 1)).toBeLessThanOrEqual(b - (a.leiste === 'seite' ? LEISTE : 0));
+    expect(a.breite * verhaeltnis).toBeLessThanOrEqual(h - (a.leiste === 'oben' ? LEISTE : 0));
+  }
+  expect(anordnung(1180, 746, 1).spalten).toBe(1);
 });
