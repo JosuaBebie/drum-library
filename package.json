@@ -1,7 +1,7 @@
 {
   "name": "drum-library",
   "private": true,
-  "version": "0.15.1",
+  "version": "0.16.0",
   "type": "module",
   "scripts": {
     "dev": "vite --open",
@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "liste": "node scripts/liste.ts",
+    "passwort": "node scripts/passwort.ts",
+    "veroeffentlichen": "node scripts/liste.ts && git add library && (git diff --cached --quiet -- library || git commit -qm \"Library: neuer Stand\" -- library) && git pull -q --rebase --autostash && git push",
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {

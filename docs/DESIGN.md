@@ -70,6 +70,10 @@ sind, was Bibliotheken schlecht können.
 - **Urheberrecht:** Mit Noten öffentlich ist nur, was in `library/_eigene.json` steht. Alles andere liegt weder in Git noch auf
   Pages, dort steht nur `library/_platzhalter.json` (Titel, Interpret, Drummer, Tempo, Anzahl Takte), geschrieben von
   `npm run liste`. Ein vergessener Eintrag führt so zu einem Platzhalter, nie zu veröffentlichten fremden Noten.
+- **Eigene Noten auf der öffentlichen Seite:** `library/_privat.json` enthält alle Beats verschlüsselt (gzip, AES-256-GCM, Schlüssel per
+  PBKDF2-SHA256 mit einer Million Runden, `src/lib/tresor.ts`). Auf dem Mac liegt nur der abgeleitete Schlüssel in `.env.noten`, nicht in Git.
+  Der Browser merkt sich ihn als nicht auslesbaren `CryptoKey` in IndexedDB. Alte Stände bleiben im Verlauf, ein neues Passwort schützt sie nicht.
+- **Offline:** Ein Service Worker (`server/sw.js`) lädt die ganze Seite auf Vorrat. Online kommt immer zuerst das Netz.
 - **Veröffentlichen:** Eine GitHub Action baut bei jedem Push auf `main` und stellt auf Pages bereit.
 - **Später als Mac-App:** Mit Tauri verpackbar. Die Daten sind einfache Dateien, es gibt keine Datenbank und
   keine Abhängigkeit von GitHub.

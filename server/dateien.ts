@@ -2,6 +2,7 @@ import { cp, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/p
 import path from 'node:path';
 import { leseBeat, leseKey } from '../src/lib/modell.ts';
 import { EINSTELLUNGEN, leseEinstellungen } from '../src/lib/schriften.ts';
+import type { Inhalt } from '../src/lib/tresor.ts';
 import { anzeigename, BEAT, elternpfad, verbinde, type Eintrag, type Gesperrt } from '../src/lib/pfade.ts';
 
 const ORDNER_INFO = '_ordner.json';
@@ -162,6 +163,22 @@ export class Library {
     return { eigene, platzhalter: fremde.map((s) => s.pfad) };
   }
 
+  /** Alle Beats mit Noten, wie die Seite sie nach dem Entsperren braucht. */
+  async inhalt(): Promise<Inhalt> {
+    const beats: Inhalt['beats'] = {};
+    const nurBeats = async (eintraege: Eintrag[]): Promise<Eintrag[]> => {
+      const liste: Eintrag[] = [];
+      for (const e of eintraege) {
+        if (e.kinder) liste.push({ ...e, kinder: await nurBeats(e.kinder) });
+        if (e.art !== 'beat') continue;
+        beats[e.pfad] = JSON.parse(await readFile(this.ort(e.pfad), 'utf8'));
+        liste.push(e);
+      }
+      return liste;
+    };
+    return { baum: await nurBeats(await this.baum()), beats };
+  }
+
   /**
    * Für GitHub Pages: prüft alles und kopiert die Library samt Inhaltsverzeichnis. Mit Noten kommen nur eigene Stücke mit,
    * auch wenn andere auf der Platte liegen. An deren Stelle steht, was in der Liste steht.
@@ -187,6 +204,7 @@ export class Library {
     for (const pfad of [...FEST, ...eigene]) {
       if (await this.gibtEs(pfad)) await cp(this.ort(pfad), path.join(ziel, 'library', pfad));
     }
+    await cp(path.join(this.wurzel, '_privat.json'), path.join(ziel, 'privat.json')).catch((e) => { if (e.code !== 'ENOENT') throw e; });
     await writeFile(path.join(ziel, 'library-index.json'), JSON.stringify(baum));
   }
 }

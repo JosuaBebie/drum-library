@@ -28,6 +28,9 @@ Seite neu und zeigt sie auf Pages, dort nur zum Ansehen. Einmalig nötig: im Rep
 - **Fremde Songs, Beats und Fills sind nicht öffentlich.** Ihre Noten bleiben wegen der Urheberrechte auf dem eigenen Gerät
   (nicht in Git). Mit Noten erscheint nur, was in `library/_eigene.json` steht. `npm run liste` schreibt alles andere mit Titel
   und Angaben in die [öffentliche Liste](library/README.md), die Seite zeigt es als Platzhalter.
+- **Deine Noten auf anderen Geräten:** `npm run passwort` legt einmal ein Passwort fest. Danach nimmt `npm run veroeffentlichen` alle
+  Noten verschlüsselt mit auf die öffentliche Seite. Dort öffnet sie «Noten entsperren», nach dem ersten Laden auch ohne Internet.
+  Auf dem iPad zuerst «Zum Home-Bildschirm» wählen und erst in dieser App entsperren, sie hat einen eigenen Speicher.
 - **Gelöschtes** liegt in `library/.papierkorb/` (nicht in Git).
 
 ## Entwickeln

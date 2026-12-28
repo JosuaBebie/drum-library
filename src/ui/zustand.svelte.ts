@@ -2,11 +2,13 @@ import { leseBeat, leseKey, type Beat, type Key } from '../lib/modell.ts';
 import { EINSTELLUNGEN, leseEinstellungen, STANDARD, type Einstellungen } from '../lib/schriften.ts';
 import { anzeige, leseTasten, type Aktion, type Tasten } from '../lib/tasten.ts';
 import { elternpfad, type Eintrag } from '../lib/pfade.ts';
+import type { Inhalt } from '../lib/tresor.ts';
+import { entsperre, oeffneGemerkt, vergiss } from './privat.ts';
 
 /** Schreiben geht nur auf dem eigenen Mac (npm run dev). Auf GitHub Pages ist alles nur zum Ansehen. */
 export const LOKAL = import.meta.env.DEV;
 
-export type Seite = { art: 'ordner' | 'beat'; pfad: string } | { art: 'key' } | { art: 'einstellungen' };
+export type Seite = { art: 'ordner' | 'beat'; pfad: string } | { art: 'key' } | { art: 'einstellungen' } | { art: 'noten' };
 type Frage =
   | { art: 'name'; titel: string; wert: string; knopf: string; fertig: (w: string | null) => void }
   | { art: 'ordner'; titel: string; wert: string; ohne: string; knopf: string; fertig: (w: string | null) => void }
@@ -17,6 +19,8 @@ type Frage =
 export const zustand = $state({
   baum: [] as Eintrag[],
   geladen: false,
+  /** Öffentliche Seite: Die eigenen Noten sind auf diesem Gerät offen. */
+  entsperrt: false,
   seite: leseHash() as Seite,
   schriften: STANDARD,
   tasten: gemerkteTasten(),
@@ -37,6 +41,7 @@ function leseHash(): Seite {
   const [, art, ...rest] = location.hash.split('/');
   if (LOKAL && art === 'key') return { art: 'key' };
   if (art === 'einstellungen') return { art };
+  if (!LOKAL && art === 'noten') return { art };
   let pfad = '';
   try { pfad = rest.map(decodeURIComponent).join('/'); } catch { /* kaputter Link: oberste Ebene */ }
   if (art === 'beat') return LOKAL ? { art, pfad } : { art: 'ordner', pfad: elternpfad(pfad) };
@@ -82,13 +87,32 @@ async function pruefeAntwort(r: Response) {
 // no-cache: GitHub Pages lässt Dateien 10 Minuten im Browser liegen. Nachfragen kostet fast nichts und zeigt Neues sofort.
 const holeJson = async (url: string) => (await pruefeAntwort(await fetch(url, { cache: 'no-cache' }))).json();
 
+let noten: Inhalt | null = null;
+/** Auf der öffentlichen Seite zuerst nachsehen, ob dieses Gerät schon entsperrt ist. */
+const nachgesehen = LOKAL ? Promise.resolve() : oeffneGemerkt().then(
+  (i) => { noten = i; zustand.entsperrt = !!i; },
+  (e: Error) => melde(`Deine Noten lassen sich nicht öffnen: ${e.message}`, true),
+);
+export async function entsperreNoten(passwort: string) {
+  noten = await entsperre(passwort);
+  zustand.entsperrt = true;
+  await ladeBaum();
+}
+export async function sperreNoten() {
+  await vergiss();
+  noten = null;
+  zustand.entsperrt = false;
+  await ladeBaum();
+}
+
 export async function ladeBaum() {
+  await nachgesehen;
   try {
-    zustand.baum = await holeJson('./library-index.json');
+    zustand.baum = noten?.baum ?? await holeJson('./library-index.json');
     zustand.geladen = true;
   } catch (e) { melde(`Die Library lässt sich nicht laden: ${(e as Error).message}`, true); }
 }
-export const ladeBeat = async (pfad: string): Promise<Beat> => leseBeat(await holeJson(dateiUrl(pfad)));
+export const ladeBeat = async (pfad: string): Promise<Beat> => leseBeat(noten?.beats[pfad] ?? await holeJson(dateiUrl(pfad)));
 export const ladeHauptKey = async (): Promise<Key> => leseKey(await holeJson(dateiUrl('key.json')), 'key.json');
 
 /** Tastenkürzel gelten für dieses Gerät, darum stehen sie nicht in der Library. */

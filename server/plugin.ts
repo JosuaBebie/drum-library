@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 import { Fehler, Library } from './dateien.ts';
+import { schreibeOffline } from './offline.ts';
 
 const MAX = 100 * 1024 * 1024;
 
@@ -78,7 +79,9 @@ export function libraryPlugin(wurzel: string): Plugin {
       });
     },
     async closeBundle(fehler) {
-      if (ziel && this.environment.mode === 'build' && !fehler) await lib.veroeffentliche(ziel);
+      if (!ziel || this.environment.mode !== 'build' || fehler) return;
+      await lib.veroeffentliche(ziel);
+      await schreibeOffline(ziel);
     },
   };
 }

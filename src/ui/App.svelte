@@ -6,11 +6,14 @@
   import Editor from './Editor.svelte';
   import Fragefenster from './Fragefenster.svelte';
   import KeySeite from './KeySeite.svelte';
+  import NotenSeite from './NotenSeite.svelte';
+  import { offline, starteOffline } from './offline.svelte.ts';
   import Ordnerseite from './Ordnerseite.svelte';
   import { ladeBaum, ladeEinstellungen, link, LOKAL, zustand } from './zustand.svelte.ts';
 
   void ladeBaum();
   void ladeEinstellungen();
+  starteOffline();
   const seite = $derived(zustand.seite);
   const aktiv = $derived(seite.art === 'ordner' ? seite.pfad : seite.art === 'beat' ? elternpfad(seite.pfad) : null);
   let menue = $state(false);
@@ -28,7 +31,7 @@
       <Baum eintraege={zustand.baum} {aktiv} />
       {#if LOKAL}<button class="neu nurlokal" onclick={() => ordnerAnlegen('')}>Neues Kapitel</button>{/if}
       <div class="fuss">
-        {#if LOKAL}<a href="#/key" aria-current={seite.art === 'key' ? 'page' : undefined}>Notation Key</a>{/if}
+        {#if LOKAL}<a href="#/key" aria-current={seite.art === 'key' ? 'page' : undefined}>Notation Key</a>{:else}<a href="#/noten" aria-current={seite.art === 'noten' ? 'page' : undefined}>{zustand.entsperrt ? 'Meine Noten' : 'Noten entsperren'}</a>{/if}
         <a href="#/einstellungen" aria-current={seite.art === 'einstellungen' ? 'page' : undefined}>Einstellungen</a>
       </div>
     </div>
@@ -39,6 +42,8 @@
       <KeySeite />
     {:else if seite.art === 'einstellungen'}
       <EinstellungenSeite />
+    {:else if seite.art === 'noten'}
+      <NotenSeite />
     {:else if seite.art === 'beat'}
       <Editor pfad={seite.pfad} />
     {:else if zustand.geladen}
@@ -52,6 +57,9 @@
     {zustand.meldung.text}
     {#if zustand.meldung.fehler}<button onclick={() => (zustand.meldung = null)}>Schliessen</button>{/if}
   </div>
+{/if}
+{#if offline.neueVersion && !zustand.meldung}
+  <div class="meldung" role="status">Es gibt einen neuen Stand. <button onclick={() => location.reload()}>Neu laden</button></div>
 {/if}
 <Fragefenster />
 
