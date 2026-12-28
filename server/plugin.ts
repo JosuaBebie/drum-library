@@ -69,7 +69,7 @@ export function libraryPlugin(wurzel: string): Plugin {
   }
 
   return {
-    name: 'drum-library',
+    name: 'drum-notebook',
     configResolved(c) { ziel = path.resolve(c.root, c.build.outDir); },
     configureServer(server) {
       server.middlewares.use((req, res, weiter) => {
