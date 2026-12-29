@@ -26,7 +26,8 @@ const beat: Beat = {
     ...achtel(1), n(kick, 1, 0), n(snare, 1, 48), n(kick, 1, 96), n(snare, 1, 144),
     ...achtel(2), n(kick, 2, 0), n(snare, 2, 48), n(kick, 2, 96), n(kick, 2, 120), n(snare, 2, 144),
     ...[0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 132].map((s) => n(snare, 4, s)), n(kick, 4, 144),
-    ...[0, 48, 96, 144].map((s) => n(hihat, 5, s)), n(kick, 5, 0), n(kick, 5, 96),
+    // Der Apostroph des Chokes darf beim Einlesen nicht stören.
+    ...[0, 48, 96, 144].map((s) => ({ ...n(hihat, 5, s), choke: true as const })), n(kick, 5, 0), n(kick, 5, 96),
     ...achtel(6), n(kick, 6, 0), n(snare, 6, 48), n(kick, 6, 72), n(snare, 6, 144),
     ...achtel(7, 6), n(kick, 7, 0), n(snare, 7, 48), n(snare, 7, 96),
     ...achtel(8, 6), n(kick, 8, 0), n(snare, 8, 96),

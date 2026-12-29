@@ -44,6 +44,8 @@ export interface Note {
   akzent?: Akzent;
   /** Kleine durchgestrichene Vorschlagsnote davor, auf derselben Trommel. */
   flam?: true;
+  /** Apostroph hinter dem Kopf: anschlagen und sofort mit der Hand abstoppen. */
+  choke?: true;
   /** Über diesem Schlag steht dauerhaft seine Zählzahl. */
   zahl?: true;
 }
@@ -232,7 +234,7 @@ export function leseBeat(daten: unknown): Beat {
     // Ältere Dateien haben bei jeder Note eine dauer. Was in eine Zählzeit passt, ergibt sich heute aus den Regeln.
     const lang = r.dauer === undefined ? undefined : wunschLaenge(ausBruch(text(r.dauer, `${hier}, dauer`)), taktarten[note.takt - 1]);
     const akzent = r.akzent === undefined ? undefined : eines(r.akzent, `${hier}, akzent`, AKZENTE);
-    return { ...note, ...(lang ? { lang } : {}), ...(akzent ? { akzent } : {}), ...(r.flam === true ? { flam: true } : {}), ...(r.zahl === true ? { zahl: true } : {}) };
+    return { ...note, ...(lang ? { lang } : {}), ...(akzent ? { akzent } : {}), ...(r.flam === true ? { flam: true } : {}), ...(r.choke === true ? { choke: true } : {}), ...(r.zahl === true ? { zahl: true } : {}) };
   });
   const angaben = leseAngaben(roh.angaben ?? [], takte);
   const gabeln = leseGabeln(roh.gabeln ?? [], taktarten);
@@ -251,7 +253,7 @@ export function schreibeKey(key: Key, einzug = ''): string {
 export function schreibeBeat(b: Beat): string {
   const noten = [...b.noten]
     .sort((x, y) => x.takt - y.takt || x.start - y.start)
-    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.flam ? { flam: true } : {}), ...(n.zahl ? { zahl: true } : {}) }));
+    .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.flam ? { flam: true } : {}), ...(n.choke ? { choke: true } : {}), ...(n.zahl ? { zahl: true } : {}) }));
   const angaben = [...b.angaben].sort((x, y) => x.takt - y.takt);
   const ort = ({ takt, start }: Ort) => ({ takt, start: alsBruch(start) });
   const gabeln = b.gabeln.map((g) => ({ art: g.art, von: ort(g.von), bis: ort(g.bis), ...(g.text?.trim() ? { text: g.text.trim() } : {}) }));

@@ -6,11 +6,11 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { taktnummern } from '../lib/ablauf.ts';
-  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, gabelUeber, instrumentVon, kopiere, loescheGabel, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, notenUnter, naechstesInstrument, schalteGabel, schalteZahlen, selbe, setzeAngabe, setzeGabeltext, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
+  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, gabelUeber, instrumentVon, kopiere, loescheGabel, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, notenUnter, naechstesInstrument, schalteGabel, schalteZahlen, selbe, setzeAngabe, setzeGabeltext, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleZusatz, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { ersetzeInstrument, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
   import { angabeBei, GABELN, schreibeBeat, SPRUENGE, TEMPO, wiederholungBei, ZIELE, type Beat, type Gabel, type Key, type Sprung, type Taktangabe } from '../lib/modell.ts';
-  import { gabellinien, wiederholungsstrich, zielzeichen, type Element } from '../lib/notenbild.ts';
+  import { choke, gabellinien, wiederholungsstrich, zielzeichen, type Element } from '../lib/notenbild.ts';
   import { anzeigename, elternpfad } from '../lib/pfade.ts';
   import { einrasten, rasterSchritt, ziel, type Raster } from '../lib/raster.ts';
   import { aktionVon, type Aktion } from '../lib/tasten.ts';
@@ -29,6 +29,12 @@
   const NAMEN: Record<number, string> = { 192: 'Ganze', 96: 'Halbe', 48: 'Viertel', 24: 'Achtel', 12: '16tel', 6: '32tel' };
   /** Weniger als in der Übersicht, damit beim Bearbeiten alles gross genug bleibt. */
   const PRO_ZEILE = 3;
+  /** Kreuzkopf mit Hals und Apostroph. */
+  const CHOKEBILD: Element[] = [
+    { art: 'glyph', teil: 'note', glyph: 'kreuz', x: -1, y: 1 },
+    { art: 'linie', teil: 'note', x1: 0.1, y1: 0.55, x2: 0.1, y2: -1.5, dicke: 0.12 },
+    choke(0.5, 1),
+  ];
   const ZIELNAMEN = { segno: 'Segno', coda: 'Coda' };
   const KLAMMERN = ['1', '2', '3', '4', '1,2', '1,2,3'];
   const TAKTARTEN = ['2/4', '3/4', '4/4', '5/4', '6/4', '7/4', '3/8', '5/8', '6/8', '7/8', '9/8', '12/8', '16/8'];
@@ -132,13 +138,13 @@
 
   const hinweis = $derived.by(() => {
     if (fuegtEin) return typeof einfuegung === 'string' ? einfuegung : `${taste('einfuegen')} oder Klick: ${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} einfügen`;
-    if (anzahl) return `${anzahl} ausgewählt. ${taste('kopieren')} kopiert, ${taste('einfuegen')} fügt bei der Maus ein (${BEFEHL} halten zeigt die Vorschau), ${taste('loeschen')} entfernt, ${taste('flam')} macht Flams, ${taste('lauter')} ${taste('leiser')} lauter und leiser, ${taste('aufheben')} hebt die Auswahl auf.`;
+    if (anzahl) return `${anzahl} ausgewählt. ${taste('kopieren')} kopiert, ${taste('einfuegen')} fügt bei der Maus ein (${BEFEHL} halten zeigt die Vorschau), ${taste('loeschen')} entfernt, ${taste('flam')} macht Flams, ${taste('choke')} Chokes, ${taste('lauter')} ${taste('leiser')} lauter und leiser, ${taste('aufheben')} hebt die Auswahl auf.`;
     if (wiederholungHier) return 'Wiederholung. Rechtsklick löscht sie.';
     if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick setzt einen Akzent. Ziehen wählt mehrere aus.';
     if ('neu' in getroffen) return `Klick: ${instrumentVon(beat.key, getroffen.neu.instrument)!.name} setzen`;
     const n = naechstesInstrument(beat, getroffen.treffer);
     const akzent = { laut: '^ für laut', leise: '( ) für leise' }[naechsterAkzent(beat, getroffen.treffer)!] ?? 'ohne Akzent';
-    return `${instrumentVon(beat.key, getroffen.treffer.instrument)!.name}. Klick: ${n ? `zu ${n.name} wechseln` : 'löschen'}. Rechtsklick: ${akzent}. ${taste('flam')}: ${getroffen.treffer.flam ? 'kein Flam' : 'Flam'}. Alt-Klick: löschen`;
+    return `${instrumentVon(beat.key, getroffen.treffer.instrument)!.name}. Klick: ${n ? `zu ${n.name} wechseln` : 'löschen'}. Rechtsklick: ${akzent}. ${taste('flam')}: ${getroffen.treffer.flam ? 'kein Flam' : 'Flam'}. ${taste('choke')}: ${getroffen.treffer.choke ? 'kein Choke' : 'Choke'}. Alt-Klick: löschen`;
   });
 
   // Beim Tippen soll ⌘Z das ganze Wort zurücknehmen, nicht jeden Buchstaben.
@@ -300,11 +306,11 @@
 
   // Auch bei jeder Mausbewegung, falls das Drücken oder Loslassen in einem anderen Fenster geschah.
   function merkeBefehl(e: KeyboardEvent | PointerEvent) { befehl = e.metaKey || e.ctrlKey; }
-  function flam() {
+  function zusatz(art: 'flam' | 'choke') {
     if (!beat) return;
     const behalten = auswahl;
-    if (anzahl) { aendere(wechsleFlam(beat, auswahl.noten)); auswahl = behalten; }
-    else if (treffer) aendere(wechsleFlam(beat, [treffer]));
+    if (anzahl) { aendere(wechsleZusatz(beat, auswahl.noten, art)); auswahl = behalten; }
+    else if (treffer) aendere(wechsleZusatz(beat, [treffer], art));
   }
   function druck(e: KeyboardEvent) {
     merkeBefehl(e);
@@ -317,7 +323,8 @@
     // Ohne ⌘ gehört die Taste dem Feld. Nach der Wahl in einer Liste zeigt die Maus aber wieder auf Noten.
     if (!mitBefehl && (imText || (imFeld && !treffer))) return;
     const tun: Record<Aktion, (() => void) | false> = {
-      flam: !imText && (!!treffer || auswahl.noten.length > 0) && (() => { if (!e.repeat) flam(); }),
+      flam: !imText && (!!treffer || auswahl.noten.length > 0) && (() => { if (!e.repeat) zusatz('flam'); }),
+      choke: !imFeld && (!!treffer || auswahl.noten.length > 0) && (() => { if (!e.repeat) zusatz('choke'); }),
       lauter: !imFeld && auswahl.noten.length > 0 && (() => { if (!e.repeat) gabel('lauter'); }),
       leiser: !imFeld && auswahl.noten.length > 0 && (() => { if (!e.repeat) gabel('leiser'); }),
       loeschen: !imFeld && anzahl > 0 && loescheAuswahl,
@@ -370,6 +377,11 @@
       <div class="gruppe">
         <button aria-pressed={mitZahl(beat, auswahl.noten)} disabled={!auswahl.noten.length} onclick={zahlen}
           title="Über den ausgewählten Noten steht dann dauerhaft 1 e + a">Zählzeiten {mitZahl(beat, auswahl.noten) ? 'ausblenden' : 'einblenden'}</button>
+      </div>
+      <div class="gruppe">
+        <button class="note" aria-pressed={auswahl.noten.length > 0 && auswahl.noten.every((n) => n.choke)} disabled={!auswahl.noten.length} aria-label="Choke, für die ausgewählten Noten" title="Choke, für die ausgewählten Noten: anschlagen und sofort mit der Hand abstoppen ({taste('choke')})" onclick={() => zusatz('choke')}>
+          {@render bild(CHOKEBILD, 0)}
+        </button>
       </div>
       <div class="gruppe" role="group" aria-label="Lautstärke">
         {#each GABELN as art (art)}
@@ -525,7 +537,7 @@
   .oben { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
   .titel { flex: 1; min-width: 0; padding: 0.1rem 0.4rem; margin-left: -0.4rem; border-color: transparent; font-size: 2.1rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.1; }
   .titel:hover { border-color: var(--blech-dunkel); }
-  .leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.4rem; margin-top: 0.8rem; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--blech); }
+  .leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; margin-top: 0.8rem; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--blech); }
   .gruppe { display: flex; align-items: center; gap: 0.3rem; }
   .note { width: 2.9rem; height: 2.9rem; padding: 0; }
   .note[aria-pressed='true'] { background: var(--blech-dunkel); border-color: var(--blech-dunkel); color: #7d8b8f; box-shadow: inset 0 1px 3px #0b2a2e40; }

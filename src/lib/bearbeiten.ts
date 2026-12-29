@@ -120,14 +120,14 @@ export function wechsleAkzent(beat: Beat, note: Note): Beat {
   }) };
 }
 
-/** Macht aus allen genannten Noten Flams, oder wieder einfache Noten, wenn schon alle welche sind. */
-export function wechsleFlam(beat: Beat, noten: Note[]): Beat {
+/** Setzt bei allen genannten Noten Flam oder Choke, oder nimmt ihn weg, wenn ihn schon alle haben. */
+export function wechsleZusatz(beat: Beat, noten: Note[], zusatz: 'flam' | 'choke'): Beat {
   const gemeint = (n: Note) => noten.some((m) => selbe(m, n));
-  const weg = beat.noten.filter(gemeint).every((n) => n.flam);
+  const weg = beat.noten.filter(gemeint).every((n) => n[zusatz]);
   return { ...beat, noten: beat.noten.map((n) => {
     if (!gemeint(n)) return n;
-    const { flam: _, ...ohne } = n;
-    return weg ? ohne : { ...ohne, flam: true };
+    const { [zusatz]: _, ...ohne } = n;
+    return weg ? ohne : { ...ohne, [zusatz]: true };
   }) };
 }
 
@@ -144,7 +144,7 @@ export function setzeTakte(beat: Beat, takte: number): Beat {
 }
 
 /** Kopierte Noten: Abstand zur ersten Note in Ticks, damit sie sich an jeder Stelle einfügen lassen. */
-export type Kopie = { instrument: string; abstand: number; lang?: number; akzent?: Akzent; flam?: true; zahl?: true; gabel?: Pick<Gabel, 'art' | 'text'> & { laenge: number } }[];
+export type Kopie = { instrument: string; abstand: number; lang?: number; akzent?: Akzent; flam?: true; choke?: true; zahl?: true; gabel?: Pick<Gabel, 'art' | 'text'> & { laenge: number } }[];
 
 const taktanfang = (beat: Beat, takt: number) => beat.taktarten.slice(0, takt - 1).reduce((s, t) => s + taktLaenge(t), 0);
 
@@ -156,7 +156,7 @@ export function kopiere(beat: Beat, noten: Note[]): Kopie {
     const [i, ende] = [g.von, g.bis].map((o) => noten.findIndex((n) => !vergleicheOrt(n, o)));
     return i < 0 || ende < 0 ? [] : [[i, { art: g.art, ...(g.text ? { text: g.text } : {}), laenge: orte[ende] - orte[i] }]];
   }));
-  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.flam ? { flam: n.flam } : {}), ...(n.zahl ? { zahl: n.zahl } : {}), ...(gabeln.has(i) ? { gabel: gabeln.get(i) } : {}) }));
+  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.flam ? { flam: n.flam } : {}), ...(n.choke ? { choke: n.choke } : {}), ...(n.zahl ? { zahl: n.zahl } : {}), ...(gabeln.has(i) ? { gabel: gabeln.get(i) } : {}) }));
 }
 
 /**
@@ -177,12 +177,12 @@ export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number):
       s -= laenge;
     }
   };
-  for (const { instrument, abstand, lang, akzent, flam, zahl, gabel } of kopie) {
+  for (const { instrument, abstand, lang, akzent, flam, choke, zahl, gabel } of kopie) {
     const { takt: t, start: s } = ortBei(abstand);
     if (gabel) gabeln.push({ art: gabel.art, ...(gabel.text ? { text: gabel.text } : {}), von: { takt: t, start: s }, bis: ortBei(abstand + gabel.laenge) });
     if (wiederholungBei(ziel, t)) return `In Takt ${taktnummern(ziel)[t - 1]} steht eine Wiederholung. Lösch sie zuerst.`;
     const wunsch = lang && wunschLaenge(lang, ziel.taktarten[t - 1]);
-    noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}), ...(akzent ? { akzent } : {}), ...(flam ? { flam } : {}), ...(zahl ? { zahl } : {}) });
+    noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}), ...(akzent ? { akzent } : {}), ...(flam ? { flam } : {}), ...(choke ? { choke } : {}), ...(zahl ? { zahl } : {}) });
   }
   const neu = setzeNoten(ziel, noten);
   return neu ? { beat: gabeln.reduce(mitGabel, neu), noten } : 'Hier lägen Noten zu nah beieinander';

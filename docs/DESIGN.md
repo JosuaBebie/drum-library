@@ -275,6 +275,10 @@ Noten sind nicht vorgesehen. Eine Garantie für fehlerfreies Lesen gibt es nicht
   `flam: true` bei der Note. Gezeichnet wird eine kleine Achtel mit Strich durch den Hals, links von der Hauptnote, mit demselben
   Kopf und auf derselben Linie. Der Bindebogen fehlt mit Absicht, in Schlagzeugnoten ist er nicht nötig. Die Abstände der
   Schläge bleiben gleich, nur nach einem Wiederholungszeichen bekommt der Flam zusätzlich Platz.
+- **Choke:** C setzt bei der Note unter der Maus (oder bei der Auswahl) einen Choke, nochmals C entfernt ihn. Für die Auswahl gibt es
+  auch einen Knopf. Er geht bei jedem Instrument. In der Datei steht `choke: true` bei der Note. Gezeichnet wird ein Apostroph rechts
+  über dem Kopf, das übliche Zeichen für «anschlagen und sofort mit der Hand abstoppen». Er verschiebt nichts. Der Import aus
+  fremden PDFs erkennt ihn nicht.
 - **Rückgängig/Wiederherstellen:** ⌘Z / ⇧⌘Z.
 - **Auswahl:** Ziehen mit der linken Maustaste wählt Noten und Wiederholungen aus, die Löschtaste entfernt sie, Esc
   oder ein Klick hebt die Auswahl auf.

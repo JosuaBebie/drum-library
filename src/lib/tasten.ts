@@ -3,6 +3,7 @@
 
 export const AKTIONEN = {
   flam: { name: 'Flam setzen oder entfernen', wo: 'Maus auf der Note, oder für die Auswahl', standard: 'f' },
+  choke: { name: 'Choke setzen oder entfernen', wo: 'Maus auf der Note, oder für die Auswahl', standard: 'c' },
   lauter: { name: 'Lauter werden (Crescendo) setzen oder entfernen', wo: 'für die Auswahl', standard: '<' },
   leiser: { name: 'Leiser werden (Decrescendo) setzen oder entfernen', wo: 'für die Auswahl', standard: '>' },
   loeschen: { name: 'Auswahl löschen', wo: '', standard: 'backspace' },

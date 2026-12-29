@@ -31,6 +31,8 @@ const BALKEN = 0.5;
 const BALKENABSTAND = 0.75;
 /** Die Spitze des ^ liegt im Nullpunkt. */
 const LAUT = 'M-5 11L0 0L5 11';
+/** Apostroph für den Choke. Sein unteres Ende liegt im Nullpunkt. */
+const APOSTROPH = 'M1.6 -8.5Q2 -3.5 0 0';
 const KLAMMER = { links: 'M1 -6.5Q-3.4 0 1 6.5', rechts: 'M-1 -6.5Q3.4 0 -1 6.5' };
 
 export type Element = { note?: Note; wiederholung?: Wiederholung; gabel?: Gabel; teil: 'gabel' | 'system' | 'note' | 'pause' | 'balken' | 'triole' | 'wiederholung' | 'angabe' | 'zahl' } & (
@@ -170,6 +172,11 @@ function flam(note: Note, { kopf, linie }: Instrument, x: number, abstand: numbe
   ];
 }
 
+// ---------- Choke ----------
+
+/** Apostroph rechts über dem Kopf. Er steht so hoch, dass auch der nächste Kopf auf derselben Linie frei bleibt. */
+export const choke = (x: number, y: number, note?: Note): Element => ({ art: 'strich', teil: 'note', ...(note ? { note } : {}), x, y: y - 0.75, pfad: APOSTROPH, dicke: 0.26 });
+
 // ---------- Noten eines Takts ----------
 
 interface Akkord extends Ereignis {
@@ -272,6 +279,17 @@ function zeichneNoten(
       if (!note.flam) continue;
       const klammer = note.akzent === 'leise' ? 0.45 : 0;
       raus.push(...flam(note, instrument, a.x, Math.max(0.85 + klammer, Math.min(1.5 + klammer, platz))));
+    }
+    let vorherige = { linie: Infinity, neben: 0 };
+    for (const { note, instrument } of sortiert) {
+      if (!note.choke) continue;
+      const y = linieY(instrument.linie!);
+      // Ein Fähnchen hängt rechts vom Hals bis auf die Höhe hoher Köpfe hinunter. Dort weicht der Apostroph aus.
+      const fahne = a.fahnen && !mitBalken.has(a) && y - halsEnde < 5.2 ? 1.05 : 0;
+      // Liegen zwei nah übereinander, stehen ihre Apostrophe nebeneinander statt ineinander.
+      const neben = Math.abs(instrument.linie! - vorherige.linie) <= 2 ? vorherige.neben + 0.5 : 0;
+      vorherige = { linie: instrument.linie!, neben };
+      raus.push(choke(a.x + W + Math.max(versetzt, fahne) + 0.25 + neben, y, note));
     }
     const { note, instrument } = sortiert[0];
     raus.push({

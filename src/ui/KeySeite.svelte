@@ -61,6 +61,7 @@
   <button class="haupt" disabled={!geaendert} onclick={speichern}>Speichern</button>
 </div>
 <p class="text">Gilt für neue Beats. Bestehende Beats behalten ihr Aussehen, bis du im Editor den Haupt-Key übernimmst. Stehen mehrere Instrumente auf derselben Linie, setzt ein Klick das oberste, weitere Klicks wechseln nach unten.</p>
+<p class="text">Dazu kommen Zeichen an einzelnen Noten: <b>^</b> laut, <b>( )</b> leise, eine kleine Note davor für den Flam und ein Apostroph <b>’</b> dahinter für den Choke, also anschlagen und sofort mit der Hand abstoppen.</p>
 
 {#if fehler}
   <p>{fehler}</p>

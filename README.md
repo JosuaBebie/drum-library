@@ -21,7 +21,7 @@ Seite neu und zeigt sie auf Pages, dort nur zum Ansehen. Einmalig nötig: im Rep
 - **Kapitel** sind Ordner in `library/`. «PDF importieren» (oder eine Datei hineinziehen) macht aus einem
   Notenblatt einen Song zum Bearbeiten. Das PDF selbst wird nicht gespeichert.
 - **Editor:** Klick setzt eine Note, Klick auf eine Note wechselt das Instrument auf derselben Linie, Rechtsklick
-  setzt einen Akzent (laut, leise, ohne), Alt-Klick löscht. Ziehen wählt aus, ⌘C kopiert, ⌘V fügt bei der Maus ein. F macht aus der Note unter der Maus einen Flam.
+  setzt einen Akzent (laut, leise, ohne), Alt-Klick löscht. Ziehen wählt aus, ⌘C kopiert, ⌘V fügt bei der Maus ein. F macht aus der Note unter der Maus einen Flam, C einen Choke.
   ⌘Z / ⇧⌘Z / ⌘S funktionieren. Alle Tastenkürzel lassen sich in den Einstellungen ändern.
 - **Songs** haben Interpret und Tempo und lassen sich als A4-PDF exportieren. Notizen, Wiederholungen und Sprünge
   (D.S. al Coda usw.) stehen in der zweiten Zeile der Editor-Leiste und gelten für den gewählten Takt.

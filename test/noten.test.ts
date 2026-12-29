@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheGabel, loescheNoten, loescheTakt, mitZahl, schalteGabel, schalteZahlen, setzeAngabe, setzeGabeltext, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheGabel, loescheNoten, loescheTakt, mitZahl, schalteGabel, schalteZahlen, setzeAngabe, setzeGabeltext, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleNote, wechsleZusatz } from '../src/lib/bearbeiten.ts';
 import { ersetzeInstrument, keyaenderungen, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Taktangabe, type Key, type Note } from '../src/lib/modell.ts';
 import { geometrie, halsX, kasten, MASS, notenbild, zeilen, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
@@ -654,6 +654,7 @@ it('die 3 einer Triole steht in der Mitte ihres Balkens', () => {
 });
 
 describe('Flam', () => {
+  const wechsleFlam = (x: Beat, noten: Note[]) => wechsleZusatz(x, noten, 'flam');
   const b = beat([N('hihat', '0', '1/8'), N('snare', '0', '1/8'), N('snare', '1/16', '1/16'), N('kick', '1/2')]);
   const kleine = (x: Beat) => elemente(x).filter((e) => e.art === 'glyph' && e.skala);
   it('schaltet ein und wieder aus, bei gemischter Auswahl zuerst alle ein', () => {
@@ -683,6 +684,39 @@ describe('Flam', () => {
     const f = { ...wechsleFlam(b, [b.noten[1]]), angaben: [{ takt: 1, anfang: true as const }] };
     const x = Math.min(...kleine(f).map((e) => ('x' in e ? e.x : 0)));
     expect(x).toBeGreaterThan(geometrie(f).takte[0].links + 1.06);
+  });
+});
+
+describe('Choke', () => {
+  const b = beat([N('crash', '0', '1/8'), N('snare', '0', '1/8'), N('crash', '3/8', '1/8'), N('crash', '3/4')]);
+  const crashs = (x: Beat) => x.noten.filter((n) => n.instrument === 'crash');
+  const an = wechsleZusatz(b, crashs(b), 'choke');
+  const striche = (x: Beat) => elemente(x).filter((e): e is Element & { art: 'strich' } => e.art === 'strich');
+  it('schaltet ein und aus, überlebt Schreiben, Lesen und Kopieren, und verträgt sich mit dem Flam', () => {
+    expect(an.noten.filter((n) => n.choke)).toHaveLength(3);
+    expect(wechsleZusatz(an, crashs(an), 'choke')).toEqual(b);
+    expect(leseBeat(JSON.parse(schreibeBeat(an)))).toEqual(an);
+    expect(schreibeBeat(b)).not.toContain('choke');
+    const neu = fuegeEin(beat([]), kopiere(an, [crashs(an)[0]]), 1, 48);
+    expect(typeof neu !== 'string' && neu.noten[0].choke).toBe(true);
+    expect(crashs(wechsleZusatz(an, crashs(an), 'flam')).every((n) => n.choke && n.flam)).toBe(true);
+  });
+  it('steht rechts über dem Kopf, auch neben einem Fähnchen, und verschiebt nichts', () => {
+    expect(striche(b)).toHaveLength(0);
+    expect(striche(an)).toHaveLength(3);
+    const geo = geometrie(an);
+    const kopf = elemente(an).find((e) => e.art === 'glyph' && e.note?.instrument === 'crash') as Element & { art: 'glyph' };
+    for (const e of striche(an)) {
+      const s = e.note!.start;
+      const fahne = elemente(an).some((f) => f.art === 'glyph' && f.glyph.startsWith('fahne') && f.note?.start === s);
+      expect(e.x - halsX(geo, 1, s)).toBeGreaterThan(fahne ? 1 : 0.2);
+      expect(e.y).toBeLessThan(kopf.y - 0.5);
+    }
+    expect(elemente(an).filter((e) => e.art !== 'strich').map((e) => ({ ...e, note: undefined }))).toEqual(elemente(b).map((e) => ({ ...e, note: undefined })));
+  });
+  it('die Taste ist C, ⌘C kopiert weiterhin', () => {
+    const druck = (metaKey: boolean) => aktionVon({ key: 'c', metaKey, ctrlKey: false, shiftKey: false, altKey: false }, STANDARDTASTEN);
+    expect([druck(false), druck(true)]).toEqual(['choke', 'kopieren']);
   });
 });
 
