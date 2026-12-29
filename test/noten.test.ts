@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheGabel, loescheNoten, loescheTakt, mitZahl, schalteGabel, schalteZahlen, setzeAngabe, setzeGabeltext, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { ersetzeInstrument, keyaenderungen, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
 import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Taktangabe, type Key, type Note } from '../src/lib/modell.ts';
-import { geometrie, halsX, kasten, kopfGlyph, MASS, notenbild, zeilen, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
+import { geometrie, halsX, kasten, MASS, notenbild, zeilen, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
 import { einrasten, ziel, type Raster } from '../src/lib/raster.ts';
 import { schreibe } from '../src/lib/schreibregeln.ts';
 import { taktbereiche, taktnummern } from '../src/lib/ablauf.ts';
@@ -1085,9 +1085,17 @@ describe('Lauter und leiser', () => {
   });
 });
 
-it('halbe Noten haben denselben Kopf wie Viertel, nur ganze sind hohl', () => {
-  for (const kopf of ['normal', 'kreuz', 'kreuz-kreis', 'dreieck', 'raute', 'schraeg'] as const) {
-    expect(kopfGlyph(kopf, 96)).toBe(kopfGlyph(kopf, 48));
-    expect(kopfGlyph(kopf, 192)).not.toBe(kopfGlyph(kopf, 48));
+it('halbe und ganze Noten sehen aus wie Viertel, mit demselben Kopf und Hals', () => {
+  for (const { id, linie } of key.instrumente) {
+    if (linie === null) continue;
+    const bild = (raster: string) => {
+      const b = beat([N(id, '0', raster)]);
+      expect(kurz(b)).toEqual([`${id} 0 ${raster}`]);
+      return elemente(b).filter((e) => e.teil === 'note').map((e) => ({ ...e, note: undefined }));
+    };
+    const viertel = bild('1/4');
+    expect(viertel.some((e) => e.art === 'linie' && e.x1 === e.x2), id).toBe(true);
+    expect(bild('1/2'), id).toEqual(viertel);
+    expect(bild('1/1'), id).toEqual(viertel);
   }
 });

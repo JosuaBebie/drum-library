@@ -125,19 +125,19 @@ export const linieY = (linie: number) => -linie / 2;
 
 // ---------- Notenköpfe ----------
 
-const KOPF: Record<Kopf, { voll: Glyph; ganz: Glyph; ansatz: number }> = {
-  normal: { voll: 'normal', ganz: 'normalGanz', ansatz: 0.17 },
-  schraeg: { voll: 'schraeg', ganz: 'schraegGanz', ansatz: 0.17 },
-  kreuz: { voll: 'kreuz', ganz: 'kreuzGanz', ansatz: 0.44 },
-  kreis: { voll: 'kreis', ganz: 'kreis', ansatz: 0 },
-  'kreuz-kreis': { voll: 'kreuzKreis', ganz: 'kreuzKreisGanz', ansatz: 0 },
-  dreieck: { voll: 'dreieck', ganz: 'dreieckGanz', ansatz: -0.4 },
-  'dreieck-leer': { voll: 'dreieckLeer', ganz: 'dreieckGanz', ansatz: -0.4 },
-  raute: { voll: 'raute', ganz: 'rauteGanz', ansatz: 0 },
-  'raute-leer': { voll: 'rauteLeer', ganz: 'rauteGanz', ansatz: 0 },
+const KOPF: Record<Kopf, { glyph: Glyph; ansatz: number }> = {
+  normal: { glyph: 'normal', ansatz: 0.17 },
+  schraeg: { glyph: 'schraeg', ansatz: 0.17 },
+  kreuz: { glyph: 'kreuz', ansatz: 0.44 },
+  kreis: { glyph: 'kreis', ansatz: 0 },
+  'kreuz-kreis': { glyph: 'kreuzKreis', ansatz: 0 },
+  dreieck: { glyph: 'dreieck', ansatz: -0.4 },
+  'dreieck-leer': { glyph: 'dreieckLeer', ansatz: -0.4 },
+  raute: { glyph: 'raute', ansatz: 0 },
+  'raute-leer': { glyph: 'rauteLeer', ansatz: 0 },
 };
-/** Halbe haben denselben Kopf wie Viertel (Wunsch vom 29.12.2026): Der Kopf zeigt das Instrument, nicht die Länge. */
-export const kopfGlyph = (kopf: Kopf, wert = 48): Glyph => KOPF[kopf][wert >= 192 ? 'ganz' : 'voll'];
+/** Der Kopf zeigt das Instrument, nicht die Länge: Halbe und Ganze sehen aus wie Viertel (Wunsch vom 29.12.2026). */
+export const kopfGlyph = (kopf: Kopf): Glyph => KOPF[kopf].glyph;
 /** So weit ragt der Strich eines schrägen Kopfs links und rechts über den Kopf hinaus. */
 const UEBERSTAND = 0.7;
 const istSchraeg = (kopf: Kopf) => kopf === 'schraeg';
@@ -175,7 +175,6 @@ function flam(note: Note, { kopf, linie }: Instrument, x: number, abstand: numbe
 interface Akkord extends Ereignis {
   noten: { note: Note; instrument: Instrument }[];
   x: number;
-  hoch: number;
   tief: number;
   wert: number;
   punkt: boolean;
@@ -184,10 +183,9 @@ interface Akkord extends Ereignis {
 }
 const FAHNEN: Record<number, number> = { 24: 1, 12: 2, 6: 3 };
 
-/** So weit hinauf muss der Hals eines Schlags mindestens reichen. Ganze Noten haben keinen. */
+/** So weit hinauf muss der Hals eines Schlags mindestens reichen. */
 function halsBedarf({ start, dauer }: Ereignis, noten: { note: Note; instrument: Instrument }[]): number {
   const { wert } = schreibweise(dauer);
-  if (wert >= 192) return Infinity;
   const hoch = Math.min(...noten.filter((n) => n.note.start === start).map((n) => linieY(n.instrument.linie!)));
   return hoch - HALS - Math.max(0, (FAHNEN[wert] ?? 0) - 2) * BALKENABSTAND;
 }
@@ -207,9 +205,9 @@ function zeichneNoten(
       const ys = gruppe.map((n) => linieY(n.instrument.linie!));
       const x = zeitX(geo, takt, start);
       const fahnen = FAHNEN[wert] ?? 0;
-      const hoch = Math.min(...ys), tief = Math.max(...ys);
+      const tief = Math.max(...ys);
       return {
-        start, dauer, noten: gruppe, x, hoch, tief, wert, punkt, fahnen,
+        start, dauer, noten: gruppe, x, tief, wert, punkt, fahnen,
         halsX: halsX(geo, takt, start),
       };
     });
@@ -250,11 +248,11 @@ function zeichneNoten(
       // Köpfe auf benachbarten Linien stehen abwechselnd links und rechts vom Hals.
       const anders = Math.abs(linie - vorher.linie) <= 1 && !vorher.versetzt;
       vorher = { linie, versetzt: anders };
-      const glyph = kopfGlyph(instrument.kopf, a.wert);
+      const glyph = kopfGlyph(instrument.kopf);
       const breite = glyphBreite(glyph);
       const dx = anders ? W - HALSDICKE : 0;
       if (anders) versetzt = W;
-      const x = a.x + dx + (a.wert < 192 && !anders ? W - breite : 0);
+      const x = a.x + dx + (anders ? 0 : W - breite);
       for (let l = 6; l <= Math.abs(linie); l += 2) {
         const ly = linieY(Math.sign(linie) * l);
         raus.push({ art: 'linie', teil: 'note', note, x1: a.x + dx - 0.4, x2: a.x + dx + breite + 0.4, y1: ly, y2: ly, dicke: LINIENDICKE });
@@ -275,7 +273,6 @@ function zeichneNoten(
       const klammer = note.akzent === 'leise' ? 0.45 : 0;
       raus.push(...flam(note, instrument, a.x, Math.max(0.85 + klammer, Math.min(1.5 + klammer, platz))));
     }
-    if (a.wert >= 192) continue;
     const { note, instrument } = sortiert[0];
     raus.push({
       art: 'linie', teil: 'note', note, x1: a.halsX, x2: a.halsX, dicke: HALSDICKE,
@@ -286,11 +283,9 @@ function zeichneNoten(
   }
 
   // Kringel und ^ stehen über Hälsen, Balken und Notenlinien.
-  const raender = new Map(akkorde.map((a) => [a.start, a.wert >= 192 ? a.hoch - 0.6 : halsEnde]));
+  const raender = new Map(akkorde.map((a) => [a.start, halsEnde]));
   for (const [start, gruppe] of Map.groupBy(noten.filter((n) => n.instrument.zeichen || n.note.akzent === 'laut'), (m) => m.note.start)) {
-    const akkord = akkorde.find((a) => a.start === start)!;
-    const hals = akkord.wert >= 192 ? akkord.hoch - 0.6 : halsEnde;
-    let y = Math.min(-2.2, hals, ...gruppe.map((m) => linieY(m.instrument.linie!) - 0.6));
+    let y = Math.min(-2.2, halsEnde, ...gruppe.map((m) => linieY(m.instrument.linie!) - 0.6));
     const mx = zeitX(geo, takt, start) + W / 2;
     for (const { note, instrument } of gruppe) {
       if (!instrument.zeichen) continue;
