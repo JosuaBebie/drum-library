@@ -215,7 +215,8 @@ function zeichneNoten(
 
   const gruppen = balkengruppen(akkorde, fenster, zaehlzeit(taktart));
 
-  // Balken
+  // Balken. Der erste verbindet die ganze Zählzeit, die weiteren trennen Triolen von dem, was daneben steht.
+  const triole = (a: Akkord) => fenster.find((f) => a.start >= f.start && a.start < f.ende);
   for (const g of gruppen) {
     if (g.length === 1) continue;
     const balken = (x1: number, x2: number, ebene: number) => raus.push({
@@ -227,7 +228,7 @@ function zeichneNoten(
       for (let i = 0; i < g.length; i++) {
         if (g[i].fahnen <= ebene) continue;
         let j = i;
-        while (j + 1 < g.length && g[j + 1].fahnen > ebene) j++;
+        while (j + 1 < g.length && g[j + 1].fahnen > ebene && triole(g[j + 1]) === triole(g[i])) j++;
         if (j > i) balken(g[i].halsX, g[j].halsX, ebene);
         else if (i === 0) balken(g[0].halsX, g[0].halsX + Math.min(1.1, (g[1].halsX - g[0].halsX) / 2), ebene);
         else balken(g[i].halsX - Math.min(1.1, (g[i].halsX - g[i - 1].halsX) / 2), g[i].halsX, ebene);
@@ -306,7 +307,7 @@ function zeichneNoten(
     raender.set(start, y - 0.35);
   }
 
-  // Triolen: Ziffer, dazu eine Klammer, wenn nicht schon genau ein Balken die Gruppe zeigt.
+  // Triolen: eine 3 über der Mitte ihres Balkens. Nur ohne gemeinsamen Balken zeigt eine Klammer, was dazugehört.
   for (const f of fenster) {
     const drin = akkorde.filter((a) => a.start >= f.start && a.start < f.ende);
     // Pausen gehören mit in die Klammer.
@@ -316,18 +317,18 @@ function zeichneNoten(
     const x2 = halsX(geo, takt, letzte);
     const enden = [...raender].flatMap(([start, y]) => (start >= f.start && start < f.ende ? [y] : []));
     const y = Math.min(-2.5, ...enden) - 1.05;
-    // Pausen mitten unter dem Balken stören nicht, am Rand braucht es die Klammer.
-    const vonBisEnde = drin[0]?.start === f.start && drin.at(-1)!.start + drin.at(-1)!.dauer === f.ende;
-    const einBalken = vonBisEnde && gruppen.some((g) => g.length === drin.length && g.every((a, i) => a === drin[i]));
-    const m = einBalken ? (drin[0].halsX + drin.at(-1)!.halsX) / 2 : (x1 + x2) / 2;
+    const amBalken = drin.length > 1 && gruppen.some((g) => drin.every((a) => g.includes(a)));
+    const m = amBalken ? (drin[0].halsX + drin.at(-1)!.halsX) / 2 : (x1 + x2) / 2;
     raus.push({ art: 'glyph', teil: 'triole', glyph: 'triole', x: m - 0.63, y: y + 0.75 });
-    if (einBalken) continue;
+    if (amBalken) continue;
     const l = (ax: number, ay: number, bx: number, by: number) =>
       raus.push({ art: 'linie', teil: 'triole', x1: ax, y1: ay, x2: bx, y2: by, dicke: 0.12 });
-    l(x1, y + 0.6, x1, y);
-    l(x1, y, m - 0.95, y);
-    l(m + 0.95, y, x2, y);
-    l(x2, y, x2, y + 0.6);
+    // Links und rechts der Ziffer bleibt immer ein Stück Klammer.
+    const [kl, kr] = [Math.min(x1, m - 1.6), Math.max(x2, m + 1.6)];
+    l(kl, y + 0.6, kl, y);
+    l(kl, y, m - 0.95, y);
+    l(m + 0.95, y, kr, y);
+    l(kr, y, kr, y + 0.6);
   }
 }
 

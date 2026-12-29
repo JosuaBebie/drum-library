@@ -11,7 +11,7 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Notenbild | Proportionale Abstände | Gleiche Notenlänge bedeutet gleiche Breite, für ein Gefühl für die Pausen. |
 | Notenbild | 4 Takte pro Zeile | Beliebig viele Takte, in Übersicht und Export 4 pro Zeile, im Editor 3. Lange Takte wie 12/8 oder 16/8 stehen zu zweit, reine 2/4 zu acht. Eine 2-Takt-Wiederholung ist so breit wie ein Takt. |
 | Notenbild | Feste Schreibregeln | Das Notenbild ergibt sich nur daraus, wo geschlagen wird, nicht aus dem Raster beim Schreiben. |
-| Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, alle Hälse nach oben und pro Zeile gleich hoch, automatische Pausen, Triolen mit Ziffer und Klammer. |
+| Notenbild | Balken, Pausen, Triolen | Balken pro Zählzeit, alle Hälse nach oben und pro Zeile gleich hoch, automatische Pausen, Triolen mit Ziffer, ohne Balken auch mit Klammer. |
 | Editor | Raster-Knöpfe | Notenlängen mit Notensymbol, der aktive Knopf ist ausgegraut, Schalter für Triole und Punkt. |
 | Editor | Hover und Klick | Hovern zeigt eine Vorschau, ein Klick setzt die Note, ein weiterer Klick wechselt das Instrument auf derselben Linie. |
 | Editor | Akzente | Rechtsklick auf eine Note: `^` für laut, `( )` für leise, dann wieder ohne. |

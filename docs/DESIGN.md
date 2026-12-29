@@ -170,7 +170,8 @@ diese Regeln (`src/lib/schreibregeln.ts`). Das Raster, mit dem geklickt wurde, h
 4. Länger als eine Zählzeit wird eine Note nur, wenn sie mit einer so langen Notenlänge gesetzt wurde, und nur,
    solange bis zum nächsten Schlag Platz ist.
 5. Pausen stehen nur, wo Hände und Füsse schweigen, möglichst gross, nie über eine Zählzeit hinaus.
-6. Balken verbinden alles mit Fähnchen innerhalb einer Zählzeit oder Triole.
+6. Balken verbinden alles mit Fähnchen innerhalb einer Zählzeit oder Triole. Zweite und dritte Balken trennen eine 16tel-Triole
+   von den Noten daneben.
 
 Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = punktierte Achtel, 𝄽 = Pause davor):
 
@@ -190,7 +191,7 @@ Alle 16tel-Muster einer Zählzeit (`x` = Schlag, 8 = Achtel, 16 = 16tel, 8. = pu
 - **x-Position einer Note** = Taktanfang + Taktinnenrand + `start × Breite pro ganze Note`. Die Breite pro ganze
   Note ergibt sich aus der Taktbreite und der Taktart. Für Taktstrich und Rand gibt es einen festen Abstand,
   der nicht von der Zeit abhängt.
-- Die Breite skaliert mit dem Bildschirm. Auch auf dem Handy bleiben es 4 Takte pro Zeile, nur kleiner.
+- Die Breite skaliert mit dem Bildschirm. Wo vier Takte zu klein würden (unter 640 px, etwa auf dem Handy), stehen zwei in einer Zeile.
 - **Hälse:** Alle zeigen nach oben, auch die der Füsse (Entscheid vom 27.12.2026). Was zusammen klingt, teilt sich einen Hals und
   einen Balken. So steht der ganze Rhythmus in einer Linie. Der Import liest weiterhin auch PDFs mit Hälsen nach unten.
 - **Höhe:** Alle Hälse einer Zeile enden auf gleicher Höhe, dort liegt auch der oberste Balken. Die höchste Note der Zeile
@@ -334,8 +335,9 @@ und Zeichen. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeic
   selbst wird nicht geladen.
 - **Instrumente ohne Linie** (`"linie": null`) sind im Key vorhanden, aber nicht benutzt, wie die grauen Zeilen in Aered.
 - **Leerer Takt:** Er zeigt eine ganze Pause.
-- **Triolenklammer:** Sie entfällt, wenn ein Balken die ganze Gruppe zeigt, auch mit einer Pause in der Mitte. Dann steht nur die «3» darüber. Klammer und Ziffer
-  richten sich nach den Hälsen.
+- **Triolenklammer:** Hängen mindestens zwei Schläge der Triole am selben Balken, steht nur die «3» über ihrer Mitte, auch wenn
+  am Rand eine Pause steht (Entscheid vom 29.12.2026). Die Klammer bleibt, wo kein Balken zeigt, was dazugehört: bei
+  Vierteltriolen und bei einem einzelnen Schlag. Klammer und Ziffer richten sich nach den Hälsen.
 - **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien
   gut treffen lassen. Es stehen höchstens 3 Takte pro Zeile (Übersicht: 4), auf schmalen Bildschirmen scrollt die Zeile.
 - **Titel = Dateiname:** Ein geänderter Titel benennt beim Speichern auch die Datei um (`/` wird zu `-`).

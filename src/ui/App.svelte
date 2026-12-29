@@ -83,6 +83,11 @@
   }
   .fehler { background: #9d2317; }
   .meldung button { min-height: 2rem; background: none; color: inherit; border-color: #ffffff80; }
+  /* Im Hochformat ist die Leiste nur so breit wie der Name, links und rechts mit gleich viel Rand. */
+  @media (orientation: portrait) {
+    .rahmen { grid-template-columns: max-content minmax(0, 1fr); }
+    .inhalt { width: 0; min-width: 100%; }
+  }
   .breit { grid-template-columns: minmax(0, 1fr); }
   .breit nav { display: none; }
   @media (max-width: 900px) {

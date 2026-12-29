@@ -474,16 +474,17 @@ describe('Notenbild', () => {
     };
     expect(teile('0', '1/12', '1/6')).toEqual([1, [], 0]);
     expect(teile('0', '1/6')).toEqual([1, ['pause24'], 0]); // Achtel, Pause, Achtel: der Balken reicht über alles
-    expect(teile('0', '1/12')).toEqual([1, ['pause24'], 4]); // die Pause steht am Rand, darum eine Klammer
-    expect(teile('1/12', '1/6')).toEqual([1, ['pause24'], 4]);
-    expect(teile('1/12')).toEqual([0, ['pause24'], 4]); // ein einzelner Schlag bleibt eine Viertel
+    expect(teile('0', '1/12')).toEqual([1, ['pause24'], 0]); // auch mit Pause am Rand genügt der Balken
+    expect(teile('1/12', '1/6')).toEqual([1, ['pause24'], 0]);
+    expect(teile('1/12')).toEqual([0, ['pause24'], 4]); // ein einzelner Schlag bleibt eine Viertel und braucht die Klammer
   });
   it('klammert Triolen nur, wenn kein Balken sie zeigt', () => {
     const klammern = (b: Beat) => elemente(b).filter((e) => e.teil === 'triole' && e.art === 'linie').length;
     const achtel = beat([N('snare', '0', '1/12'), N('snare', '1/12', '1/12'), N('snare', '1/6', '1/12')]);
     expect(glyphen(achtel, 'triole')).toHaveLength(1);
     expect(klammern(achtel)).toBe(0);
-    expect(klammern(beat([N('snare', '0', '1/12'), N('snare', '1/12', '1/12')]))).toBe(4);
+    expect(klammern(beat([N('snare', '0', '1/12'), N('snare', '1/12', '1/12')]))).toBe(0);
+    expect(klammern(beat(['0', '1/6', '1/3'].map((s) => N('snare', s))))).toBe(4); // Vierteltriole
   });
   it('zeigt nur eine Pause, wo Hände und Füsse schweigen', () => {
     // Josuas Beispiel vom 23.12. Die Pause am Ende gehört zur Triole (27.12.).
@@ -835,5 +836,108 @@ describe('Taktnummern', () => {
     const b = beat([], { takte: 6, angaben: [{ takt: 1, anfang: true, ende: 2 }] });
     const texte = notenbild(b, { taktzahlen: true }).flatMap((x) => x.elemente).flatMap((e) => (e.art === 'text' && e.x === 0 ? [e.text] : []));
     expect(texte).toEqual(['1', '6']);
+  });
+});
+
+describe('alle Notenkombinationen', () => {
+  const teilmengen = (orte: number[]) => Array.from({ length: 2 ** orte.length }, (_, i) => orte.filter((_, k) => i & (1 << k)));
+  const mal = (a: number[][], b: number[][], ab: number) => a.flatMap((x) => b.map((y) => [...x, ...y.map((t) => t + ab)]));
+  // Eine Achtel ist gerade (bis 32tel) oder eine 16tel-Triole.
+  const achtel = [...teilmengen([0, 6, 12, 18]), ...teilmengen([0, 8, 16])];
+  const sechzehntel = teilmengen([0, 12, 24, 36]);
+  const achteltriole = teilmengen([0, 16, 32]);
+  const viertel = [...sechzehntel, ...achteltriole];
+  const arten: [string, Taktart, number[][]][] = [
+    ['eine Viertel mit 32teln, Triolen und Mischungen', [4, 4], [...mal(achtel, achtel, 24), ...achteltriole]],
+    ['zwei Viertel mit 16teln und Triolen', [4, 4], mal(viertel, viertel, 48)],
+    ['Viertel- und Halbetriolen', [4, 4], [...teilmengen([0, 32, 64]), ...teilmengen([0, 64, 128])]],
+    ['ein ganzer Takt in Achteln', [4, 4], teilmengen([0, 24, 48, 72, 96, 120, 144, 168])],
+    ['eine Zählzeit im 6/8 mit 16teln', [6, 8], teilmengen([0, 12, 24, 36, 48, 60])],
+    ['eine Zählzeit im 6/8 mit 16tel-Triolen', [6, 8], mal(mal(teilmengen([0, 8, 16]), [[], [0], [0, 12]], 24), teilmengen([0, 8, 16]), 48)],
+  ];
+  const instrumente = ['snare', 'kick', 'hihat'];
+  const faelle = arten.flatMap(([art, taktart, muster]) => [...new Map(muster.filter((m) => m.length).map((m) => [m.join(' '), m])).values()].map((starts) => {
+    const b = beat(starts.map((start, i): Note => ({ instrument: instrumente[i % 3], takt: 1, start })), { taktart });
+    return { name: `${art}: ${starts.join(' ')}`, starts, b, taktart, schrift: schreibe(starts.map((start) => ({ start })), taktart), el: elemente(b), geo: geometrie(b) };
+  }));
+  const flaechen = (el: Element[]) => el.filter((e): e is Element & { art: 'flaeche' } => e.teil === 'balken');
+  const voll = ([z, n]: Taktart) => (z * 192) / n;
+
+  it('sind fast 1500', () => expect(faelle.length).toBe(1486));
+
+  it('Fähnchen und Balken passen zur Länge, Balken bleiben in der Zählzeit', () => {
+    for (const { name, taktart, schrift, el, geo } of faelle) {
+      const zz = taktart[1] === 8 ? 72 : 48;
+      for (const { start, dauer } of schrift.schlaege) {
+        const x = halsX(geo, 1, start);
+        const wert = dauer % 3 ? dauer * 1.5 : [9, 18, 36, 72, 144].includes(dauer) ? (dauer * 2) / 3 : dauer;
+        const soll = ({ 24: 1, 12: 2, 6: 3 } as Record<number, number>)[wert] ?? 0;
+        const amBalken = flaechen(el).filter((e) => x > e.x - 0.01 && x < e.x + e.b + 0.01).length;
+        const fahne = el.flatMap((e) => (e.art === 'glyph' && !e.skala && e.note?.start === start && e.glyph.startsWith('fahne') ? [Number(e.glyph[5])] : []));
+        expect(amBalken || fahne[0] || 0, `${name}: Wert bei ${start}`).toBe(soll);
+        expect(amBalken && fahne.length, `${name}: Balken und Fähnchen bei ${start}`).toBeFalsy();
+      }
+      for (const e of flaechen(el)) {
+        const drin = schrift.schlaege.filter((s) => { const x = halsX(geo, 1, s.start); return x > e.x - 0.01 && x < e.x + e.b + 0.01; });
+        expect(new Set(drin.map((s) => Math.floor(s.start / zz))).size, `${name}: Balken über die Zählzeit`).toBe(1);
+      }
+    }
+  });
+
+  it('Pausen stehen, wo die Regeln sie wollen', () => {
+    for (const { name, schrift, el, geo } of faelle) {
+      const gezeichnet = el.flatMap((e) => (e.art === 'glyph' && e.teil === 'pause' && e.glyph !== 'punkt' ? [e.x] : []));
+      expect(gezeichnet.length, name).toBe(schrift.pausen.length);
+      schrift.pausen.forEach((p, i) => expect(gezeichnet[i], `${name}: Pause ${p.start}`).toBeCloseTo(zeitX(geo, 1, p.start), 9));
+    }
+  });
+
+  it('zeichnen jeden Schlag einmal, mit Kopf und Hals', () => {
+    for (const { name, starts, el } of faelle) for (const s of starts) {
+      const hier = el.filter((e) => e.note?.start === s);
+      expect(hier.filter((e) => e.art === 'glyph' && /^(normal|kreuz)/.test(e.glyph)), `${name}: Kopf ${s}`).toHaveLength(1);
+      expect(hier.filter((e) => e.art === 'linie' && e.x1 === e.x2), `${name}: Hals ${s}`).toHaveLength(1);
+    }
+  });
+
+  it('überlappen nie, und nichts klingt oder schweigt doppelt', () => {
+    for (const { name, schrift, taktart } of faelle) {
+      const alle = [...schrift.schlaege, ...schrift.pausen].sort((a, b) => a.start - b.start);
+      alle.forEach((e, i) => {
+        expect(e.dauer, `${name}: Dauer bei ${e.start}`).toBeGreaterThan(0);
+        expect(e.start + e.dauer, `${name}: Ende von ${e.start}`).toBeLessThanOrEqual(alle[i + 1]?.start ?? voll(taktart));
+      });
+      expect(alle.reduce((s, e) => s + e.dauer, 0), `${name}: füllt den Takt`).toBe(voll(taktart));
+    }
+  });
+
+  it('jede Triole hat genau eine 3 über der Mitte, eine Klammer nur ohne gemeinsamen Balken', () => {
+    for (const { name, starts, schrift, el, geo } of faelle) {
+      const dreien = el.filter((e): e is Element & { art: 'glyph' } => e.teil === 'triole' && e.art === 'glyph');
+      expect(dreien, name).toHaveLength(schrift.triolen.length);
+      let klammern = 0;
+      schrift.triolen.forEach((f, i) => {
+        const drin = starts.filter((s) => s >= f.start && s < f.ende);
+        if (drin.length === 1 || f.einheit > 16) { klammern++; return; }
+        const mitte = (halsX(geo, 1, drin[0]) + halsX(geo, 1, drin.at(-1)!)) / 2;
+        expect(dreien[i].x + 0.63, `${name}: Mitte`).toBeCloseTo(mitte, 9);
+      });
+      const striche = el.filter((e): e is Element & { art: 'linie' } => e.teil === 'triole' && e.art === 'linie');
+      expect(striche, `${name}: Klammern`).toHaveLength(klammern * 4);
+      for (const l of striche.filter((e) => e.y1 === e.y2)) expect(l.x2 - l.x1, `${name}: Klammerstück`).toBeGreaterThan(0.5);
+      dreien.slice(1).forEach((d, i) => expect(d.x - dreien[i].x, `${name}: Ziffern`).toBeGreaterThan(1.3));
+    }
+  });
+
+  it('zweite Balken laufen nie über den Rand einer Triole', () => {
+    for (const { name, schrift, el, geo } of faelle) {
+      const oben = Math.min(...flaechen(el).map((e) => e.y));
+      for (const e of flaechen(el).filter((x) => x.y > oben + 0.01)) for (const f of schrift.triolen) {
+        const drin = schrift.schlaege.filter((s) => s.start >= f.start && s.start < f.ende).map((s) => halsX(geo, 1, s.start));
+        const draussen = schrift.schlaege.filter((s) => s.start < f.start || s.start >= f.ende).map((s) => halsX(geo, 1, s.start));
+        const deckt = (xs: number[]) => xs.some((x) => x > e.x - 0.01 && x < e.x + e.b + 0.01);
+        expect(deckt(drin) && deckt(draussen), name).toBe(false);
+      }
+    }
   });
 });
