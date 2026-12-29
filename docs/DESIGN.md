@@ -336,6 +336,8 @@ und Zeichen. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeic
 - **Bravura als Pfade:** Die rund 50 benötigten Symbole liegen als SVG-Pfade in `src/lib/glyphen.ts`, die Schrift
   selbst wird nicht geladen.
 - **Instrumente ohne Linie** (`"linie": null`) sind im Key vorhanden, aber nicht benutzt, wie die grauen Zeilen in Aered.
+- **Halbe Noten:** Ihr Kopf ist ausgefüllt wie bei Vierteln (Wunsch vom 29.12.2026). Wie lange sie dauern, sieht man am Abstand und
+  daran, dass keine Pause folgt. Nur ganze Noten sind hohl und ohne Hals.
 - **Leerer Takt:** Er zeigt eine ganze Pause.
 - **Triolenklammer:** Hängen mindestens zwei Schläge der Triole am selben Balken, steht nur die «3» über ihrer Mitte, auch wenn
   am Rand eine Pause steht (Entscheid vom 29.12.2026). Die Klammer bleibt, wo kein Balken zeigt, was dazugehört: bei

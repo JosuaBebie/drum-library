@@ -125,18 +125,19 @@ export const linieY = (linie: number) => -linie / 2;
 
 // ---------- Notenköpfe ----------
 
-const KOPF: Record<Kopf, { viertel: Glyph; halb: Glyph; ganz: Glyph; ansatz: number }> = {
-  normal: { viertel: 'normal', halb: 'normalHalb', ganz: 'normalGanz', ansatz: 0.17 },
-  schraeg: { viertel: 'schraeg', halb: 'schraegHalb', ganz: 'schraegGanz', ansatz: 0.17 },
-  kreuz: { viertel: 'kreuz', halb: 'kreuzHalb', ganz: 'kreuzGanz', ansatz: 0.44 },
-  kreis: { viertel: 'kreis', halb: 'kreis', ganz: 'kreis', ansatz: 0 },
-  'kreuz-kreis': { viertel: 'kreuzKreis', halb: 'kreuzKreisHalb', ganz: 'kreuzKreisGanz', ansatz: 0 },
-  dreieck: { viertel: 'dreieck', halb: 'dreieckHalb', ganz: 'dreieckGanz', ansatz: -0.4 },
-  'dreieck-leer': { viertel: 'dreieckLeer', halb: 'dreieckHalb', ganz: 'dreieckGanz', ansatz: -0.4 },
-  raute: { viertel: 'raute', halb: 'rauteHalb', ganz: 'rauteGanz', ansatz: 0 },
-  'raute-leer': { viertel: 'rauteLeer', halb: 'rauteHalb', ganz: 'rauteGanz', ansatz: 0 },
+const KOPF: Record<Kopf, { voll: Glyph; ganz: Glyph; ansatz: number }> = {
+  normal: { voll: 'normal', ganz: 'normalGanz', ansatz: 0.17 },
+  schraeg: { voll: 'schraeg', ganz: 'schraegGanz', ansatz: 0.17 },
+  kreuz: { voll: 'kreuz', ganz: 'kreuzGanz', ansatz: 0.44 },
+  kreis: { voll: 'kreis', ganz: 'kreis', ansatz: 0 },
+  'kreuz-kreis': { voll: 'kreuzKreis', ganz: 'kreuzKreisGanz', ansatz: 0 },
+  dreieck: { voll: 'dreieck', ganz: 'dreieckGanz', ansatz: -0.4 },
+  'dreieck-leer': { voll: 'dreieckLeer', ganz: 'dreieckGanz', ansatz: -0.4 },
+  raute: { voll: 'raute', ganz: 'rauteGanz', ansatz: 0 },
+  'raute-leer': { voll: 'rauteLeer', ganz: 'rauteGanz', ansatz: 0 },
 };
-export const kopfGlyph = (kopf: Kopf, wert = 48): Glyph => KOPF[kopf][wert >= 192 ? 'ganz' : wert >= 96 ? 'halb' : 'viertel'];
+/** Halbe haben denselben Kopf wie Viertel (Wunsch vom 29.12.2026): Der Kopf zeigt das Instrument, nicht die Länge. */
+export const kopfGlyph = (kopf: Kopf, wert = 48): Glyph => KOPF[kopf][wert >= 192 ? 'ganz' : 'voll'];
 /** So weit ragt der Strich eines schrägen Kopfs links und rechts über den Kopf hinaus. */
 const UEBERSTAND = 0.7;
 const istSchraeg = (kopf: Kopf) => kopf === 'schraeg';
