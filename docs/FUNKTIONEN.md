@@ -16,6 +16,7 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Editor | Hover und Klick | Hovern zeigt eine Vorschau, ein Klick setzt die Note, ein weiterer Klick wechselt das Instrument auf derselben Linie. |
 | Editor | Akzente | Rechtsklick auf eine Note: `^` für laut, `( )` für leise, dann wieder ohne. |
 | Editor | Flam | Maus auf eine Note und F drücken: kleine durchgestrichene Vorschlagsnote davor. Nochmals F entfernt sie. Geht auch für eine Auswahl. |
+| Editor | Lauter und leiser | Noten auswählen, dann Knopf oder `<` und `>`: Die Gabel steht über diesen Noten, auch über Takte und Zeilen hinweg. Nochmals drücken oder Rechtsklick auf die Gabel entfernt sie. Im Feld daneben steht eine kleine Notiz dazu, etwa «HiHat». Ein Klick auf die Gabel wählt sie wieder an. |
 | Editor | Auswahl | Mit der Maus über Noten ziehen, mit der Löschtaste entfernen. |
 | Editor | Kopieren | Auswahl mit ⌘C kopieren, auf eine Stelle zeigen, mit ⌘V einfügen, auch in einem anderen Beat. |
 | Editor | Taktart pro Takt | Jeder Takt hat seine eigene Taktart, auf Wunsch für alle übernehmen. |

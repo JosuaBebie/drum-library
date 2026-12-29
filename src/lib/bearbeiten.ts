@@ -1,5 +1,5 @@
 import { taktnummern } from './ablauf.ts';
-import { angabeBei, passtWiederholung, wiederholungBei, type Akzent, type Beat, type Instrument, type Key, type Note, type Taktangabe, type Wiederholung } from './modell.ts';
+import { angabeBei, passtWiederholung, vergleicheOrt, wiederholungBei, type Akzent, type Beat, type Gabel, type Instrument, type Key, type Note, type Ort, type Taktangabe, type Wiederholung } from './modell.ts';
 import { schreibe } from './schreibregeln.ts';
 import { taktLaenge, wunschLaenge, type Taktart } from './zeit.ts';
 
@@ -19,7 +19,7 @@ export function ordne(beat: Beat): Beat {
       alle = alle.filter((n) => n.start !== zuNah.start);
     }
   });
-  return { ...beat, noten };
+  return ordneGabeln({ ...beat, noten });
 }
 
 /** Setzt Noten zu den vorhandenen dazu. null, wenn eine zu nah an einer Nachbarnote läge. */
@@ -39,7 +39,54 @@ export const setzeNote = (beat: Beat, note: Note) => setzeNoten(beat, [note]);
 export const selbe = (a: Note, b: Note) => a.instrument === b.instrument && a.takt === b.takt && a.start === b.start;
 
 export const loescheNoten = (beat: Beat, weg: Note[]): Beat =>
-  ({ ...beat, noten: beat.noten.filter((n) => !weg.some((w) => selbe(n, w))) });
+  ordneGabeln({ ...beat, noten: beat.noten.filter((n) => !weg.some((w) => selbe(n, w))) });
+
+// ---------- Lauter und leiser werden ----------
+
+/** Erster und letzter Schlag dieser Noten. null, wenn alle gleichzeitig klingen. */
+function spanne(noten: Ort[]): { von: Ort; bis: Ort } | null {
+  const orte = noten.map(({ takt, start }) => ({ takt, start })).sort(vergleicheOrt);
+  return orte.length && vergleicheOrt(orte[0], orte.at(-1)!) ? { von: orte[0], bis: orte.at(-1)! } : null;
+}
+/** Jede Gabel reicht von Schlag zu Schlag. Fallen Noten am Rand weg, wird sie kürzer, unter zwei Schlägen verschwindet sie. */
+export function ordneGabeln(beat: Beat): Beat {
+  if (!beat.gabeln.length) return beat;
+  return { ...beat, gabeln: beat.gabeln.flatMap((g) => {
+    const s = spanne(notenUnter(beat, g));
+    return s ? [{ ...g, ...s }] : [];
+  }) };
+}
+/** Was sich überschneidet, weicht der neuen Gabel. Am selben Schlag dürfen sich zwei berühren (< >). */
+function mitGabel(beat: Beat, neu: Gabel): Beat {
+  const daneben = (g: Gabel) => vergleicheOrt(g.bis, neu.von) <= 0 || vergleicheOrt(g.von, neu.bis) >= 0;
+  // Wer eine Gabel länger oder kürzer neu setzt, behält ihre Notiz.
+  const text = neu.text ?? beat.gabeln.find((g) => !daneben(g) && g.text)?.text;
+  return { ...beat, gabeln: [...beat.gabeln.filter(daneben), { ...neu, ...(text ? { text } : {}) }].sort((a, b) => vergleicheOrt(a.von, b.von)) };
+}
+
+export const gleicheGabel = (a: Pick<Gabel, 'von' | 'bis'>, b: Pick<Gabel, 'von' | 'bis'>) => !vergleicheOrt(a.von, b.von) && !vergleicheOrt(a.bis, b.bis);
+
+/** Die Gabel, die genau über diesen Noten steht. */
+export function gabelUeber(beat: Beat, noten: Note[]): Gabel | undefined {
+  const s = spanne(noten);
+  return s ? beat.gabeln.find((g) => gleicheGabel(g, s)) : undefined;
+}
+/** Alle Noten vom ersten bis zum letzten Schlag der Gabel. */
+export const notenUnter = (beat: Beat, g: Gabel) => beat.noten.filter((n) => vergleicheOrt(n, g.von) >= 0 && vergleicheOrt(n, g.bis) <= 0);
+export const setzeGabeltext = (beat: Beat, gabel: Gabel, neu: string): Beat => ({ ...beat, gabeln: beat.gabeln.map((g) => {
+  if (!gleicheGabel(g, gabel)) return g;
+  const { text: _, ...ohne } = g;
+  return neu ? { ...ohne, text: neu } : ohne;
+}) });
+export const loescheGabel = (beat: Beat, weg: Gabel): Beat => ({ ...beat, gabeln: beat.gabeln.filter((g) => !gleicheGabel(g, weg)) });
+
+/** Setzt eine Gabel über diese Noten, oder entfernt sie, wenn dort schon dieselbe steht. null, wenn es weniger als zwei Schläge sind. */
+export function schalteGabel(beat: Beat, noten: Note[], art: Gabel['art']): Beat | null {
+  const s = spanne(noten);
+  if (!s) return null;
+  const da = gabelUeber(beat, noten);
+  return da?.art === art ? loescheGabel(beat, da) : mitGabel(beat, { art, ...s });
+}
 
 /** Das Instrument, zu dem ein Klick wechselt; undefined = der Klick löscht. */
 export function naechstesInstrument(beat: Beat, note: Note): Instrument | undefined {
@@ -86,25 +133,30 @@ export function wechsleFlam(beat: Beat, noten: Note[]): Beat {
 
 /** Neue Takte übernehmen die Taktart des letzten. */
 export function setzeTakte(beat: Beat, takte: number): Beat {
-  return {
+  return ordneGabeln({
     ...beat,
     takte,
     taktarten: Array.from({ length: takte }, (_, i) => beat.taktarten[i] ?? beat.taktarten.at(-1)!),
     noten: beat.noten.filter((n) => n.takt <= takte),
     wiederholungen: beat.wiederholungen.filter((w) => w.takt + w.takte - 1 <= takte),
     angaben: beat.angaben.filter((a) => a.takt <= takte),
-  };
+  });
 }
 
 /** Kopierte Noten: Abstand zur ersten Note in Ticks, damit sie sich an jeder Stelle einfügen lassen. */
-export type Kopie = { instrument: string; abstand: number; lang?: number; akzent?: Akzent; flam?: true; zahl?: true }[];
+export type Kopie = { instrument: string; abstand: number; lang?: number; akzent?: Akzent; flam?: true; zahl?: true; gabel?: Pick<Gabel, 'art' | 'text'> & { laenge: number } }[];
 
 const taktanfang = (beat: Beat, takt: number) => beat.taktarten.slice(0, takt - 1).reduce((s, t) => s + taktLaenge(t), 0);
 
 export function kopiere(beat: Beat, noten: Note[]): Kopie {
   const orte = noten.map((n) => taktanfang(beat, n.takt) + n.start);
   const erste = Math.min(...orte);
-  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.flam ? { flam: n.flam } : {}), ...(n.zahl ? { zahl: n.zahl } : {}) }));
+  // Eine Gabel kommt mit, wenn sie ganz in der Auswahl liegt. Sie hängt an der ersten Note ihres ersten Schlags.
+  const gabeln = new Map(beat.gabeln.flatMap((g) => {
+    const [i, ende] = [g.von, g.bis].map((o) => noten.findIndex((n) => !vergleicheOrt(n, o)));
+    return i < 0 || ende < 0 ? [] : [[i, { art: g.art, ...(g.text ? { text: g.text } : {}), laenge: orte[ende] - orte[i] }]];
+  }));
+  return noten.map((n, i) => ({ instrument: n.instrument, abstand: orte[i] - erste, ...(n.lang ? { lang: n.lang } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.flam ? { flam: n.flam } : {}), ...(n.zahl ? { zahl: n.zahl } : {}), ...(gabeln.has(i) ? { gabel: gabeln.get(i) } : {}) }));
 }
 
 /**
@@ -115,20 +167,25 @@ export function fuegeEin(beat: Beat, kopie: Kopie, takt: number, start: number):
   if (kopie.some((k) => (instrumentVon(beat.key, k.instrument)?.linie ?? null) === null)) return 'Ein kopiertes Instrument fehlt im Key dieses Beats';
   let ziel = beat;
   const noten: Note[] = [];
-  for (const { instrument, abstand, lang, akzent, flam, zahl } of kopie) {
+  const gabeln: Gabel[] = [];
+  const ortBei = (abstand: number): Ort => {
     let t = takt, s = start + abstand;
     for (;; t++) {
       if (t > ziel.takte) ziel = setzeTakte(ziel, t);
       const laenge = taktLaenge(ziel.taktarten[t - 1]);
-      if (s < laenge) break;
+      if (s < laenge) return { takt: t, start: s };
       s -= laenge;
     }
+  };
+  for (const { instrument, abstand, lang, akzent, flam, zahl, gabel } of kopie) {
+    const { takt: t, start: s } = ortBei(abstand);
+    if (gabel) gabeln.push({ art: gabel.art, ...(gabel.text ? { text: gabel.text } : {}), von: { takt: t, start: s }, bis: ortBei(abstand + gabel.laenge) });
     if (wiederholungBei(ziel, t)) return `In Takt ${taktnummern(ziel)[t - 1]} steht eine Wiederholung. Lösch sie zuerst.`;
     const wunsch = lang && wunschLaenge(lang, ziel.taktarten[t - 1]);
     noten.push({ instrument, takt: t, start: s, ...(wunsch ? { lang: wunsch } : {}), ...(akzent ? { akzent } : {}), ...(flam ? { flam } : {}), ...(zahl ? { zahl } : {}) });
   }
   const neu = setzeNoten(ziel, noten);
-  return neu ? { beat: neu, noten } : 'Hier lägen Noten zu nah beieinander';
+  return neu ? { beat: gabeln.reduce(mitGabel, neu), noten } : 'Hier lägen Noten zu nah beieinander';
 }
 
 /** Nach diesem Takt lässt sich etwas einfügen, ohne ein Wiederholungszeichen für zwei Takte zu trennen. */
@@ -146,7 +203,8 @@ export function fuegeTaktEin(beat: Beat, nach: number, anzahl = 1): Beat {
   const rueck = <T extends { takt: number }>(x: T): T => (x.takt > letzter ? { ...x, takt: x.takt + anzahl } : x);
   const taktarten = beat.taktarten.toSpliced(letzter, 0, ...Array<Taktart>(anzahl).fill(beat.taktarten[letzter - 1]));
   // Ohne geänderten Takt gleicht setzeTaktart nur die Wiederholungen an ihr neues Original an.
-  return setzeTaktart({ ...beat, takte: beat.takte + anzahl, taktarten, noten: beat.noten.map(rueck), wiederholungen: beat.wiederholungen.map(rueck), angaben: beat.angaben.map(rueck) }, [], [4, 4]);
+  return setzeTaktart({ ...beat, takte: beat.takte + anzahl, taktarten, noten: beat.noten.map(rueck), wiederholungen: beat.wiederholungen.map(rueck), angaben: beat.angaben.map(rueck),
+    gabeln: beat.gabeln.map((g) => ({ ...g, von: rueck(g.von), bis: rueck(g.bis) })) }, [], [4, 4]);
 }
 
 /**
@@ -166,6 +224,12 @@ export function loescheTakt(beat: Beat, takt: number): Beat {
     noten: rest(beat.noten),
     wiederholungen: rest(beat.wiederholungen).filter(passtWiederholung),
     angaben: rest(beat.angaben),
+    // Endet eine Gabel im entfernten Takt, reicht sie nur noch bis davor oder beginnt erst danach.
+    gabeln: beat.gabeln.map((g) => ({
+      ...g,
+      von: g.von.takt < erster ? g.von : g.von.takt < erster + anzahl ? { takt: erster, start: 0 } : { ...g.von, takt: g.von.takt - anzahl },
+      bis: g.bis.takt < erster ? g.bis : g.bis.takt < erster + anzahl ? { takt: erster, start: -1 } : { ...g.bis, takt: g.bis.takt - anzahl },
+    })),
   }, [], [4, 4]);
 }
 

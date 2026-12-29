@@ -1,7 +1,7 @@
 import { taktnummern } from './ablauf.ts';
 import { instrumentVon, ordne, selbe } from './bearbeiten.ts';
 import { GLYPHEN, type Glyph } from './glyphen.ts';
-import { angabeBei, SPRUENGE, TAKTE_PRO_ZEILE, wiederholungBei, type Beat, type Instrument, type Kopf, type Note, type Wiederholung, type Ziel } from './modell.ts';
+import { angabeBei, SPRUENGE, TAKTE_PRO_ZEILE, vergleicheOrt, wiederholungBei, type Beat, type Gabel, type Instrument, type Kopf, type Note, type Wiederholung, type Ziel } from './modell.ts';
 import { balkengruppen, schreibe, type Ereignis, type Fenster } from './schreibregeln.ts';
 import { GANZE, gleicheTaktart, schreibweise, taktLaenge, zaehlsilbe, zaehlung, zaehlzeit, type Taktart } from './zeit.ts';
 
@@ -33,7 +33,7 @@ const BALKENABSTAND = 0.75;
 const LAUT = 'M-5 11L0 0L5 11';
 const KLAMMER = { links: 'M1 -6.5Q-3.4 0 1 6.5', rechts: 'M-1 -6.5Q3.4 0 -1 6.5' };
 
-export type Element = { note?: Note; wiederholung?: Wiederholung; teil: 'system' | 'note' | 'pause' | 'balken' | 'triole' | 'wiederholung' | 'angabe' | 'zahl' } & (
+export type Element = { note?: Note; wiederholung?: Wiederholung; gabel?: Gabel; teil: 'gabel' | 'system' | 'note' | 'pause' | 'balken' | 'triole' | 'wiederholung' | 'angabe' | 'zahl' } & (
   /** skala verkleinert das Zeichen, für Vorschlagsnoten. */
   | { art: 'glyph'; glyph: Glyph; x: number; y: number; skala?: number }
   | { art: 'linie'; x1: number; y1: number; x2: number; y2: number; dicke: number }
@@ -361,6 +361,35 @@ export function zielzeichen(ziel: Ziel, x: number, y: number): Element[] {
   ];
 }
 
+/** Ganz offen ist eine Gabel so hoch. */
+export const GABELHOEHE = 1.5;
+/** Die zwei Linien, y ist die Mitte. `a` und `b` sagen, wie weit sie links und rechts offen ist (0 bis 1). */
+export function gabellinien(x1: number, x2: number, y: number, a: number, b: number, gabel?: Gabel): Element[] {
+  return [-1, 1].map((seite) => ({ art: 'linie', teil: 'gabel', ...(gabel ? { gabel } : {}), x1, x2, y1: y + (seite * a * GABELHOEHE) / 2, y2: y + (seite * b * GABELHOEHE) / 2, dicke: 0.15 }));
+}
+
+/** Das Stück jeder Gabel, das in diese Zeile fällt. Nach einem Zeilenumbruch geht sie so weit offen weiter, wie sie aufgehört hat. */
+function gabelstuecke(beat: Beat, geo: Geometrie, zeile: Zeile, anfaenge: number[]) {
+  const beruehrt = (g: Gabel, seite: 'von' | 'bis') => beat.gabeln.some((h) => h !== g && !vergleicheOrt(h[seite === 'von' ? 'bis' : 'von'], g[seite]));
+  return beat.gabeln.flatMap((g) => {
+    const stuecke = anfaenge.flatMap((erster, i) => {
+      const letzter = (anfaenge[i + 1] ?? beat.takte + 1) - 1;
+      if (g.bis.takt < erster || g.von.takt > letzter) return [];
+      // Vom linken Rand des ersten Kopfs bis zum rechten des letzten. Treffen sich zwei Gabeln, teilen sie sich den Kopf.
+      const x1 = g.von.takt < erster ? geo.takte[erster - 1].links + 0.7 : zeitX(geo, g.von.takt, g.von.start) + (beruehrt(g, 'von') ? MASS.kopfbreite / 2 + 0.3 : 0);
+      const x2 = g.bis.takt > letzter ? geo.takte[letzter - 1].rechts - 0.4 : zeitX(geo, g.bis.takt, g.bis.start) + (beruehrt(g, 'bis') ? MASS.kopfbreite / 2 - 0.3 : MASS.kopfbreite);
+      return [{ erster, x1, x2 }];
+    });
+    const ganz = stuecke.reduce((s, t) => s + t.x2 - t.x1, 0);
+    const k = stuecke.findIndex((t) => t.erster === zeile.ersterTakt);
+    if (k < 0) return [];
+    const { x1, x2 } = stuecke[k];
+    const vorher = stuecke.slice(0, k).reduce((s, t) => s + t.x2 - t.x1, 0);
+    const offen = (weg: number) => (g.art === 'lauter' ? weg / ganz : 1 - weg / ganz);
+    return [{ gabel: g, text: k ? '' : g.text ?? '', x1, x2, a: offen(vorher), b: offen(vorher + x2 - x1) }];
+  });
+}
+
 /** `notiz` ist auf dem Blatt rund 9 Punkt gross. */
 const SCHRIFT = { notiz: 2.83, text: 2.2, zahl: 1.8, klammer: 1.9 };
 /** Im Editor sind die Noten grösser, die Schrift darüber soll es nicht sein. */
@@ -370,9 +399,9 @@ const textbreite = (text: string, groesse: number) => [...text].length * groesse
 
 /**
  * Alles über den Noten. Jedes Stück sitzt so tief, wie es der Platz darunter erlaubt: zuerst die Zählzahlen, dann
- * Texte und Zeichen, zuoberst die Klammern. Was sich in die Quere käme, rückt nach oben.
+ * lauter und leiser, Texte und Zeichen, zuoberst die Klammern. Was sich in die Quere käme, rückt nach oben.
  */
-function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, fest: boolean, schritt: number | undefined, grenze: number, taktzahlen: boolean): Element[] {
+function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, fest: boolean, schritt: number | undefined, grenze: number, taktzahlen: boolean, anfaenge: number[]): Element[] {
   const schrift = fest ? SCHRIFT_FEST : SCHRIFT;
   const raus: Element[] = [];
   const belegt = zeile.elemente.filter((e) => e.teil !== 'system').map(kasten);
@@ -396,6 +425,28 @@ function ueberDenNoten(beat: Beat, geo: Geometrie, zeile: Zeile, oben: number, f
   lege(...zahlen.map(({ x, text, ort, blass }): Element =>
     ({ art: 'text', teil: 'zahl', x, y: hoehe, text, groesse: schrift.zahl, fett: !blass || /\d/.test(text), anker: 'mitte', ort, ...(blass ? { blass } : {}) })));
   if (fest) belegt.push({ x1: -Infinity, x2: Infinity, y1: hoehe - schrift.zahl * 0.72, y2: hoehe });
+
+  // Alle Gabeln einer Zeile stehen auf derselben Höhe.
+  const gabeln = gabelstuecke(beat, geo, zeile, anfaenge);
+  const gabelhoehe = Math.min(...gabeln.map(({ x1, x2 }) => frei(x1, x2))) - GABELHOEHE / 2;
+  for (const { gabel, x1, x2, a, b } of gabeln) {
+    lege(...gabellinien(x1, x2, gabelhoehe, a, b, gabel));
+    // Grosse Texte rücken nicht in die Spitze hinein.
+    belegt.push({ x1, x2, y1: gabelhoehe - GABELHOEHE / 2 - 0.25, y2: gabelhoehe + GABELHOEHE / 2 });
+  }
+  // Die kleine Notiz sitzt am Anfang auf der Gabel, bei < also tief über der Spitze.
+  for (const { gabel, text, x1, x2, a, b } of gabeln) {
+    if (!text) continue;
+    const groesse = Math.min(schrift.klammer, grenze / ([...text].length * 0.6));
+    const breite = textbreite(text, groesse);
+    const x = Math.max(0, Math.min(x1, grenze - breite));
+    const offen = Math.max(a, a + (b - a) * Math.min(1, (x + breite - x1) / (x2 - x1)));
+    const anderswo = belegt.filter((k) => k.x1 < x + breite + 0.3 && k.x2 > x - 0.3 && !(k.x1 === x1 && k.x2 === x2)).map((k) => k.y1);
+    const y = Math.min(gabelhoehe - (offen * GABELHOEHE) / 2, ...anderswo) - 0.5;
+    lege({ art: 'text', teil: 'gabel', gabel, x, y, text, groesse, fett: false, anker: 'links' });
+    // Luft für Unterlängen in der Zeile darüber.
+    belegt.push({ x1: x, x2: x + breite, y1: y - groesse * 0.72 - 0.3, y2: y });
+  }
 
   // Notizen, Segno und Coda einer Zeile stehen auf derselben Höhe. Nur was sich gegenseitig überdeckt, rückt höher.
   const notizen = takte.flatMap((takt) => {
@@ -559,7 +610,7 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
   // Nur Zeilen, über denen wirklich etwas steht, werden höher.
   const grenze = Math.max(...fertig.map((z) => z.breite)) - 0.3;
   return fertig.map((z) => {
-    const drueber = nur ? [] : ueberDenNoten(beat, geo, z, oben, fest, schritt, grenze, taktzahlen);
+    const drueber = nur ? [] : ueberDenNoten(beat, geo, z, oben, fest, schritt, grenze, taktzahlen, anfaenge);
     return { ...z, elemente: [...z.elemente, ...drueber], oben: Math.min(oben, ...drueber.map((e) => kasten(e).y1 - 0.4)), unten };
   });
 }
@@ -569,7 +620,7 @@ function festeGrenzen(beat: Beat): [number, number] {
   return [linieY(Math.max(4, ...linien)) - 6.5, linieY(Math.min(-4, ...linien)) + 2.4];
 }
 
-function kasten(e: Element): { x1: number; x2: number; y1: number; y2: number } {
+export function kasten(e: Element): { x1: number; x2: number; y1: number; y2: number } {
   switch (e.art) {
     case 'linie': return { x1: Math.min(e.x1, e.x2), x2: Math.max(e.x1, e.x2), y1: Math.min(e.y1, e.y2), y2: Math.max(e.y1, e.y2) };
     case 'flaeche': return { x1: e.x, x2: e.x + e.b, y1: e.y, y2: e.y + e.h };

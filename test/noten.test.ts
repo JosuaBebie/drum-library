@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheNoten, loescheTakt, mitZahl, schalteZahlen, setzeAngabe, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
+import { fehlendeZeichen, fuegeEin, fuegeTaktEin, kopiere, loescheGabel, loescheNoten, loescheTakt, mitZahl, schalteGabel, schalteZahlen, setzeAngabe, setzeGabeltext, setzeNote, setzeTaktart, setzeTakte, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote } from '../src/lib/bearbeiten.ts';
 import { ersetzeInstrument, keyaenderungen, uebernehmeKey, verwaist, weichtAb } from '../src/lib/keyabgleich.ts';
-import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Key, type Note } from '../src/lib/modell.ts';
-import { geometrie, halsX, MASS, notenbild, zeilen, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
+import { leseBeat, leseKey, neuerBeat, schreibeBeat, type Beat, type Taktangabe, type Key, type Note } from '../src/lib/modell.ts';
+import { geometrie, halsX, kasten, MASS, notenbild, zeilen, zeitX, ZEILENBREITE, type Element } from '../src/lib/notenbild.ts';
 import { einrasten, ziel, type Raster } from '../src/lib/raster.ts';
 import { schreibe } from '../src/lib/schreibregeln.ts';
 import { taktbereiche, taktnummern } from '../src/lib/ablauf.ts';
@@ -939,5 +939,148 @@ describe('alle Notenkombinationen', () => {
         expect(deckt(drin) && deckt(draussen), name).toBe(false);
       }
     }
+  });
+});
+
+describe('Lauter und leiser', () => {
+  const achtel = (takte: number) => Array.from({ length: takte * 8 }, (_, i) => N('snare', `${i % 8}/8`, '1/8', 1 + Math.floor(i / 8)));
+  const b = beat(achtel(6), { takte: 6 });
+  const bei = (x: Beat, takt: number, start: number) => x.noten.find((n) => n.takt === takt && n.start === start)!;
+  const mit = (x: Beat, art: 'lauter' | 'leiser', t1: number, s1: number, t2: number, s2: number) => schalteGabel(x, [bei(x, t2, s2), bei(x, t1, s1)], art)!;
+  const kurz = (x: Beat) => x.gabeln.map((g) => `${g.art} ${g.von.takt}:${g.von.start}-${g.bis.takt}:${g.bis.start}`);
+  const linien = (x: Beat) => notenbild(x).map((z) => z.elemente.filter((e): e is Element & { art: 'linie' } => e.teil === 'gabel' && e.art === 'linie'));
+
+  it('ein- und ausschalten, wechseln, Überschneidungen ersetzen', () => {
+    const eins = mit(b, 'lauter', 1, 0, 1, 96);
+    expect(kurz(eins)).toEqual(['lauter 1:0-1:96']);
+    expect(kurz(mit(eins, 'lauter', 1, 0, 1, 96))).toEqual([]);
+    expect(kurz(mit(eins, 'leiser', 1, 0, 1, 96))).toEqual(['leiser 1:0-1:96']);
+    expect(kurz(mit(eins, 'leiser', 1, 96, 1, 168))).toEqual(['lauter 1:0-1:96', 'leiser 1:96-1:168']);
+    expect(kurz(mit(eins, 'leiser', 1, 72, 1, 168))).toEqual(['leiser 1:72-1:168']);
+    expect(schalteGabel(b, [bei(b, 1, 0)], 'lauter')).toBeNull();
+    expect(kurz(loescheGabel(eins, eins.gabeln[0]))).toEqual([]);
+  });
+  it('überlebt Schreiben und Lesen, Falsches wird gemeldet', () => {
+    const g = mit(b, 'leiser', 1, 24, 2, 72);
+    expect(leseBeat(JSON.parse(schreibeBeat(g)))).toEqual(g);
+    expect(schreibeBeat(b)).not.toContain('gabeln');
+    const roh = JSON.parse(schreibeBeat(g));
+    expect(() => leseBeat({ ...roh, gabeln: [{ ...roh.gabeln[0], bis: { takt: 1, start: '0' } }] })).toThrow(/Gabel 1/);
+  });
+  it('folgt den Noten beim Löschen und bei Takten', () => {
+    const g = mit(b, 'lauter', 2, 0, 3, 168);
+    expect(kurz(loescheNoten(g, [bei(g, 2, 0), bei(g, 3, 168)]))).toEqual(['lauter 2:24-3:144']);
+    expect(kurz(loescheNoten(g, g.noten.filter((n) => n.takt === 3 || n.start)))).toEqual([]);
+    expect(kurz(fuegeTaktEin(g, 1))).toEqual(['lauter 3:0-4:168']);
+    expect(kurz(fuegeTaktEin(g, 2))).toEqual(['lauter 2:0-4:168']);
+    expect(kurz(loescheTakt(g, 1))).toEqual(['lauter 1:0-2:168']);
+    expect(kurz(loescheTakt(g, 2))).toEqual(['lauter 2:0-2:168']);
+    expect(kurz(loescheTakt(g, 3))).toEqual(['lauter 2:0-2:168']);
+    expect(kurz(loescheTakt(mit(b, 'lauter', 2, 0, 2, 168), 2))).toEqual([]);
+    expect(kurz(setzeTakte(g, 2))).toEqual(['lauter 2:0-2:168']);
+    expect(kurz(setzeTaktart(g, [3], [2, 4]))).toEqual(['lauter 2:0-3:72']);
+    expect(kurz(wechsleNote(g, bei(g, 2, 0)))).toHaveLength(1);
+  });
+  it('kommt beim Kopieren mit', () => {
+    const g = mit(b, 'lauter', 1, 48, 2, 24);
+    const teil = g.noten.filter((n) => (n.takt === 1 && n.start >= 48) || (n.takt === 2 && n.start <= 24));
+    const neu = fuegeEin(g, kopiere(g, teil), 4, 0);
+    expect(typeof neu === 'string' ? neu : kurz(neu.beat)).toEqual(['lauter 1:48-2:24', 'lauter 4:0-4:168']);
+    expect(kopiere(g, teil.slice(1)).some((k) => k.gabel)).toBe(false);
+  });
+  it('beginnt spitz am ersten Kopf und endet offen am letzten', () => {
+    const [l] = linien(mit(b, 'lauter', 1, 24, 1, 120));
+    const geo = geometrie(b);
+    expect(l).toHaveLength(2);
+    expect(l[0].x1).toBeCloseTo(zeitX(geo, 1, 24), 9);
+    expect(l[0].x2).toBeCloseTo(zeitX(geo, 1, 120) + MASS.kopfbreite, 9);
+    expect(l[0].y1).toBeCloseTo(l[1].y1, 9);
+    expect(l[1].y2 - l[0].y2).toBeCloseTo(1.5, 9);
+    const [m] = linien(mit(b, 'leiser', 1, 24, 1, 120));
+    expect(m[1].y1 - m[0].y1).toBeCloseTo(1.5, 9);
+    expect(m[0].y2).toBeCloseTo(m[1].y2, 9);
+  });
+  it('geht nach dem Zeilenumbruch gleich weit offen weiter', () => {
+    const [eins, zwei] = linien(mit(b, 'lauter', 4, 0, 5, 168));
+    const offen = (l: typeof eins, seite: 'y1' | 'y2') => l[1][seite] - l[0][seite];
+    expect(offen(eins, 'y1')).toBeCloseTo(0, 9);
+    expect(offen(eins, 'y2')).toBeGreaterThan(0.3);
+    expect(offen(zwei, 'y1')).toBeCloseTo(offen(eins, 'y2'), 9);
+    expect(offen(zwei, 'y2')).toBeCloseTo(1.5, 9);
+  });
+  it('zwei am selben Schlag berühren sich nicht', () => {
+    const [l] = linien(mit(mit(b, 'lauter', 1, 0, 1, 96), 'leiser', 1, 96, 1, 168));
+    expect(l).toHaveLength(4);
+    expect(l[2].x1 - l[0].x2).toBeGreaterThan(0.4);
+    expect(l[2].y1).toBeCloseTo(l[0].y2, 9);
+  });
+  it('steht frei über Akzenten, Triolen und unter der Notiz', () => {
+    let x = beat([...['0', '1/12', '1/6'].map((s) => N('snare', s)), { ...N('snare', '1/4'), akzent: 'laut' }, { ...N('snare', '1/2'), zahl: true }], { angaben: [{ takt: 1, text: 'Chorus' }] });
+    x = schalteGabel(x, x.noten, 'lauter')!;
+    const el = elemente(x);
+    const g = el.filter((e): e is Element & { art: 'linie' } => e.teil === 'gabel' && e.art === 'linie');
+    const unten = Math.max(...g.flatMap((e) => [e.y1, e.y2])), oben = Math.min(...g.flatMap((e) => [e.y1, e.y2]));
+    const hoechste = (passt: (e: Element) => boolean) => Math.min(...el.filter(passt).map((e) => ('y' in e ? e.y : Math.min(e.y1, e.y2))));
+    expect(unten).toBeLessThan(hoechste((e) => e.teil === 'triole' || e.teil === 'note' || e.teil === 'balken') - 1);
+    expect(unten).toBeLessThan(hoechste((e) => e.teil === 'zahl') - 1);
+    expect(oben).toBeGreaterThan(hoechste((e) => e.teil === 'angabe'));
+  });
+  it('trägt eine kleine Notiz, die beim Ändern, Kopieren und Speichern bleibt', () => {
+    const g = mit(b, 'lauter', 1, 0, 1, 96);
+    const h = setzeGabeltext(g, g.gabeln[0], 'HiHat');
+    const texte = (x: Beat) => x.gabeln.map((y) => y.text);
+    expect(leseBeat(JSON.parse(schreibeBeat(h)))).toEqual(h);
+    expect(texte(mit(h, 'leiser', 1, 0, 1, 96))).toEqual(['HiHat']);
+    expect(texte(mit(h, 'lauter', 1, 0, 1, 168))).toEqual(['HiHat']);
+    expect(texte(loescheNoten(h, [bei(h, 1, 0)]))).toEqual(['HiHat']);
+    const neu = fuegeEin(h, kopiere(h, h.noten.filter((n) => n.takt === 1)), 3, 0);
+    expect(typeof neu === 'string' ? neu : texte(neu.beat)).toEqual(['HiHat', 'HiHat']);
+    expect(setzeGabeltext(h, h.gabeln[0], '')).toEqual(g);
+    // Über zwei Zeilen steht sie nur am Anfang.
+    const lang = mit(b, 'lauter', 4, 0, 5, 168);
+    expect(elemente(setzeGabeltext(lang, lang.gabeln[0], 'HiHat')).filter((e) => e.art === 'text' && e.teil === 'gabel')).toHaveLength(1);
+  });
+  it('kommt nichts anderem in die Quere, egal was sonst noch oben steht', () => {
+    const angaben: Partial<Taktangabe>[] = [{ text: 'Chorus' }, { ziel: 'segno' }, { klammer: [1] }, { ende: 4 }, { sprung: 'ds-coda' }, { sprung: 'zu-coda' }];
+    const spannen = [[1, 0, 1, 48], [1, 96, 2, 16], [1, 0, 2, 168], [2, 120, 2, 168], [1, 144, 2, 48]];
+    let geprueft = 0;
+    for (let i = 0; i < 2 ** angaben.length; i++) for (const art of ['lauter', 'leiser'] as const) for (const [t1, s1, t2, s2] of spannen) {
+      const angabe = Object.assign({}, ...angaben.filter((_, k) => i & (1 << k)));
+      const noten = [1, 2].flatMap((t) => [0, 16, 32, 48, 72, 96, 108, 120, 132, 144, 168].map((start): Note => ({
+        instrument: start % 48 ? 'hihat' : 'snare', takt: t, start, ...(start % 96 === 48 ? { akzent: 'laut' } : {}), ...(start >= 96 && t === 2 ? { zahl: true } : {}), ...(start === 72 ? { flam: true } : {}),
+      })));
+      const roh = beat(noten, { takte: 2, angaben: [1, 2].map((takt) => ({ takt, ...angabe })) });
+      const g = mit(roh, art, t1, s1, t2, s2);
+      const x = setzeGabeltext(g, g.gabeln[0], 'HiHat auf');
+      for (const optionen of [{ taktzahlen: true }, { proZeile: 1 }, { fest: true, proZeile: 3, schritt: 12 }]) for (const z of notenbild(x, optionen)) {
+        const eigene = z.elemente.filter((e) => e.teil === 'gabel');
+        const andere = z.elemente.filter((e) => e.teil !== 'gabel' && e.teil !== 'system');
+        const name = `${JSON.stringify(angabe)} ${art} ${t1}:${s1}-${t2}:${s2} ${JSON.stringify(optionen)}`;
+        for (const e of eigene) {
+          const k = kasten(e);
+          expect(k.y1, `${name}: ragt oben hinaus`).toBeGreaterThan(z.oben);
+          expect(k.x2, `${name}: ragt rechts hinaus`).toBeLessThanOrEqual(Math.max(...notenbild(x, optionen).map((y) => y.breite)) + 0.01);
+          for (const a of andere) {
+            const l = kasten(a);
+            const stoesst = k.x1 < l.x2 && k.x2 > l.x1 && k.y1 < l.y2 && k.y2 > l.y1;
+            if (stoesst) expect.fail(`${name}: ${e.art} auf ${a.teil} ${'text' in a ? a.text : a.art}`);
+            geprueft++;
+          }
+        }
+        // Die Notiz liegt nicht auf ihrer eigenen Gabel.
+        const text = eigene.find((e) => e.art === 'text');
+        const oben = eigene.find((e): e is Element & { art: 'linie' } => e.art === 'linie');
+        if (text && oben) {
+          const k = kasten(text);
+          const y = (px: number) => oben.y1 + ((oben.y2 - oben.y1) * Math.max(0, Math.min(1, (px - oben.x1) / (oben.x2 - oben.x1))));
+          expect(k.y2, `${name}: Notiz auf der Gabel`).toBeLessThan(Math.min(y(k.x1), y(k.x2)));
+        }
+      }
+    }
+    expect(geprueft).toBeGreaterThan(10000);
+  });
+  it('die Tasten sind < und >', () => {
+    const druck = (key: string, shiftKey = false) => aktionVon({ key, shiftKey, metaKey: false, ctrlKey: false, altKey: false }, STANDARDTASTEN);
+    expect([druck('<'), druck('>', true)]).toEqual(['lauter', 'leiser']);
   });
 });

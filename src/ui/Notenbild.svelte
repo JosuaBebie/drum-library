@@ -9,11 +9,11 @@
   import { taktnummern } from '../lib/ablauf.ts';
   import { selbe } from '../lib/bearbeiten.ts';
   import { GLYPHEN } from '../lib/glyphen.ts';
-  import { angabeBei, TAKTE_PRO_ZEILE, type Beat, type Note, type Wiederholung } from '../lib/modell.ts';
-  import { geometrie, MASS, notenbild, zeilenbreite, type Element, type Zeile } from '../lib/notenbild.ts';
+  import { angabeBei, TAKTE_PRO_ZEILE, type Beat, type Gabel, type Note, type Wiederholung } from '../lib/modell.ts';
+  import { geometrie, kasten, MASS, notenbild, zeilenbreite, type Element, type Zeile } from '../lib/notenbild.ts';
   import Zeichnung from './Zeichnung.svelte';
 
-  let { beat: vorhanden, fest = false, proZeile: gewuenscht, geist = null, einfuegung = null, taktzahlen = false, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, onauswahl, ontakt, leiste }: {
+  let { beat: vorhanden, fest = false, proZeile: gewuenscht, geist = null, einfuegung = null, taktzahlen = false, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, ongabel, ongabelweg, onauswahl, ontakt, leiste }: {
     beat: Beat;
     fest?: boolean;
     proZeile?: number;
@@ -35,6 +35,9 @@
     onsetzen?: () => void;
     onloeschen?: () => void;
     onrechtsklick?: () => void;
+    /** Klick und Rechtsklick auf eine Gabel (lauter oder leiser werden). */
+    ongabel?: (gabel: Gabel) => void;
+    ongabelweg?: (gabel: Gabel) => void;
     onauswahl?: (auswahl: Auswahl) => void;
     ontakt?: (takt: number) => void;
     /** Steht über der Zeile mit dem gewählten Takt. */
@@ -76,6 +79,15 @@
     if (!takt || takt > vorhanden.takte) return null;
     return { takt, ticks: (x - geo.takte[takt - 1].null - MASS.kopfbreite / 2) / geo.takte[takt - 1].proTick, linie: -y * 2 };
   }
+
+  const gabelBei = (e: MouseEvent, z: Zeile) => {
+    const { x, y } = punktIn(e.currentTarget as SVGSVGElement, e.clientX, e.clientY);
+    return z.elemente.find((el) => {
+      if (!el.gabel) return false;
+      const k = kasten(el);
+      return x >= k.x1 - 0.3 && x <= k.x2 + 0.3 && y >= k.y1 - 0.5 && y <= k.y2 + 0.5;
+    })?.gabel;
+  };
 
   // Ziehen mit der linken Maustaste spannt einen Rahmen auf, auch über mehrere Zeilen.
   let blatt: HTMLDivElement;
@@ -127,12 +139,15 @@
   function klick(e: MouseEvent, z: Zeile) {
     if (gezogen) { gezogen = false; return; }
     const ort = ortVon(e, z);
-    onort?.(ort);
+    const gabel = ongabel && !e.altKey ? gabelBei(e, z) : undefined;
+    onort?.(gabel ? null : ort);
     if (ort) void waehle(ort.takt, e.currentTarget as globalThis.Element);
-    if (e.altKey) onloeschen?.(); else onsetzen?.();
+    if (gabel) ongabel!(gabel);
+    else if (e.altKey) onloeschen?.(); else onsetzen?.();
   }
 
   const klasse = (el: Element) => {
+    if (el.gabel) return ongabel ? 'gabel' : undefined;
     if (el.art === 'text' && el.ort) {
       const { takt: t, start } = el.ort;
       return (einfuegung ?? geist)?.noten.some((n) => n.takt === t && n.start === start) ? 'hier' : el.blass ? 'blass' : undefined;
@@ -170,10 +185,10 @@
         class={{ zeile: true, bedienbar: !!onort }}
         data-takt={z.ersterTakt}
         onpointerdown={onauswahl && druecke}
-        onpointermove={onort && ((e) => { if (!rahmen) onort(ortVon(e, z)); })}
+        onpointermove={onort && ((e) => { if (!rahmen) onort(gabelBei(e, z) ? null : ortVon(e, z)); })}
         onpointerleave={onort && (() => onort(null))}
         onclick={onsetzen && ((e) => klick(e, z))}
-        oncontextmenu={onrechtsklick && ((e) => { e.preventDefault(); onort?.(ortVon(e, z)); onrechtsklick(); })}
+        oncontextmenu={onrechtsklick && ((e) => { e.preventDefault(); const gabel = gabelBei(e, z); if (gabel) return ongabelweg?.(gabel); onort?.(ortVon(e, z)); onrechtsklick(); })}
       >
         {#if ontakt}
           {#each takte(z) as t (t)}

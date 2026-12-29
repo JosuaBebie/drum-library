@@ -26,6 +26,7 @@
 <style>
   line, .ring { stroke: currentColor; }
   .ring { fill: none; stroke-width: 1.4; }
+  .gabel { cursor: pointer; }
   text { fill: currentColor; stroke: none; pointer-events: none; }
   .treffer { color: var(--position); }
   .markiert { color: var(--rot); }

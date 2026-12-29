@@ -65,6 +65,17 @@ export interface Taktangabe {
 export interface Song { interpret: string; tempo: number; drummer: string; transcriber: string }
 /** Wiederholungszeichen: Die `takte` Takte ab `takt` spielen dasselbe wie die `takte` Takte davor. */
 export interface Wiederholung { takt: number; takte: 1 | 2 }
+export const GABELN = ['lauter', 'leiser'] as const;
+export interface Ort { takt: number; start: number }
+/** Crescendo (<) oder Decrescendo (>), vom ersten bis zum letzten Schlag, beide eingeschlossen. */
+export interface Gabel {
+  art: (typeof GABELN)[number];
+  von: Ort;
+  bis: Ort;
+  /** Kleine Notiz am Anfang, zum Beispiel «HiHat». */
+  text?: string;
+}
+export const vergleicheOrt = (a: Ort, b: Ort) => a.takt - b.takt || a.start - b.start;
 export interface Beat {
   format: 1;
   titel: string;
@@ -73,6 +84,7 @@ export interface Beat {
   takte: number;
   wiederholungen: Wiederholung[];
   angaben: Taktangabe[];
+  gabeln: Gabel[];
   song?: Song;
   key: Key;
   noten: Note[];
@@ -155,6 +167,22 @@ function leseAngaben(daten: unknown, takte: number): Taktangabe[] {
   });
 }
 
+function leseGabeln(daten: unknown, taktarten: Taktart[]): Gabel[] {
+  const ort = (w: unknown, wo: string): Ort => {
+    const r = objekt(w, wo);
+    const o = { takt: ganzzahl(r.takt, `${wo}, takt`, 1, taktarten.length), start: ausBruch(text(r.start, `${wo}, start`)) };
+    if (o.start >= taktLaenge(taktarten[o.takt - 1])) throw new Error(`${wo}: start liegt ausserhalb des Takts`);
+    return o;
+  };
+  return liste(daten, 'gabeln').map((w, i) => {
+    const hier = `Gabel ${i + 1}`;
+    const r = objekt(w, hier);
+    const g: Gabel = { art: eines(r.art, `${hier}, art`, GABELN), von: ort(r.von, `${hier}, von`), bis: ort(r.bis, `${hier}, bis`), ...(r.text ? { text: text(r.text, `${hier}, text`) } : {}) };
+    if (vergleicheOrt(g.von, g.bis) >= 0) throw new Error(`${hier}: endet vor ihrem Anfang`);
+    return g;
+  }).sort((a, b) => vergleicheOrt(a.von, b.von));
+}
+
 function leseSong(daten: unknown): Song {
   const r = objekt(daten, 'song');
   const interpret = text(r.interpret, 'song, interpret');
@@ -207,8 +235,9 @@ export function leseBeat(daten: unknown): Beat {
     return { ...note, ...(lang ? { lang } : {}), ...(akzent ? { akzent } : {}), ...(r.flam === true ? { flam: true } : {}), ...(r.zahl === true ? { zahl: true } : {}) };
   });
   const angaben = leseAngaben(roh.angaben ?? [], takte);
+  const gabeln = leseGabeln(roh.gabeln ?? [], taktarten);
   const song = roh.song === undefined ? {} : { song: leseSong(roh.song) };
-  return { format: 1, titel: text(roh.titel, 'titel'), ...song, taktarten, takte, wiederholungen, angaben, key, noten, notiz: roh.notiz === undefined ? '' : text(roh.notiz, 'notiz') };
+  return { format: 1, titel: text(roh.titel, 'titel'), ...song, taktarten, takte, wiederholungen, angaben, gabeln, key, noten, notiz: roh.notiz === undefined ? '' : text(roh.notiz, 'notiz') };
 }
 
 const zeilen = (werte: unknown[], einzug: string) =>
@@ -224,17 +253,19 @@ export function schreibeBeat(b: Beat): string {
     .sort((x, y) => x.takt - y.takt || x.start - y.start)
     .map((n) => ({ instrument: n.instrument, takt: n.takt, start: alsBruch(n.start), ...(n.lang ? { dauer: alsBruch(n.lang) } : {}), ...(n.akzent ? { akzent: n.akzent } : {}), ...(n.flam ? { flam: true } : {}), ...(n.zahl ? { zahl: true } : {}) }));
   const angaben = [...b.angaben].sort((x, y) => x.takt - y.takt);
+  const ort = ({ takt, start }: Ort) => ({ takt, start: alsBruch(start) });
+  const gabeln = b.gabeln.map((g) => ({ art: g.art, von: ort(g.von), bis: ort(g.bis), ...(g.text?.trim() ? { text: g.text.trim() } : {}) }));
   const gleich = b.taktarten.every((t) => gleicheTaktart(t, b.taktarten[0]));
   return `{
   "format": 1,
   "titel": ${JSON.stringify(b.titel)},
 ${b.song ? `  "song": ${JSON.stringify(b.song)},\n` : ''}  ${gleich ? `"taktart": [${b.taktarten[0].join(', ')}]` : `"taktarten": ${JSON.stringify(b.taktarten)}`},
   "takte": ${b.takte},
-${b.wiederholungen.length ? `  "wiederholungen": ${JSON.stringify(b.wiederholungen)},\n` : ''}${angaben.length ? `  "angaben": ${zeilen(angaben, '  ')},\n` : ''}  "notiz": ${JSON.stringify(b.notiz)},
+${b.wiederholungen.length ? `  "wiederholungen": ${JSON.stringify(b.wiederholungen)},\n` : ''}${angaben.length ? `  "angaben": ${zeilen(angaben, '  ')},\n` : ''}${gabeln.length ? `  "gabeln": ${zeilen(gabeln, '  ')},\n` : ''}  "notiz": ${JSON.stringify(b.notiz)},
   "noten": ${zeilen(noten, '  ')},
   "key": ${schreibeKey(b.key, '  ')}
 }
 `;
 }
 
-export const neuerBeat = (titel: string, key: Key): Beat => ({ format: 1, titel, taktarten: [[4, 4], [4, 4]], takte: 2, wiederholungen: [], angaben: [], key, noten: [], notiz: '' });
+export const neuerBeat = (titel: string, key: Key): Beat => ({ format: 1, titel, taktarten: [[4, 4], [4, 4]], takte: 2, wiederholungen: [], angaben: [], gabeln: [], key, noten: [], notiz: '' });

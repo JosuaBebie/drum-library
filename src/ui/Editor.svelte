@@ -6,11 +6,11 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { taktnummern } from '../lib/ablauf.ts';
-  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, instrumentVon, kopiere, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, naechstesInstrument, schalteZahlen, selbe, setzeAngabe, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
+  import { fehlendeZeichen, fuegeEin, fuegeTaktEin, gabelUeber, instrumentVon, kopiere, loescheGabel, loescheNoten, loescheTakt, loescheWiederholungen, mitZahl, naechsterAkzent, notenUnter, naechstesInstrument, schalteGabel, schalteZahlen, selbe, setzeAngabe, setzeGabeltext, setzeNote, setzeTaktart, setzeWiederholung, wechsleAkzent, wechsleFlam, wechsleNote, type Kopie } from '../lib/bearbeiten.ts';
   import type { Glyph } from '../lib/glyphen.ts';
   import { ersetzeInstrument, uebernehmeKey, verwaist, weichtAb } from '../lib/keyabgleich.ts';
-  import { angabeBei, schreibeBeat, SPRUENGE, TEMPO, wiederholungBei, ZIELE, type Beat, type Key, type Sprung, type Taktangabe } from '../lib/modell.ts';
-  import { wiederholungsstrich, zielzeichen, type Element } from '../lib/notenbild.ts';
+  import { angabeBei, GABELN, schreibeBeat, SPRUENGE, TEMPO, wiederholungBei, ZIELE, type Beat, type Gabel, type Key, type Sprung, type Taktangabe } from '../lib/modell.ts';
+  import { gabellinien, wiederholungsstrich, zielzeichen, type Element } from '../lib/notenbild.ts';
   import { anzeigename, elternpfad } from '../lib/pfade.ts';
   import { einrasten, rasterSchritt, ziel, type Raster } from '../lib/raster.ts';
   import { aktionVon, type Aktion } from '../lib/tasten.ts';
@@ -132,7 +132,7 @@
 
   const hinweis = $derived.by(() => {
     if (fuegtEin) return typeof einfuegung === 'string' ? einfuegung : `${taste('einfuegen')} oder Klick: ${kopie.length === 1 ? '1 Note' : `${kopie.length} Noten`} einfügen`;
-    if (anzahl) return `${anzahl} ausgewählt. ${taste('kopieren')} kopiert, ${taste('einfuegen')} fügt bei der Maus ein (${BEFEHL} halten zeigt die Vorschau), ${taste('loeschen')} entfernt, ${taste('flam')} macht Flams, ${taste('aufheben')} hebt die Auswahl auf.`;
+    if (anzahl) return `${anzahl} ausgewählt. ${taste('kopieren')} kopiert, ${taste('einfuegen')} fügt bei der Maus ein (${BEFEHL} halten zeigt die Vorschau), ${taste('loeschen')} entfernt, ${taste('flam')} macht Flams, ${taste('lauter')} ${taste('leiser')} lauter und leiser, ${taste('aufheben')} hebt die Auswahl auf.`;
     if (wiederholungHier) return 'Wiederholung. Rechtsklick löscht sie.';
     if (!beat || !getroffen) return 'Klick setzt eine Note. Klick auf eine Note wechselt das Instrument, Rechtsklick setzt einen Akzent. Ziehen wählt mehrere aus.';
     if ('neu' in getroffen) return `Klick: ${instrumentVon(beat.key, getroffen.neu.instrument)!.name} setzen`;
@@ -222,6 +222,23 @@
     aendere(schalteZahlen(beat, auswahl.noten));
     auswahl = behalten;
   }
+  const GABELNAMEN = { lauter: 'Lauter werden', leiser: 'Leiser werden' };
+  const gabelHier = $derived(beat ? gabelUeber(beat, auswahl.noten) : undefined);
+  const gabelMoeglich = $derived(auswahl.noten.some((n) => n.takt !== auswahl.noten[0].takt || n.start !== auswahl.noten[0].start));
+  function gabel(art: Gabel['art']) {
+    if (!beat) return;
+    const neu = schalteGabel(beat, auswahl.noten, art);
+    if (!neu) return melde('Wähl dafür mindestens zwei Schläge aus', true);
+    const behalten = auswahl;
+    aendere(neu);
+    auswahl = behalten;
+  }
+  function gabeltext(neu: string) {
+    if (!beat || !gabelHier) return;
+    const behalten = auswahl;
+    aendere(setzeGabeltext(beat, gabelHier, neu), `gabel${gabelHier.von.takt} ${gabelHier.von.start}`);
+    auswahl = behalten;
+  }
   async function alsPdf() {
     if (!ganz || exportiert) return;
     if (mangel) return melde(mangel, true);
@@ -301,6 +318,8 @@
     if (!mitBefehl && (imText || (imFeld && !treffer))) return;
     const tun: Record<Aktion, (() => void) | false> = {
       flam: !imText && (!!treffer || auswahl.noten.length > 0) && (() => { if (!e.repeat) flam(); }),
+      lauter: !imFeld && auswahl.noten.length > 0 && (() => { if (!e.repeat) gabel('lauter'); }),
+      leiser: !imFeld && auswahl.noten.length > 0 && (() => { if (!e.repeat) gabel('leiser'); }),
       loeschen: !imFeld && anzahl > 0 && loescheAuswahl,
       aufheben: !imFeld && anzahl > 0 && (() => { auswahl = NICHTS; }),
       kopieren: !imFeld && anzahl > 0 && kopiereAuswahl,
@@ -351,6 +370,15 @@
       <div class="gruppe">
         <button aria-pressed={mitZahl(beat, auswahl.noten)} disabled={!auswahl.noten.length} onclick={zahlen}
           title="Über den ausgewählten Noten steht dann dauerhaft 1 e + a">Zählzeiten {mitZahl(beat, auswahl.noten) ? 'ausblenden' : 'einblenden'}</button>
+      </div>
+      <div class="gruppe" role="group" aria-label="Lautstärke">
+        {#each GABELN as art (art)}
+          <button class="note" aria-pressed={gabelHier?.art === art} disabled={!gabelMoeglich} aria-label="{GABELNAMEN[art]}, über den ausgewählten Noten" title="{GABELNAMEN[art]}, über den ausgewählten Noten ({taste(art)})" onclick={() => gabel(art)}>
+            {@render bild(gabellinien(-1.3, 1.3, 0, art === 'lauter' ? 0 : 1, art === 'lauter' ? 1 : 0), 0)}
+          </button>
+        {/each}
+        <input class="gabeltext" value={gabelHier?.text ?? ''} disabled={!gabelHier} maxlength="24" placeholder="HiHat …" aria-label="Notiz zu lauter oder leiser"
+          title={gabelHier ? 'Steht klein am Anfang des Zeichens' : 'Notiz zu lauter oder leiser. Klick zuerst auf das Zeichen über den Noten.'} oninput={(e) => gabeltext(e.currentTarget.value)} />
       </div>
       <div class="gruppe">
         <button onclick={rueckgaengig} disabled={!zurueck.length} title={taste('rueckgaengig')}>Rückgängig</button>
@@ -478,7 +506,7 @@
   {/if}
 
   <Notenbild {beat} fest leiste={werkzeug} proZeile={PRO_ZEILE} {geist} einfuegung={vorschau} markiert={fehlendeIds} {treffer} {auswahl} {takt} schritt={rasterSchritt(raster)}
-    onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} onrechtsklick={rechtsklick} />
+    onauswahl={(a) => (auswahl = a)} ontakt={(t) => (gewaehlterTakt = t)} onort={(o) => (ort = o)} onsetzen={setzen} onloeschen={loeschen} onrechtsklick={rechtsklick} ongabel={(g) => (auswahl = { noten: notenUnter(beat!, g), wiederholungen: [] })} ongabelweg={(g) => aendere(loescheGabel(beat!, g))} />
 
   {#if vergleich}
     <KeyVergleich {beat} {haupt}
@@ -505,6 +533,7 @@
   .umbruch { flex-basis: 100%; height: 0; margin-top: -0.7rem; }
   .taktnotiz { flex: 1; min-width: 18rem; white-space: nowrap; }
   .taktnotiz input { flex: 1; min-width: 0; max-width: 22rem; }
+  .gabeltext { width: 7.5rem; }
   .fehlt { color: var(--kopf); font-size: 0.93rem; }
   .song { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.2rem; min-height: 2.35rem; color: var(--grau); }
   .song label { display: flex; align-items: center; gap: 0.5rem; }

@@ -148,6 +148,8 @@ library/
   `text` (Vers, Chorus …), `anfang: true` und `ende: 2` (Wiederholungszeichen; die Zahl sagt, wie oft gespielt wird),
   `klammer: [1]` (erster, zweiter … Durchgang), `ziel` (`segno`, `coda`), `sprung` (`zu-coda`, `fine`, `dc`, `dc-fine`,
   `dc-coda`, `ds`, `ds-fine`, `ds-coda`).
+- `gabeln` (freiwillig): lauter und leiser werden, `{"art": "lauter", "von": {"takt": 1, "start": "0"}, "bis": {"takt": 2, "start": "3/4"}}`.
+  Beide Enden sind Schläge und gehören dazu. `text` (freiwillig) ist eine kleine Notiz am Anfang, etwa «HiHat».
 - `song` (freiwillig) macht einen Beat zum Song: `interpret` und `tempo` sind Pflicht, `drummer` und `transcriber` nicht.
 - Pausen werden nicht gespeichert. Sie ergeben sich beim Zeichnen aus den Lücken, in denen nichts klingt.
 - Ein Beat zeigt immer seine eigene `key`-Kopie, nie den Haupt-Key. Das garantiert das Anti-Ziel „alter Beat
@@ -338,6 +340,10 @@ und Zeichen. Man kann Instrumente hinzufügen, umbenennen und sortieren. Gespeic
 - **Triolenklammer:** Hängen mindestens zwei Schläge der Triole am selben Balken, steht nur die «3» über ihrer Mitte, auch wenn
   am Rand eine Pause steht (Entscheid vom 29.12.2026). Die Klammer bleibt, wo kein Balken zeigt, was dazugehört: bei
   Vierteltriolen und bei einem einzelnen Schlag. Klammer und Ziffer richten sich nach den Hälsen.
+- **Lauter und leiser (Gabeln):** Sie beginnen am linken Rand des ersten Notenkopfs und enden am rechten des letzten, 1,5 Zwischenräume
+  offen. Nach einem Zeilenumbruch gehen sie so weit offen weiter, wie sie aufgehört haben. Sie stehen über den Noten, wie alles
+  andere auch (Wunsch vom 29.12.2026); sonst ist bei Instrumenten unter dem System üblich. Fallen Noten am Rand weg, wird die
+  Gabel kürzer. Lautstärken wie p oder f gibt es bewusst nicht.
 - **Editor vergrössert:** Der Ordnerbaum ist im Editor ausgeblendet und die Noten sind grösser, damit sich die Linien
   gut treffen lassen. Es stehen höchstens 3 Takte pro Zeile (Übersicht: 4), auf schmalen Bildschirmen scrollt die Zeile.
 - **Titel = Dateiname:** Ein geänderter Titel benennt beim Speichern auch die Datei um (`/` wird zu `-`).
