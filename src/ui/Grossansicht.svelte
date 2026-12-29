@@ -64,30 +64,41 @@
     flaeche.scrollBy({ left: r.x + fx * r.width - x, top: r.y + fy * r.height - y, behavior: 'instant' });
   }
 
-  const abstand = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  /** Ist die ganze Seite vom Browser vergrössert, bleibt das Zoomen ihm überlassen, sonst käme man nicht mehr heraus. */
+  let seiteGezoomt = $state(false);
+  const pruefeSeite = () => (seiteGezoomt = (window.visualViewport?.scale ?? 1) > 1.01);
   function gesten(el: HTMLElement) {
     const ab = new AbortController();
     const hoere = (art: string, f: (e: any) => void) => el.addEventListener(art, f, { passive: false, signal: ab.signal });
-    let anfang = { zoom: 1, abstand: 1 };
+    let anfang = { zoom: 1, abstand: 1, finger: '' };
     let bild = 0;
     const sanft = (auf: number, x: number, y: number) => { cancelAnimationFrame(bild); bild = requestAnimationFrame(() => zoome(auf, x, y)); };
 
+    pruefeSeite();
+    window.visualViewport?.addEventListener('resize', pruefeSeite, { signal: ab.signal });
+
     hoere('pointerdown', () => (unterwegs = null));
-    hoere('touchstart', (e: TouchEvent) => {
-      if (e.touches.length !== 2) return;
-      e.preventDefault();
-      anfang = { zoom, abstand: abstand(e.touches) };
-    });
-    hoere('touchmove', (e: TouchEvent) => {
-      if (e.touches.length !== 2) return;
-      e.preventDefault();
-      const [a, b] = e.touches;
-      sanft((anfang.zoom * abstand(e.touches)) / anfang.abstand, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
-    });
+    // Es zählen die zwei zuletzt aufgesetzten Finger, so stört ein aufliegender Handballen nicht. Wechselt das Paar,
+    // beginnt das Zoomen beim aktuellen Stand neu, sonst würde der andere Abstand als Zoomen gelten.
+    // Die Reihenfolge in `touches` ist nicht in jedem Browser jene des Aufsetzens.
+    let reihe: number[] = [];
+    const finger = (e: TouchEvent) => {
+      const da = new Map([...e.touches].map((t) => [t.identifier, t]));
+      reihe = [...new Set([...reihe, ...da.keys()])].filter((id) => da.has(id));
+      if (e.touches.length < 2) { anfang.finger = ''; return; }
+      if (seiteGezoomt) return;
+      if (e.cancelable) e.preventDefault();
+      const [a, b] = reihe.slice(-2).map((id) => da.get(id)!);
+      const abstand = Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
+      const paar = `${a.identifier} ${b.identifier}`;
+      if (anfang.finger !== paar) { anfang = { zoom, abstand, finger: paar }; return; }
+      sanft((anfang.zoom * abstand) / anfang.abstand, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    };
+    for (const art of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) hoere(art, finger);
     // Safari meldet das Zoomen auf dem Trackpad als Geste. Auf iPad und iPhone zählen die Finger oben.
     const trackpad = !('ontouchstart' in window);
-    hoere('gesturestart', (e) => { e.preventDefault(); anfang = { zoom, abstand: 1 }; });
-    hoere('gesturechange', (e) => { e.preventDefault(); if (trackpad) sanft(anfang.zoom * e.scale, e.clientX, e.clientY); });
+    hoere('gesturestart', (e) => { if (seiteGezoomt) return; e.preventDefault(); if (trackpad) anfang = { zoom, abstand: 1, finger: '' }; });
+    hoere('gesturechange', (e) => { if (seiteGezoomt) return; e.preventDefault(); if (trackpad) sanft(anfang.zoom * e.scale, e.clientX, e.clientY); });
 
     let letztes = 0;
     hoere('wheel', (e: WheelEvent) => {
@@ -121,10 +132,10 @@
 {#snippet zeichen(pfad: string)}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={pfad} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog class={plan.leiste} style="--leiste-platz: {LEISTE}px; --luecke: {LUECKE}px; --b: {plan.breite * zoom}px" aria-label={titel} bind:clientWidth={breite} bind:clientHeight={hoehe}
-  {@attach (d) => (d as HTMLDialogElement).showModal()} onclose={onzu} onkeydown={taste}>
+<dialog class={[plan.leiste, { seiteGezoomt }]} style="--leiste-platz: {LEISTE}px; --luecke: {LUECKE}px; --b: {plan.breite * zoom}px" aria-label={titel} bind:clientWidth={breite} bind:clientHeight={hoehe}
+  {@attach (d) => (d as HTMLDialogElement).showModal()} {@attach gesten} onclose={onzu} onkeydown={taste}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class={["flaeche", { ganz: zoom === 1 }]} bind:this={flaeche} onscroll={gescrollt} ondblclick={(e) => zoome(zoom > 1 ? 1 : 2, e.clientX, e.clientY)} {@attach gesten}>
+  <div class={["flaeche", { ganz: zoom === 1 }]} bind:this={flaeche} onscroll={gescrollt} ondblclick={(e) => zoome(zoom > 1 ? 1 : 2, e.clientX, e.clientY)}>
     {#each gruppen as blaetter, g}
       <div class="gruppe">
         {#each blaetter as blatt, i}<div class="blatt" role="img" aria-label="Seite {g * plan.spalten + i + 1} von {seiten.length}"><Blatt {blatt} /></div>{/each}
@@ -149,9 +160,12 @@
   /* Sonst steht der Scrollbalken der Seite dahinter neben den Blättern. */
   :global(html:has(.flaeche)) { overflow: hidden; }
   dialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #0b2a2e; }
+  /* Auch auf der Leiste, sonst vergrössert der Browser dort die ganze Seite. */
+  dialog, .flaeche, .leiste, .leiste button { touch-action: pan-x pan-y; }
+  .seiteGezoomt, .seiteGezoomt :is(.flaeche, .leiste, .leiste button) { touch-action: auto; }
   dialog[open] { display: flex; }
   dialog.oben { flex-direction: column-reverse; }
-  .flaeche { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+  .flaeche { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; }
   .ganz { scroll-snap-type: x mandatory; scrollbar-width: none; }
   .ganz::-webkit-scrollbar { display: none; }
   .gruppe { flex: none; display: flex; justify-content: center; gap: var(--luecke); min-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }

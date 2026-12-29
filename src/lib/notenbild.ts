@@ -21,7 +21,8 @@ export const MASS = {
   /** Zusätzlicher Platz, wenn nach einem Wiederholungszeichen gleich ein Flam kommt. */
   flam: 1.1,
 } as const;
-export const ZEILENBREITE = MASS.kopf + TAKTE_PRO_ZEILE * MASS.takt + 0.3;
+export const zeilenbreite = (proZeile: number) => MASS.kopf + proZeile * MASS.takt + 0.3;
+export const ZEILENBREITE = zeilenbreite(TAKTE_PRO_ZEILE);
 
 const HALS = 3.5;
 const LINIENDICKE = 0.13;

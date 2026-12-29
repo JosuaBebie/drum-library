@@ -9,11 +9,11 @@
   import { taktnummern } from '../lib/ablauf.ts';
   import { selbe } from '../lib/bearbeiten.ts';
   import { GLYPHEN } from '../lib/glyphen.ts';
-  import { angabeBei, type Beat, type Note, type Wiederholung } from '../lib/modell.ts';
-  import { geometrie, MASS, notenbild, ZEILENBREITE, type Element, type Zeile } from '../lib/notenbild.ts';
+  import { angabeBei, TAKTE_PRO_ZEILE, type Beat, type Note, type Wiederholung } from '../lib/modell.ts';
+  import { geometrie, MASS, notenbild, zeilenbreite, type Element, type Zeile } from '../lib/notenbild.ts';
   import Zeichnung from './Zeichnung.svelte';
 
-  let { beat: vorhanden, fest = false, proZeile, geist = null, einfuegung = null, taktzahlen = false, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, onauswahl, ontakt, leiste }: {
+  let { beat: vorhanden, fest = false, proZeile: gewuenscht, geist = null, einfuegung = null, taktzahlen = false, treffer = null, markiert, auswahl, takt, schritt, onort, onsetzen, onloeschen, onrechtsklick, onauswahl, ontakt, leiste }: {
     beat: Beat;
     fest?: boolean;
     proZeile?: number;
@@ -42,16 +42,17 @@
   } = $props();
 
   const beat = $derived(einfuegung?.beat ?? vorhanden);
+  // Auf dem Handy und schmalen Tablets wären vier Takte zu klein, dort stehen zwei in einer Zeile.
+  let platz = $state(0);
+  const proZeile = $derived(gewuenscht ?? (platz && platz < 640 ? 2 : TAKTE_PRO_ZEILE));
   const zeilen = $derived(notenbild(beat, { fest, proZeile, schritt, taktzahlen }));
   const geister = $derived(geist ? notenbild(geist.beat, { fest, proZeile, nur: geist.noten }) : []);
   // Im Editor wird auf die vorhandenen Takte zugeschnitten und vergrössert, damit sich die Linien gut treffen lassen.
   const breite = $derived(Math.max(...zeilen.map((z) => z.breite)));
-  // Sonst sind alle Takte in der ganzen Library gleich breit: ein Viertel der Zeile, auf kleinen Bildschirmen
-  // mindestens so breit, dass sich nichts überlappt (dann scrollt die Zeile).
-  const anteil = $derived(breite / ZEILENBREITE);
+  // Sonst sind alle Takte in der ganzen Library gleich breit, und die Zeile passt immer ganz auf den Bildschirm.
   const groesse = $derived(fest
     ? `width: 100%; min-width: ${breite * 8}px; max-width: ${breite * 12}px`
-    : `width: max(${anteil * 100}%, ${anteil * 900}px)`);
+    : `width: ${(breite / zeilenbreite(proZeile)) * 100}%`);
   const geo = $derived(geometrie(beat, proZeile));
   const nummern = $derived(taktnummern(beat));
   /** Ein Takt, der sich allein wiederholt, zeigt alle seine Nummern, sonst wirkt der Sprung zum nächsten wie ein Fehler. */
@@ -156,7 +157,7 @@
 
 <svelte:window onpointermove={onauswahl && ziehe} onpointerup={onauswahl && lasseLos} onpointercancel={onauswahl && lasseLos} />
 
-<div class="rolle">
+<div class="rolle" bind:clientWidth={platz}>
   <div class="blatt" bind:this={blatt} role={onort ? 'group' : 'img'} aria-label="Noten: {beat.titel}, {beat.takte} {beat.takte === 1 ? 'Takt' : 'Takte'}, {beat.noten.length} Noten">
     {#each zeilen as z, i (z.ersterTakt)}
       {#if leiste && takt && takt >= z.ersterTakt && takt < z.ersterTakt + z.takte}
