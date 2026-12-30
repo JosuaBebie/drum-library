@@ -7,13 +7,15 @@
 <script lang="ts">
   import { flushSync } from 'svelte';
   import { A4, anordnung, gruppiere, LEISTE, LUECKE, type Blatt as Seite } from '../lib/blatt.ts';
-  import { beruehrt, lage, verankere, type Notizen, type Strich } from '../lib/notizen.ts';
+  import type { Beat } from '../lib/modell.ts';
+  import { beruehrt, duenneAus, fasse, felder, kasten, nahe, platziere, verschiebe, type Notiz, type Notizen, type Stelle, type Zug } from '../lib/notizen.ts';
   import Blatt from './Blatt.svelte';
   import Handschrift from './Handschrift.svelte';
+  import Pruefung from './Pruefung.svelte';
   import { behalte, ladeNotizen, merkeNotizen } from './notizspeicher.ts';
 
   /** Blätter so gross wie möglich und ganz sichtbar, zum Blättern und Zoomen. Nach dem letzten Blatt folgt der nächste Song. */
-  let { songs, start, onzu }: { songs: { pfad: string; titel: string; seiten: Seite[]; spuren: string[] }[]; start: { song: number; seite: number }; onzu: () => void } = $props();
+  let { songs, start, onzu }: { songs: { pfad: string; titel: string; seiten: Seite[]; beat: Beat }[]; start: { song: number; seite: number }; onzu: () => void } = $props();
 
   const MAX = 5;
   let breite = $state(window.innerWidth);
@@ -26,6 +28,8 @@
 
   const plan = $derived(anordnung(breite, hoehe, Math.max(...songs.map((s) => s.seiten.length))));
   const alle = $derived(songs.flatMap((s) => s.seiten.map((blatt, i) => ({ blatt, nr: i + 1, von: s.seiten.length, titel: s.titel }))));
+  /** Erstes Blatt jedes Songs. */
+  const erste = $derived(songs.map((_, i) => songs.slice(0, i).reduce((n, s) => n + s.seiten.length, 0)));
   const songVon = (nr: number) => gruppen.find((g) => nr < g.bis)!.song;
   const gruppen = $derived(gruppiere(songs.map((s) => s.seiten.length), plan.spalten));
   const gruppe = $derived(gruppen.findIndex((g) => seite < g.bis));
@@ -85,23 +89,103 @@
   let werkzeuge = $state(false);
   let werkzeug = $state<Farbe | 'radierer'>(zuletzt);
   let versteckt = $state(false);
-  let entsteht = $state.raw<{ nr: number; farbe: Farbe; punkte: number[] } | null>(null);
-  /** Was sich rückgängig machen lässt: der Song und seine Striche davor. */
-  let vorher = $state.raw<{ song: number; striche: Strich[] }[]>([]);
+  let entsteht = $state.raw<(Zug & { nr: number }) | null>(null);
+  /** Was sich rückgängig machen lässt: der Song und seine Notizen davor. */
+  let vorher = $state.raw<{ song: number; davor: Notizen }[]>([]);
   // svelte-ignore state_referenced_locally
   ladeNotizen(songs).then((n) => (notizen = n), () => (hinweis = 'Notizen lassen sich auf diesem Gerät nicht speichern.'));
 
-  const setze = (song: number, striche: Strich[]) => (notizen = notizen!.with(song, { ...notizen![song], striche }));
-  function sichere(song: number, davor?: Strich[]) {
-    if (davor) vorher = [...vorher, { song, striche: davor }];
+  const alleFelder = $derived(songs.map((s) => felder(s.seiten)));
+  type Gezeigt = Notiz & Stelle;
+  /** Pro Song, was sicher auf den Noten steht, `nr` zählt über alle Songs. Der Rest wartet auf eine Prüfung. */
+  const gezeigt = $derived(notizen?.map((n, i): Gezeigt[] => n.notizen.flatMap((m) => {
+    const ort = m.pruefen ? null : platziere(m, alleFelder[i]);
+    return ort ? [{ ...m, ...ort, nr: erste[i] + ort.nr }] : [];
+  })) ?? []);
+  const offen = $derived(notizen?.map((n) => n.notizen.filter((m) => m.pruefen)) ?? []);
+  /** Ein Zeichen pro Takt, bei dem etwas zu prüfen ist. */
+  const marken = $derived(offen.flatMap((liste, song) => [...Map.groupBy(liste, (m) => m.pruefen!.takt)].map(([takt, hier]) => {
+    const f = alleFelder[song].get(takt)!;
+    return { song, takt, hier, nr: erste[song] + f.nr, x: f.links, y: f.mitte };
+  })));
+
+  const setze = (song: number, neue: Notiz[]) => (notizen = notizen!.with(song, { ...notizen![song], notizen: neue }));
+  function sichere(song: number, davor?: Notizen) {
+    if (davor) vorher = [...vorher, { song, davor }];
     behalte();
     merkeNotizen(songs[song].pfad, notizen![song]).then(() => (hinweis = ''), () => (hinweis = 'Die Notiz liess sich nicht speichern.'));
   }
+
+  // ---------- Prüfen und neu hinlegen ----------
+
+  let pruefe = $state.raw<{ song: number; takt: number } | null>(null);
+  /** Die Notiz, die gerade frei auf dem Blatt liegt. */
+  let ablage = $state.raw<(Notiz & Stelle & { song: number }) | null>(null);
+  const zuPruefen = $derived(pruefe ? offen[pruefe.song].filter((m) => m.pruefen!.takt === pruefe!.takt) : []);
+  function legeHin() {
+    const n = zuPruefen[0], f = alleFelder[pruefe!.song].get(n.pruefen!.takt)!;
+    ablage = halte({ ...n, song: pruefe!.song, nr: erste[pruefe!.song] + f.nr, x: f.links, y: f.mitte });
+    pruefe = null;
+  }
+  /** Ganz auf dem Blatt, sonst liesse sie sich nicht mehr greifen. */
+  function halte<T extends Notiz & Stelle>(n: T): T {
+    const k = kasten(n.zuege);
+    return { ...n, x: Math.max(-k.x1, Math.min(A4.breite - k.x2, n.x)), y: Math.max(-k.y1, Math.min(A4.hoehe - k.y2, n.y)) };
+  }
+  const rahmen = (n: Notiz & Stelle) => {
+    const k = kasten(n.zuege), x = (p: number) => `${(p / A4.breite) * 100}%`, y = (p: number) => `${(p / A4.hoehe) * 100}%`;
+    return `left: ${x(n.x + k.x1 - 8)}; top: ${y(n.y + k.y1 - 8)}; width: ${x(k.x2 - k.x1 + 16)}; height: ${y(k.y2 - k.y1 + 16)}`;
+  };
+  function fertig() {
+    const { song, id, nr, x, y, zuege } = ablage!, davor = notizen![song];
+    const neu = fasse(alleFelder[song], nr - erste[song], verschiebe(zuege, x, y), id);
+    ablage = null;
+    setze(song, davor.notizen.map((m) => (m.id === id ? neu : m)));
+    sichere(song, davor);
+  }
+  function loesche() {
+    const { song } = pruefe!, davor = notizen![song], weg = zuPruefen[0].id;
+    if (zuPruefen.length === 1) pruefe = null;
+    setze(song, davor.notizen.filter((m) => m.id !== weg));
+    sichere(song, davor);
+  }
+  // Beim Blättern geht die freie Notiz mit, solange es derselbe Song ist.
+  $effect(() => {
+    const g = gruppen[gruppe];
+    if (pruefe && pruefe.song !== g.song) pruefe = null;
+    if (!ablage || (ablage.nr >= g.von && ablage.nr < g.bis)) return;
+    ablage = ablage.song === g.song ? { ...ablage, nr: g.von } : null;
+  });
+  function ziehen(el: HTMLElement) {
+    let griff: { id: number; x: number; y: number; von: Stelle } | null = null;
+    const ab = (e: PointerEvent) => {
+      if (griff) return;
+      e.preventDefault();
+      e.stopPropagation();
+      el.setPointerCapture(e.pointerId);
+      griff = { id: e.pointerId, x: e.clientX, y: e.clientY, von: { ...ablage! } };
+    };
+    const zieh = (e: PointerEvent) => {
+      if (!griff || e.pointerId !== griff.id || !ablage) return;
+      const skala = A4.breite / el.closest('.blatt')!.getBoundingClientRect().width;
+      ablage = halte({ ...ablage, x: griff.von.x + (e.clientX - griff.x) * skala, y: griff.von.y + (e.clientY - griff.y) * skala });
+    };
+    const los = (e: PointerEvent) => { if (e.pointerId === griff?.id) griff = null; };
+    const still = (e: TouchEvent) => { e.preventDefault(); e.stopPropagation(); };
+    el.addEventListener('pointerdown', ab);
+    el.addEventListener('pointermove', zieh);
+    el.addEventListener('pointerup', los);
+    el.addEventListener('pointercancel', los);
+    // Sonst blättert der Finger zugleich.
+    el.addEventListener('touchstart', still, { passive: false });
+    el.addEventListener('touchmove', still, { passive: false });
+  }
+
   function rueckgaengig() {
     const letzte = vorher.at(-1);
     if (!letzte) return;
     vorher = vorher.slice(0, -1);
-    setze(letzte.song, letzte.striche);
+    notizen = notizen!.with(letzte.song, letzte.davor);
     sichere(letzte.song);
   }
   function waehle(w: Farbe | 'radierer') {
@@ -114,8 +198,9 @@
   let zeiger: number | null = null;
   let mitFinger = true;
   function schreiben(el: HTMLElement) {
-    let nr = 0, davor: Strich[] = [], punkte: number[] = [], blatt: HTMLElement;
-    let letzter = { zeit: -Infinity, takt: 0, nr: -1 };
+    let nr = 0, davor: Notizen, punkte: number[] = [], blatt: HTMLElement;
+    /** Kommt der nächste Zug bald und in der Nähe, gehört er zur selben Notiz. */
+    let letzte = { zeit: -Infinity, id: '' }, beginn = 0;
     const aufBlatt = (e: PointerEvent) => {
       const r = blatt.getBoundingClientRect();
       return [((e.clientX - r.x) / r.width) * A4.breite, ((e.clientY - r.y) / r.height) * A4.hoehe];
@@ -131,21 +216,26 @@
         const schritte = Math.max(1, Math.ceil(Math.hypot(x - vx, y - vy) / 5));
         const weg = Array.from({ length: schritte }, (_, i) => [vx + ((x - vx) * (i + 1)) / schritte, vy + ((y - vy) * (i + 1)) / schritte]);
         punkte = [x, y];
-        const da = notizen![song].striche;
-        const rest = da.filter((s) => { const p = lage(alle[nr].blatt, s); return !p || !weg.some(([wx, wy]) => beruehrt(p, wx, wy, 6)); });
-        if (rest.length < da.length) setze(song, rest);
+        for (const n of gezeigt[song]) {
+          if (n.nr !== nr) continue;
+          const rest = n.zuege.filter((z) => !weg.some(([wx, wy]) => beruehrt(z.punkte, wx - n.x, wy - n.y, 6)));
+          if (rest.length === n.zuege.length) continue;
+          const neu = rest.length ? [fasse(alleFelder[song], nr - erste[song], verschiebe(rest, n.x, n.y), n.id)] : [];
+          setze(song, notizen![song].notizen.flatMap((m) => (m.id === n.id ? neu : [m])));
+        }
       }
       if (werkzeug !== 'radierer') entsteht = { nr, farbe: werkzeug, punkte };
     };
     const ab = (e: PointerEvent) => {
       mitFinger = e.pointerType === 'touch';
-      if (!notizen || zeiger !== null || e.button !== 0 || !(e.pointerType === 'pen' || (e.pointerType === 'mouse' && werkzeuge))) return;
+      if (!notizen || ablage || zeiger !== null || e.button !== 0 || !(e.pointerType === 'pen' || (e.pointerType === 'mouse' && werkzeuge))) return;
       const ziel = (e.target as Element).closest<HTMLElement>('.blatt');
-      if (!ziel) return;
+      if (!ziel || (e.target as Element).closest('button')) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
       [zeiger, blatt, nr, punkte] = [e.pointerId, ziel, Number(ziel.dataset.nr), []];
-      davor = notizen[songVon(nr)].striche;
+      davor = notizen[songVon(nr)];
+      beginn = e.timeStamp;
       werkzeuge = true;
       versteckt = false;
       zieh(e);
@@ -156,13 +246,16 @@
       const song = songVon(nr);
       zeiger = null;
       if (werkzeug !== 'radierer' && e.type === 'pointerup') {
-        const nahe = letzter.nr === nr && e.timeStamp - letzter.zeit < 1500 ? letzter.takt : undefined;
-        const s = verankere(alle[nr].blatt, werkzeug, punkte, nahe);
-        letzter = { zeit: e.timeStamp, takt: s.takt, nr };
-        setze(song, [...notizen![song].striche, s]);
+        const zug: Zug = { farbe: werkzeug, punkte: duenneAus(punkte) };
+        const bei = beginn - letzte.zeit < 1500 ? gezeigt[song].find((n) => n.id === letzte.id && n.nr === nr) : undefined;
+        const dazu = bei && verschiebe(bei.zuege, bei.x, bei.y);
+        const zuege = dazu && nahe(dazu, [zug], 30) ? [...dazu, zug] : [zug];
+        const n = fasse(alleFelder[song], nr - erste[song], zuege, zuege.length > 1 ? bei!.id : undefined);
+        letzte = { zeit: e.timeStamp, id: n.id };
+        setze(song, [...notizen![song].notizen.filter((m) => m.id !== n.id), n]);
       }
       entsteht = null;
-      if (notizen![song].striche !== davor) sichere(song, davor);
+      if (notizen![song] !== davor) sichere(song, davor);
     };
     const paare = [['pointerdown', ab], ['pointermove', weiter], ['pointerup', auf], ['pointercancel', auf]] as const;
     for (const [art, f] of paare) el.addEventListener(art, f);
@@ -226,7 +319,7 @@
     let reihe: number[] = [];
     const finger = (e: TouchEvent) => {
       // Der Stift darf nicht zugleich blättern, und eine aufliegende Hand nicht zoomen. `touchType` gibt es nur auf dem iPad.
-      const stift = [...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === 'stylus') && (e.target as Element).closest('.blatt');
+      const stift = [...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === 'stylus') && (e.target as Element).closest('.blatt') && !(e.target as Element).closest('button');
       if (zeiger !== null || (stift && notizen)) { if (e.cancelable) e.preventDefault(); anfang.finger = ''; reihe = []; return; }
       const da = new Map([...e.touches].map((t) => [t.identifier, t]));
       reihe = [...new Set([...reihe, ...da.keys()])].filter((id) => da.has(id));
@@ -290,7 +383,16 @@
           <div class="blatt" role="img" data-nr={gr.von + i} aria-label="{b.titel}, Seite {b.nr} von {b.von}">
             <!-- Nur was gleich drankommt, wird gezeichnet, sonst wird ein langes Programm träge. -->
             {#if Math.abs(g - gruppe) <= 2}<Blatt blatt={b.blatt} />
-              {#if notizen && !versteckt}<Handschrift blatt={b.blatt} striche={notizen[gr.song].striche} neu={entsteht?.nr === gr.von + i ? entsteht : null} />{/if}{/if}
+              {#if notizen && !versteckt}
+                <Handschrift notizen={gezeigt[gr.song].filter((n) => n.nr === gr.von + i)} neu={entsteht?.nr === gr.von + i ? entsteht : null} />
+                {#each marken as m (`${m.song} ${m.takt}`)}
+                  {#if m.nr === gr.von + i && !ablage}<button class="marke" style="left: {(m.x / A4.breite) * 100}%; top: {(m.y / A4.hoehe) * 100}%" aria-label="{m.hier.length === 1 ? 'Notiz' : `${m.hier.length} Notizen`} bei diesem Takt prüfen" onclick={() => (pruefe = { song: m.song, takt: m.takt })}>?</button>{/if}
+                {/each}
+              {/if}
+              {#if ablage?.nr === gr.von + i}
+                <Handschrift notizen={[ablage]} />
+                <div class="ablage" {@attach ziehen} style={rahmen(ablage)}></div>
+              {/if}{/if}
             {#if b.nr === b.von && songs[gr.song + 1]}<p class="naechster">Als Nächstes: {songs[gr.song + 1].titel}</p>{/if}
           </div>
         {/each}
@@ -300,8 +402,8 @@
   <div class="leiste">
     <button aria-label="Schliessen" title="Schliessen" onclick={(e) => e.currentTarget.closest('dialog')!.close()}>{@render zeichen('M6 6l12 12M18 6L6 18')}</button>
     {#if songs.length > 1}<button aria-label="Songs" title="Songs" popovertarget="songliste">{@render zeichen('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01')}</button>{/if}
-    {#if Math.min(breite, hoehe) >= 500 || notizen?.some((n) => n.striche.length)}
-      <button aria-label="Notizen" title="Notizen" aria-pressed={werkzeuge} onclick={() => (werkzeuge = !werkzeuge)}>{@render zeichen('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14.5 6.5l3 3')}</button>
+    {#if Math.min(breite, hoehe) >= 500 || notizen?.some((n) => n.notizen.length)}
+      <button class={{ stift: true, offen: offen[song]?.length }} aria-label={offen[song]?.length ? `Notizen, ${offen[song].length} zu prüfen` : 'Notizen'} title="Notizen" aria-pressed={werkzeuge} onclick={() => (werkzeuge = !werkzeuge)}>{@render zeichen('M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14.5 6.5l3 3')}</button>
     {/if}
     <span></span>
     {#if werkzeuge}
@@ -322,6 +424,11 @@
       <button aria-label="Weiterblättern" title="Weiterblättern" disabled={gruppe >= gruppen.length - 1} onclick={() => blaettere(1)}>{@render zeichen('M9 5l7 7-7 7')}</button>
     {/if}
   </div>
+  {#if pruefe && zuPruefen.length}
+    <div class="karte">{#key zuPruefen[0].id}<Pruefung notiz={zuPruefen[0]} fassung={notizen![pruefe.song].fassungen[zuPruefen[0].pruefen!.fassung]} weitere={zuPruefen.length - 1} onlegen={legeHin} onloeschen={loesche} onzu={() => (pruefe = null)} />{/key}</div>
+  {:else if ablage}
+    <div class="karte schmal"><span>Zieh die Notiz an die richtige Stelle.</span><button class="haupt" onclick={fertig}>Fertig</button><button onclick={() => (ablage = null)}>Abbrechen</button></div>
+  {/if}
   {#if hinweis}<p class="hinweis" role="alert">{hinweis}</p>{/if}
   {#if songs.length > 1}
     <ol id="songliste" popover bind:this={songliste}>
@@ -362,6 +469,16 @@
   .leiste .farbe[aria-pressed='true'] { border-color: #fff; }
   .flaeche { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .schreibt .blatt { cursor: crosshair; }
+  .marke { position: absolute; width: 34px; height: 34px; min-height: 0; padding: 0; translate: -50% -50%; border: 2px solid #fff; border-radius: 50%; background: #b45309; color: #fff; font-size: 1.1rem; font-weight: 800; box-shadow: 0 1px 5px #0007; }
+  .ablage { position: absolute; border: 2px dashed #b45309; border-radius: 6px; background: #b453091f; cursor: move; touch-action: none; }
+  .stift { position: relative; }
+  .stift.offen::after { content: ''; position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; }
+  .karte { position: fixed; left: calc((100vw - var(--leiste-platz)) / 2); bottom: 1rem; translate: -50% 0; box-sizing: border-box; width: min(34rem, calc(100vw - var(--leiste-platz) - 1.5rem)); padding: 0.9rem 1rem; border-radius: 10px; background: #fff; color: #17383c; box-shadow: 0 8px 30px #0009; }
+  .oben .karte { left: 50%; width: min(34rem, calc(100vw - 1.5rem)); }
+  .schmal { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .schmal span { flex: 1 1 12rem; }
+  .karte :global(button) { border-color: #8fa5a7; background: #fff; color: #17383c; }
+  .karte :global(.haupt) { border-color: #123f45; background: #123f45; color: #fff; }
   .hinweis { position: fixed; left: 50%; bottom: 1rem; translate: -50% 0; margin: 0; padding: 0.7rem 1.1rem; border-radius: 8px; background: #9d2317; color: #fff; }
   .leiste span { flex: 0 1 1rem; }
   .leiste button { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border-color: transparent; background: none; color: #fff; }

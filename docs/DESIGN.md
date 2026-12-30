@@ -220,9 +220,13 @@ Gezählt wird, wie gespielt wird (`src/lib/ablauf.ts`): Wiederholungen, Klammern
 In der Bibliothek zeigt ein Song diese Blätter klein nebeneinander, ein Klick zeigt sie gross. `src/lib/blatt.ts` verteilt
 den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Die Schrift für Titel und Interpret steht in den Einstellungen. Alles ist als Form gezeichnet,
 auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
-Notizen mit dem Stift (`src/lib/notizen.ts`) gehören zu einem Takt, nicht zu einer Stelle auf dem Papier. Jeder Song merkt sich dazu, wie seine Takte beim
-Schreiben aussahen. Hat er sich geändert, werden alte und neue Takte verglichen und die Striche wandern mit; Striche an gelöschten Takten gehen zum Nachbarn.
-Auch einen umbenannten oder verschobenen Song erkennt die Seite so wieder. Gespeichert wird in der IndexedDB des Geräts, nie auf GitHub.
+Notizen mit dem Stift (`src/lib/notizen.ts`): Züge, die kurz nacheinander (1,5 Sekunden) und nahe beieinander entstehen, sind eine Notiz. Sie kennt
+alle Takte, die ihre Tinte berührt, und deren Lage zueinander. Ändert sich der Song, werden die Takte wiedergesucht. Stehen alle noch gleich zueinander,
+wandert die Notiz als Ganzes mit. Sonst (Zeilenumbruch dazwischen, Takt gelöscht, anderes Blatt, oder unter gleichen Takten nicht eindeutig, welcher neu
+ist) verschwindet sie von den Noten und kommt unter «zu prüfen»: Ein Zeichen beim nächsten Takt zeigt sie mit den Noten von damals, dann legt man sie neu
+hin oder löscht sie. Passt der Song später wieder, kommt sie von selbst zurück. Notizen werden nie verformt, und es wird nie geraten.
+Dafür liegt der Stand des Songs bei den Notizen, nur in diesem Browser (IndexedDB) und in der gesicherten Datei, nie auf GitHub.
+Auch einen umbenannten oder verschobenen Song erkennt die Seite an seinen Takten wieder.
 Beim Spielen ist jedes Umblättern eines zu viel. Fällt dafür ein Blatt weg, rücken die Zeilen darum bis auf 2 Punkt zusammen und die Noten werden bis
 auf 88 % kleiner. Die Takte werden im gleichen Mass gestreckt und füllen weiter die Blattbreite (`weit` in `notenbild.ts`).
 Ein Kapitel ist zugleich eine Setliste: Die Grossansicht läuft über das Songende hinaus zum nächsten Song des Kapitels. Jeder Song
