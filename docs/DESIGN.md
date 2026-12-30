@@ -220,6 +220,8 @@ Gezählt wird, wie gespielt wird (`src/lib/ablauf.ts`): Wiederholungen, Klammern
 In der Bibliothek zeigt ein Song diese Blätter klein nebeneinander, ein Klick zeigt sie gross. `src/lib/blatt.ts` verteilt
 den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Die Schrift für Titel und Interpret steht in den Einstellungen. Alles ist als Form gezeichnet,
 auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
+Beim Spielen ist jedes Umblättern eines zu viel. Fällt dafür ein Blatt weg, rücken die Zeilen darum bis auf 2 Punkt zusammen und die Noten werden bis
+auf 88 % kleiner. Die Takte werden im gleichen Mass gestreckt und füllen weiter die Blattbreite (`weit` in `notenbild.ts`).
 Ein Kapitel ist zugleich eine Setliste: Die Grossansicht läuft über das Songende hinaus zum nächsten Song des Kapitels. Jeder Song
 beginnt auf einem neuen Bildschirm, darum bleibt im Querformat manchmal eine Hälfte leer. Übersprungen werden Beats, PDFs, Unterkapitel und gesperrte
 Songs. Eigene Setlisten mit Verweisen gibt es bewusst noch nicht; nötig wären sie, sobald derselbe Song in mehreren Programmen steht.

@@ -83,9 +83,9 @@ export function zeilen(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE) {
 /**
  * In einer Zeile ist gleiche Zeit gleich breit, unabhängig vom Inhalt: Ein 2/4-Takt ist halb so breit wie ein 4/4-Takt
  * daneben. Jede Zeile füllt die ganze Breite. Nur die letzte darf kürzer sein, wenn noch Takte hineinpassen: Sie wird so
- * gesetzt, als folgten weitere Takte in der häufigsten Taktart des Beats.
+ * gesetzt, als folgten weitere Takte in der häufigsten Taktart des Beats. `weit` streckt die Takte, nicht die Zeichen.
  */
-export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Geometrie {
+export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE, weit = 1): Geometrie {
   const { anfaenge, eng, plaetze, belegt } = zeilen(beat, proZeile);
   const rand = MASS.takt - MASS.innen;
   const masse = beat.taktarten.map((art, i) => {
@@ -107,7 +107,7 @@ export function geometrie(beat: Beat, proZeile: number = TAKTE_PRO_ZEILE): Geome
         fest += rand;
         ticks += taktLaenge(beat.taktarten[ueblich]);
       }
-    const proTick = (proZeile * MASS.takt - fest) / ticks;
+    const proTick = (proZeile * MASS.takt * weit - fest) / ticks;
     let x: number = MASS.kopf;
     for (const t of zeile) {
       const links = x;
@@ -525,18 +525,20 @@ export interface Optionen {
   nur?: Note[];
   /** Schreibt über den Anfang jeder Zeile die Nummer ihres ersten Takts. */
   taktzahlen?: boolean;
+  /** Streckt die Takte: Kleiner gezeichnet füllen sie so immer noch die Blattbreite. */
+  weit?: number;
   /** Abstand der Zählzahlen, die beim Bearbeiten über den Noten stehen. */
   schritt?: number;
 }
 
-export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nur, schritt, taktzahlen = false }: Optionen = {}): Zeile[] {
+export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = false, nur, schritt, taktzahlen = false, weit = 1 }: Optionen = {}): Zeile[] {
   const beat = ordne(eingabe);
   const alle = beat.noten.flatMap((note) => {
     const instrument = instrumentVon(beat.key, note.instrument);
     return instrument && instrument.linie !== null ? [{ note, instrument }] : [];
   });
   const proTakt = Map.groupBy(alle, (n) => n.note.takt);
-  const geo = geometrie(beat, proZeile);
+  const geo = geometrie(beat, proZeile, weit);
   const { anfaenge } = zeilen(beat, proZeile);
   const fertig: Zeile[] = [];
 

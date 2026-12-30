@@ -27,6 +27,8 @@ Alles hier ist gebaut (Phasen 0–5). Details in [DESIGN.md](DESIGN.md).
 | Editor | Ablauf | Wiederholungszeichen mit Anzahl, Klammern 1. und 2., Segno, Coda, Fine, D.C. und D.S. mit al Fine und al Coda. |
 | Songs | Angaben | Titel, Interpret und Tempo sind Pflicht, Drummer und Transcriber freiwillig. |
 | Songs | Blätter | In der Bibliothek erscheinen Songs als kleine A4-Seiten, ein Klick zeigt sie bildschirmfüllend: ein ganzes Blatt im Hochformat, zwei nebeneinander im Querformat. Blättern mit Wischen, Pfeiltasten oder Mausrad, Zoomen mit zwei Fingern, Doppelklick oder +/-. |
+| Songs | Blätter sparen | Passt ein Song mit etwas engeren Zeilen und höchstens 12 % kleineren Noten auf ein Blatt weniger, wird er so gesetzt, in der Vorschau und im PDF. |
+| Bibliothek | Suche | Findet Kapitel, Songs und Beats nach Name, Interpret, Drummer und Kapitel, auch ohne Akzente und Bindestriche. Ein Treffer öffnet das Kapitel an der richtigen Stelle. |
 | Songs | Kapitel durchspielen | «Durchspielen» oder ein Tipp auf ein Blatt zeigt alle Songs des Kapitels gross hintereinander, in der Reihenfolge des Kapitels. Auf dem letzten Blatt steht, was als Nächstes kommt, über die Songliste geht es direkt zu einem Song. Der Bildschirm bleibt dabei an, soweit das Gerät es zulässt. |
 | Editor | Automatisch speichern | Kurz nach jeder Änderung, ohne Knopf. |
 | Songs | Export | A4-PDF mit Titelkopf, Tempo und Seitenzahl. Über jeder Zeile steht die Nummer ihres ersten Takts, Wiederholungen mitgezählt. Es enthält auch die Noten selbst und lässt sich darum ohne Verlust wieder importieren. |

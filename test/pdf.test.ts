@@ -23,6 +23,28 @@ it('verteilt alle Zeilen auf Seiten, ohne eine zu verlieren oder über den Rand 
   expect(seiten.length).toBeGreaterThan(2);
   for (const s of seiten) expect(s.zeilen.at(-1)!.y).toBeLessThan(780);
 });
+it('spart ein fast leeres letztes Blatt, ohne die Noten stark zu verkleinern', () => {
+  const gespart: number[] = [];
+  let vorher = 0;
+  for (let zeilen = 10; zeilen <= 60; zeilen++) {
+    const seiten = blaetter(song(zeilen * 4));
+    expect(seiten.flatMap((s) => s.zeilen).length).toBe(zeilen);
+    expect(seiten.length).toBeGreaterThanOrEqual(vorher);
+    vorher = seiten.length;
+    const { punkte } = seiten[0];
+    expect(punkte).toBeGreaterThan(3.15 * 0.87);
+    if (punkte < 3.1) gespart.push(zeilen);
+    for (const s of seiten) {
+      for (const [i, { zeile, y }] of s.zeilen.entries()) {
+        const ende = y + (zeile.unten - zeile.oben) * punkte;
+        expect(ende).toBeLessThanOrEqual(s.zeilen[i + 1]?.y ?? 841.89 - 36);
+        if (zeile.takte === 4) expect(zeile.breite * punkte).toBeCloseTo(595.28 - 72, 0);
+      }
+    }
+    if (seiten.length === 2) expect(seiten[1].zeilen.length).toBeGreaterThan(1);
+  }
+  expect(gespart.length).toBeGreaterThan(0);
+});
 it('macht A4-Seiten', async () => {
   const b = song(100);
   const pdf = await PDFDocument.load(await songPdf(b, schriften));

@@ -37,6 +37,24 @@
     spiel = { songs: lieder, start: { song, seite: Math.min(seite, lieder[song].seiten.length - 1) } };
   }
 
+  /** Zeigt das gesuchte Stück. Was darüber steht, lädt noch und wird dabei höher, darum rückt die Seite eine Weile nach. */
+  let seite = $state<HTMLElement>();
+  $effect(() => {
+    const ziel = zustand.gesucht?.pfad;
+    if (!ziel || !seite || !inhalt.some((e) => e.pfad === ziel)) return;
+    const stueck = [...seite.querySelectorAll<HTMLElement>('article')].find((a) => a.dataset.pfad === ziel);
+    if (!stueck) return;
+    const o = new ResizeObserver(() => stueck.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    o.observe(seite);
+    const ARTEN = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const seit = performance.now();
+    // Der Tastendruck, der hierher geführt hat, ist noch unterwegs und zählt nicht.
+    const fertig = (e?: Event) => { if (!e || e.timeStamp > seit) zustand.gesucht = null; };
+    for (const art of ARTEN) addEventListener(art, fertig, { passive: true });
+    const uhr = setTimeout(() => fertig(), 4000);
+    return () => { o.disconnect(); clearTimeout(uhr); for (const art of ARTEN) removeEventListener(art, fertig); };
+  });
+
   let alles = $state(localStorage.getItem('unterkapitel') === 'ja');
   $effect(() => localStorage.setItem('unterkapitel', alles ? 'ja' : 'nein'));
 
@@ -77,7 +95,7 @@
 {/snippet}
 
 {#snippet stueck(e: Eintrag, sortierbar: boolean, kapitel: Eintrag[])}
-  <article class={{ ueber: sortierbar && ueber === e.pfad }}
+  <article data-pfad={e.pfad} class={{ ueber: sortierbar && ueber === e.pfad, gefunden: zustand.gesucht?.pfad === e.pfad }}
     ondragover={(ev) => { if (sortierbar && gezogen && gezogen.art !== 'ordner') { ev.preventDefault(); ueber = e.pfad; } }}
     ondrop={(ev) => { if (sortierbar && gezogen && gezogen.art !== 'ordner') { ev.preventDefault(); void ablegen(e); } }}>
     <header>
@@ -114,7 +132,7 @@
   <p class="leer">Es wurde umbenannt, verschoben oder gelöscht. <a href={link('ordner', '')}>Zur obersten Ebene</a></p>
 {:else}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class={['seite', { dateiDrueber }]}
+  <div class={['seite', { dateiDrueber }]} bind:this={seite}
     ondragover={(e) => { if (mitDateien(e)) { e.preventDefault(); dateiDrueber = true; } }}
     ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dateiDrueber = false; }}
     ondrop={(e) => { if (mitDateien(e)) { e.preventDefault(); dateiDrueber = false; void importiereDateien(pfad, [...e.dataTransfer!.files]); } }}>
@@ -212,7 +230,10 @@
   .reihe .griff { margin: 0 -0.5rem 0 0.7rem; }
   .schalter { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
   .schalter input { width: 1.1rem; min-height: 0; height: 1.1rem; accent-color: var(--akzent); }
-  article { margin-top: 2.2rem; break-inside: avoid; }
+  article { margin-top: 2.2rem; scroll-margin-top: 1.2rem; border-radius: 6px; break-inside: avoid; }
+  .gefunden { animation: gefunden 2.5s 0.3s ease-out backwards; }
+  @keyframes gefunden { from { box-shadow: 0 0 0 0.6rem var(--blech); background: var(--blech); } }
+  @media (max-width: 900px) { article { scroll-margin-top: 5rem; } }
   article header { margin-bottom: 0.4rem; }
   .griff { align-self: center; color: var(--grau); cursor: grab; }
   .ueber { box-shadow: 0 0 0 3px var(--position); border-radius: 6px; }

@@ -9,6 +9,7 @@
   import NotenSeite from './NotenSeite.svelte';
   import { offline, starteOffline } from './offline.svelte.ts';
   import Ordnerseite from './Ordnerseite.svelte';
+  import Suche from './Suche.svelte';
   import { ladeBaum, ladeEinstellungen, link, LOKAL, zustand } from './zustand.svelte.ts';
 
   void ladeBaum();
@@ -17,7 +18,7 @@
   const seite = $derived(zustand.seite);
   const aktiv = $derived(seite.art === 'ordner' ? seite.pfad : seite.art === 'beat' ? elternpfad(seite.pfad) : null);
   let menue = $state(false);
-  $effect(() => { void seite; menue = false; });
+  $effect(() => { void seite; void zustand.gesucht; menue = false; });
 </script>
 
 <!-- Im Editor macht der Ordnerbaum Platz für die Noten. -->
@@ -28,8 +29,10 @@
       <button class="auf" aria-expanded={menue} onclick={() => (menue = !menue)}>Kapitel</button>
     </div>
     <div class="inhalt">
-      <Baum eintraege={zustand.baum} {aktiv} />
-      {#if LOKAL}<button class="neu nurlokal" onclick={() => ordnerAnlegen('')}>Neues Kapitel</button>{/if}
+      <Suche>
+        <Baum eintraege={zustand.baum} {aktiv} />
+        {#if LOKAL}<button class="neu nurlokal" onclick={() => ordnerAnlegen('')}>Neues Kapitel</button>{/if}
+      </Suche>
       <div class="fuss">
         {#if LOKAL}<a href="#/key" aria-current={seite.art === 'key' ? 'page' : undefined}>Notation Key</a>{:else}<a href="#/noten" aria-current={seite.art === 'noten' ? 'page' : undefined}>{zustand.entsperrt ? 'Meine Noten' : 'Noten entsperren'}</a>{/if}
         <a href="#/einstellungen" aria-current={seite.art === 'einstellungen' ? 'page' : undefined}>Einstellungen</a>

@@ -10,5 +10,5 @@ Jede Phase ist ein GitHub-Milestone. Details stehen in [DESIGN.md](DESIGN.md).
 | 3 | Editor | ✅ gebaut | Raster-Knöpfe mit Notensymbolen, Hover-Vorschau, Klick setzen, wechseln, löschen, Takte und Taktart, Undo, lokal speichern, Beats und Ordner anlegen, umbenennen, verschieben |
 | 4 | Notation Key | ✅ gebaut | Key-Grid wie in Aered, Instrumente hinzufügen, Kopie pro Beat, Hinweis bei Abweichung, „Haupt-Key übernehmen“ mit Vorschau |
 | 5 | Schöne Notation | ✅ gebaut | Balken nach Zählzeit, Triolen mit Klammer, saubere Pausen pro Stimme, Hilfslinien, Feinschliff am Abstand |
-| 6 | Komfort | 🔵 als Nächstes | Suche, Tags, Kapitel drucken oder als PDF, Tastaturkürzel, Beat duplizieren |
+| 6 | Komfort | 🔵 zum Teil gebaut | Suche ✅, Tags, Kapitel drucken oder als PDF, Tastaturkürzel, Beat duplizieren |
 | 7 | Eigenes Programm | 💬 zuerst besprechen | Mit Tauri als Mac-App verpacken, eventuell iPad-App |

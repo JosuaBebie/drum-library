@@ -10,6 +10,10 @@ export const RAND = 36;
 const INNEN = A4.breite - 2 * RAND;
 const UNTEN = A4.hoehe - 48;
 const ABSTAND = 5;
+/** So eng darf es werden, wenn dafür ein Blatt wegfällt. Kleiner als 88 % wären die Noten auf dem Pult schlecht zu lesen. */
+const UNTEN_ENG = A4.hoehe - 38;
+const ABSTAND_ENG = 2;
+const KLEINSTENS = 0.88;
 
 export type Schrift = 'titel' | 'interpret' | 'normal' | 'fett';
 export interface Satz { text: string; x: number; y: number; groesse: number; schrift: Schrift; anker: 'links' | 'mitte' | 'rechts' }
@@ -35,6 +39,43 @@ export function umbrich(text: string, zeichen: number): string[] {
   return zeilen;
 }
 
+/** Vier 4/4-Takte füllen die Seite. Macht ein langer Takt alle Zeilen schmaler, wird dafür alles etwas grösser. */
+function setze(beat: Beat, weit: number) {
+  const zeilen = notenbild(beat, { taktzahlen: true, weit });
+  const punkte = INNEN / Math.max((ZEILENBREITE * weit) / 1.3, ...zeilen.map((z) => z.breite));
+  return { zeilen, punkte, hoehe: zeilen.reduce((h, z) => h + (z.unten - z.oben) * punkte, 0) };
+}
+
+/** Verteilt die Zeilen auf Seiten. Geht es etwas enger und höchstens `KLEINSTENS` kleiner mit weniger Blättern, dann so. */
+function verteile(beat: Beat, oben: number): { punkte: number; seiten: Blatt['zeilen'][] } {
+  const lege = ({ zeilen, punkte }: ReturnType<typeof setze>, abstand: number, unten: number) => {
+    const seiten: Blatt['zeilen'][] = [[]];
+    let y = oben;
+    for (const zeile of zeilen) {
+      const hoehe = (zeile.unten - zeile.oben) * punkte;
+      if (y + hoehe > unten && seiten.at(-1)!.length) { seiten.push([]); y = RAND; }
+      seiten.at(-1)!.push({ zeile, y });
+      y += hoehe + abstand;
+    }
+    return seiten;
+  };
+  const normal = setze(beat, 1);
+  const seiten = lege(normal, ABSTAND, UNTEN);
+  const ziel = seiten.length - 1;
+  if (!ziel) return { punkte: normal.punkte, seiten };
+
+  const platz = UNTEN_ENG - oben + (ziel - 1) * (UNTEN_ENG - RAND) - (normal.zeilen.length - ziel) * ABSTAND_ENG;
+  // Zuerst geschätzt, damit nicht jede Grösse gesetzt werden muss. Ganz genau ist es erst, wenn die Zeilen verteilt sind.
+  for (let skala = Math.min(1, Math.ceil((platz / normal.hoehe) * 50 + 1) / 50); skala >= KLEINSTENS - 1e-9; skala -= 0.02) {
+    const satz = skala === 1 ? normal : setze(beat, 1 / skala);
+    for (let abstand = ABSTAND; abstand >= ABSTAND_ENG; abstand -= 0.5) {
+      const eng = lege(satz, abstand, UNTEN_ENG);
+      if (eng.length <= ziel) return { punkte: satz.punkte, seiten: eng };
+    }
+  }
+  return { punkte: normal.punkte, seiten };
+}
+
 export function blaetter(beat: Beat, wahl: Einstellungen = STANDARD): Blatt[] {
   const { song } = beat;
   if (!song) throw new Error('Nur Songs haben Blätter');
@@ -51,20 +92,9 @@ export function blaetter(beat: Beat, wahl: Einstellungen = STANDARD): Blatt[] {
   const notiz = umbrich(beat.notiz, 105);
   notiz.forEach((text, i) => kopf.push({ text, x: RAND, y: 130 + i * 12, groesse: 9, schrift: 'normal', anker: 'links' }));
 
-  // Vier 4/4-Takte füllen die Seite. Macht ein langer Takt alle Zeilen schmaler, wird dafür alles etwas grösser.
-  const zeilen = notenbild(beat, { taktzahlen: true });
-  const punkte = INNEN / Math.max(ZEILENBREITE / 1.3, ...zeilen.map((z) => z.breite));
-  const seiten: Blatt[] = [{ punkte, zeilen: [], texte: kopf, tempo: { x: RAND, y: 112, punkte: 3.6 } }];
-  let y = 122 + (notiz.length ? notiz.length * 12 + 4 : 0);
-  for (const zeile of zeilen) {
-    const hoehe = (zeile.unten - zeile.oben) * punkte;
-    if (y + hoehe > UNTEN && seiten.at(-1)!.zeilen.length) {
-      seiten.push({ punkte, zeilen: [], texte: [] });
-      y = RAND;
-    }
-    seiten.at(-1)!.zeilen.push({ zeile, y });
-    y += hoehe + ABSTAND;
-  }
+  const oben = 122 + (notiz.length ? notiz.length * 12 + 4 : 0);
+  const { punkte, seiten: verteilt } = verteile(beat, oben);
+  const seiten: Blatt[] = verteilt.map((zeilen, i) => ({ punkte, zeilen, texte: i ? [] : kopf, ...(i ? {} : { tempo: { x: RAND, y: 112, punkte: 3.6 } }) }));
   seiten.forEach((s, i) => s.texte.push({ text: `${i + 1}/${seiten.length}`, x: mitte, y: A4.hoehe - 24, groesse: 9, schrift: 'normal', anker: 'mitte' }));
   return seiten;
 }

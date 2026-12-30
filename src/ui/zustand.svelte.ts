@@ -24,6 +24,8 @@ export const zustand = $state({
   seite: leseHash() as Seite,
   schriften: STANDARD,
   tasten: gemerkteTasten(),
+  /** In der Suche gewählt: Die Kapitelseite zeigt dieses Stück. */
+  gesucht: null as null | { pfad: string },
   meldung: null as null | { text: string; fehler: boolean },
   frage: null as Frage | null,
   ungespeichert: false,
