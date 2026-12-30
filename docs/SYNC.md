@@ -7,7 +7,7 @@ der Eingang für Ideen.
   [scripts/notion_backlog_sync.py](../scripts/notion_backlog_sync.py). Läuft bei jeder Änderung an einem Issue und alle
   3 Stunden. Eine Notion-Zeile mit Titel, aber ohne Nr. wird ein neues Issue. Braucht das Secret `NOTION_TOKEN`; die
   Notion-Integration muss Zugriff auf die Datenbank «Backlog» haben. Fehlt das Secret, wird der Lauf übersprungen.
-- **Alles andere, Mittwoch und Sonntag 18:35:** Ideen, Roadmap, Funktionen und Struktur gleicht der gemeinsame geplante
+- **Alles andere, Mittwoch und Sonntag 18:05:** Ideen, Roadmap, Funktionen und Struktur gleicht der gemeinsame geplante
   Claude-Lauf für alle Projekte ab, derselbe wie beim Finanz-Planer. Dazwischen jederzeit auf Zuruf.
 
 ## Wo was steht
