@@ -7,7 +7,8 @@ der Eingang für Ideen.
   [scripts/notion_backlog_sync.py](../scripts/notion_backlog_sync.py). Läuft bei jeder Änderung an einem Issue und alle
   3 Stunden. Eine Notion-Zeile mit Titel, aber ohne Nr. wird ein neues Issue. Braucht das Secret `NOTION_TOKEN`; die
   Notion-Integration muss Zugriff auf die Datenbank «Backlog» haben. Fehlt das Secret, wird der Lauf übersprungen.
-- **Alles andere, auf Zuruf:** Ideen, Roadmap, Funktionen und Struktur gleicht Claude ab, wenn Josua darum bittet.
+- **Alles andere, Mittwoch und Sonntag 18:35:** Ideen, Roadmap, Funktionen und Struktur gleicht der gemeinsame geplante
+  Claude-Lauf für alle Projekte ab, derselbe wie beim Finanz-Planer. Dazwischen jederzeit auf Zuruf.
 
 ## Wo was steht
 
@@ -22,7 +23,7 @@ der Eingang für Ideen.
 - Notion-Seite: `43dc60df-261c-8130-a441-fcedbef822fb` (unter «Projekte-Übersicht»)
 - Repo: `JosuaBebie/drum-library` (öffentlich – Issues sind für alle sichtbar)
 
-## Ablauf auf Zuruf
+## Ablauf
 
 1. Commits seit dem letzten Abgleich, ROADMAP.md, FUNKTIONEN.md, README.md, Issues und Milestones lesen.
 2. Ideen ohne Vermerk einordnen: kleine Aufgabe → Issue `backlog` oder `bug`, grösseres Vorhaben → Issue `idee`,
