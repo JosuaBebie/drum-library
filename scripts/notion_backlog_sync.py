@@ -16,7 +16,7 @@ import urllib.request
 
 NOTION_VERSION = "2022-06-28"
 DRY = "--dry-run" in sys.argv
-REPO = os.environ.get("GITHUB_REPOSITORY", "JosuaBebie/drum-library")
+REPO = os.environ.get("GITHUB_REPOSITORY", "JosuaBebie/drum-notebook")
 DB = os.environ.get("NOTION_BACKLOG_DB", "")
 TEXT_MAX = 2000  # Notion: höchstens 2000 Zeichen pro Textstück
 

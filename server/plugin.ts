@@ -30,7 +30,7 @@ export function libraryPlugin(wurzel: string): Plugin {
     // Fremde Webseiten dürfen den lokalen Server nicht benutzen: Diesen Header können sie nicht ohne
     // Vorab-Anfrage schicken, und der Ursprung muss derselbe sein.
     const herkunft = req.headers.origin;
-    if (req.headers['x-drum-library'] !== '1' || (herkunft && new URL(herkunft).host !== req.headers.host)) throw new Fehler(403, 'Nicht erlaubt');
+    if (req.headers['x-drum-notebook'] !== '1' || (herkunft && new URL(herkunft).host !== req.headers.host)) throw new Fehler(403, 'Nicht erlaubt');
     const daten = await koerper(req);
     const a = JSON.parse(daten.toString('utf8'));
     switch (url.pathname) {
