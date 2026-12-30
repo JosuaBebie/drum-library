@@ -9,4 +9,4 @@ An diesen Stücken arbeite ich. Ihre Noten sind wegen des Urheberrechts nicht ö
 | Songs | 50 Ways To Leave Your Lover | Paul Simon | Steve Gadd | 102 | 91 |
 | Songs | Pyro | Kings Of Leon | Nathan Followill | 115 | 99 |
 | Songs | Testsong | Drum Notebook | Test Drummer | 104 | 50 |
-| Beats / HiHat-Beats | Ain't Nobody - Chaka Khan |  |  |  | 8 |
+| Beats / HiHat-Beats | Ain't Nobody - Chaka Khan |  |  |  | 4 |

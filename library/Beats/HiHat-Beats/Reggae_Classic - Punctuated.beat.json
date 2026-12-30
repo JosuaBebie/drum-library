@@ -1,10 +1,31 @@
 {
   "format": 1,
-  "titel": "Reggae - Classic",
+  "titel": "Reggae_Classic - Punctuated",
   "taktart": [4, 4],
   "takte": 2,
   "notiz": "",
-  "noten": [],
+  "noten": [
+    {"instrument":"hihat","takt":1,"start":"0"},
+    {"instrument":"kick","takt":1,"start":"0"},
+    {"instrument":"hihat","takt":1,"start":"1/16"},
+    {"instrument":"hihat","takt":1,"start":"1/8"},
+    {"instrument":"hihat","takt":1,"start":"3/16"},
+    {"instrument":"hihat","takt":1,"start":"1/4"},
+    {"instrument":"snare","takt":1,"start":"1/4"},
+    {"instrument":"hihat","takt":1,"start":"5/16"},
+    {"instrument":"hihat","takt":1,"start":"3/8"},
+    {"instrument":"hihat","takt":1,"start":"7/16","akzent":"laut"},
+    {"instrument":"hihat","takt":1,"start":"1/2"},
+    {"instrument":"hihat","takt":1,"start":"17/32"},
+    {"instrument":"hihat","takt":1,"start":"19/32"},
+    {"instrument":"hihat","takt":1,"start":"5/8"},
+    {"instrument":"hihat","takt":1,"start":"11/16"},
+    {"instrument":"snare","takt":1,"start":"3/4"},
+    {"instrument":"hihat","takt":1,"start":"3/4"},
+    {"instrument":"hihat","takt":1,"start":"13/16"},
+    {"instrument":"hihat","takt":1,"start":"7/8"},
+    {"instrument":"hihat","takt":1,"start":"15/16"}
+  ],
   "key": {
     "format": 1,
     "instrumente": [
