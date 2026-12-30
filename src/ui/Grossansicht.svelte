@@ -40,6 +40,10 @@
   function blaettere(richtung: number) {
     const g = Math.min(gruppen.length - 1, Math.max(0, gruppe + richtung));
     if (g === gruppe) return;
+    if (zoom > 1) {
+      flushSync(() => (seite = gruppen[g].von));
+      return flaeche.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+    }
     seite = gruppen[g].von;
     unterwegs = (flaeche.children[g] as HTMLElement).offsetLeft;
     geheZu(g, matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
@@ -54,6 +58,7 @@
     gemessen = neu;
   });
   function gescrollt() {
+    if (zoom > 1) return;
     if (gemessen !== `${breite} ${hoehe} ${plan.spalten}` || flaeche.clientWidth + (plan.leiste === 'seite' ? LEISTE : 0) !== breite) return;
     if (unterwegs !== null && Math.abs(flaeche.scrollLeft - unterwegs) > 2) return;
     unterwegs = null;
@@ -191,7 +196,7 @@
     const neu = Math.min(MAX, Math.max(1, auf));
     if (neu === zoom) return;
     unterwegs = null;
-    const naechste = [...flaeche.querySelectorAll<HTMLElement>('.blatt')]
+    const naechste = [...flaeche.children[gruppe].querySelectorAll<HTMLElement>('.blatt')]
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
       .reduce((a, b) => (Math.abs(b.r.x + b.r.width / 2 - x) < Math.abs(a.r.x + a.r.width / 2 - x) ? b : a));
     const [fx, fy] = [(x - naechste.r.x) / naechste.r.width, (y - naechste.r.y) / naechste.r.height];
@@ -279,7 +284,8 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class={["flaeche", { ganz: zoom === 1, schreibt: werkzeuge }]} bind:this={flaeche} {@attach schreiben} onscroll={gescrollt} ondblclick={(e) => (mitFinger || !werkzeuge) && zoome(zoom > 1 ? 1 : 2, e.clientX, e.clientY)}>
     {#each gruppen as gr, g}
-      <div class="gruppe">
+      <!-- Vergrössert ist nur da, was offen ist. Sonst schöbe man sich unbemerkt aufs Nachbarblatt und schriebe dort. -->
+      <div class="gruppe" hidden={zoom > 1 && g !== gruppe}>
         {#each alle.slice(gr.von, gr.bis) as b, i}
           <div class="blatt" role="img" data-nr={gr.von + i} aria-label="{b.titel}, Seite {b.nr} von {b.von}">
             <!-- Nur was gleich drankommt, wird gezeichnet, sonst wird ein langes Programm träge. -->
@@ -337,6 +343,7 @@
   .ganz { scroll-snap-type: x mandatory; scrollbar-width: none; }
   .ganz::-webkit-scrollbar { display: none; }
   .gruppe { flex: none; display: flex; justify-content: center; gap: var(--luecke); min-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+  .gruppe[hidden] { display: none; }
   /* margin statt align-items: center, sonst wäre beim Zoomen der obere Rand nicht erreichbar. */
   .blatt { position: relative; flex: none; width: var(--b); aspect-ratio: 595.28 / 841.89; margin: auto 0; background: #fff; }
   /* Auf der Höhe der Seitenzahl, wächst mit dem Blatt. */
