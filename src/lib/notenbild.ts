@@ -46,7 +46,7 @@ export type Element = { note?: Note; wiederholung?: Wiederholung; gabel?: Gabel;
   /** y ist die Grundlinie. ort steht bei Zählzahlen, blass sind jene, die nur beim Bearbeiten da sind. */
   | { art: 'text'; x: number; y: number; text: string; groesse: number; fett: boolean; anker: 'links' | 'mitte' | 'rechts'; ort?: { takt: number; start: number }; blass?: boolean }
 );
-export interface Zeile { ersterTakt: number; takte: number; elemente: Element[]; oben: number; unten: number; breite: number }
+export interface Zeile { ersterTakt: number; takte: number; elemente: Element[]; oben: number; unten: number; breite: number; /** Linker Rand jedes Takts, am Schluss der rechte des letzten. */ grenzen: number[] }
 
 export interface Geometrie {
   /** Pro Takt: linker und rechter Taktstrich und der Ort des ersten Schlags. */
@@ -615,7 +615,7 @@ export function notenbild(eingabe: Beat, { proZeile = TAKTE_PRO_ZEILE, fest = fa
       }
       el.push(...(nur ? teil.filter((e) => e.teil === 'note' || e.teil === 'balken') : teil));
     }
-    fertig.push({ ersterTakt: erster, takte, elemente: el, oben: 0, unten: 0, breite: rechts + 0.3 });
+    fertig.push({ ersterTakt: erster, takte, elemente: el, oben: 0, unten: 0, breite: rechts + 0.3, grenzen: [geo.takte[erster - 1].links, ...geo.takte.slice(erster - 1, erster + takte - 1).map((t) => t.rechts)] });
   }
 
   let [oben, unten] = grenzen(fertig.flatMap((z) => z.elemente));

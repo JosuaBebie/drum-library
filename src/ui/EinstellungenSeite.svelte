@@ -2,6 +2,7 @@
   import { SCHRIFT_IDS, SCHRIFTEN, type SchriftId } from '../lib/schriften.ts';
   import { AKTION_IDS, AKTIONEN, einwand, kuerzelVon, STANDARDTASTEN, type Aktion } from '../lib/tasten.ts';
   import { BEFEHL, LOKAL, setzeSchriften, setzeTasten, taste, zustand } from './zustand.svelte.ts';
+  import Notizsicherung from './Notizsicherung.svelte';
   import { leseThema, setzeThema, THEMEN, type Thema } from './thema.ts';
 
   let thema = $state(leseThema());
@@ -54,6 +55,8 @@
     {/each}
   </div>
 </section>
+
+<Notizsicherung />
 
 {#if LOKAL}
   <section>

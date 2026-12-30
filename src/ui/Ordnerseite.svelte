@@ -1,5 +1,6 @@
 <script lang="ts">
   import { blaetter } from '../lib/blatt.ts';
+  import { taktspuren } from '../lib/notizen.ts';
   import { elternpfad, type Eintrag } from '../lib/pfade.ts';
   import { beatAnlegen, importiereDateien, importierePdf, loeschen, ordnerAnlegen, songAnlegen, umbenennen, verschieben } from './aktionen.ts';
   import BeatKarte from './BeatKarte.svelte';
@@ -19,7 +20,7 @@
   const songs = $derived(/^songs?$/i.test(pfad.split('/')[0]));
 
   /** Die Songs eines Kapitels, gross hintereinander. */
-  let spiel = $state.raw<null | { songs: { titel: string; seiten: ReturnType<typeof blaetter> }[]; start: { song: number; seite: number } }>(null);
+  let spiel = $state.raw<null | { songs: { pfad: string; titel: string; seiten: ReturnType<typeof blaetter>; spuren: string[] }[]; start: { song: number; seite: number } }>(null);
   $effect(() => { void pfad; spiel = null; });
   const spielbar = (e: Eintrag) => e.art === 'beat' && !e.gesperrt;
   async function spiele(kapitel: Eintrag[], ab?: string, seite = 0) {
@@ -27,7 +28,7 @@
     const geladen = await Promise.all(kapitel.filter(spielbar).map(async (e) => {
       try {
         const beat = await ladeBeat(e.pfad);
-        return beat.song ? [{ pfad: e.pfad, titel: beat.titel, seiten: blaetter(beat, zustand.schriften) }] : [];
+        return beat.song ? [{ pfad: e.pfad, titel: beat.titel, seiten: blaetter(beat, zustand.schriften), spuren: taktspuren(beat) }] : [];
       } catch { return []; } // Was nicht lesbar ist, steht mit dem Grund schon auf der Kapitelseite.
     }));
     if (hier !== pfad) return;
