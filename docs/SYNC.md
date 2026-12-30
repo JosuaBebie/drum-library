@@ -21,7 +21,7 @@ der Eingang für Ideen.
 | Struktur | [README.md](../README.md) | Kurzfassung + Link |
 
 - Notion-Seite: `43dc60df-261c-8130-a441-fcedbef822fb` (unter «Projekte-Übersicht»)
-- Repo: `JosuaBebie/drum-library` (öffentlich – Issues sind für alle sichtbar)
+- Repo: `JosuaBebie/drum-notebook` (öffentlich – Issues sind für alle sichtbar)
 
 ## Ablauf
 

@@ -140,7 +140,7 @@ export async function setzeSchriften(neu: Einstellungen) {
 }
 
 const sende = async (aktion: string, body: BodyInit) =>
-  pruefeAntwort(await fetch(`/api/${aktion}`, { method: 'POST', headers: { 'x-drum-library': '1' }, body }));
+  pruefeAntwort(await fetch(`/api/${aktion}`, { method: 'POST', headers: { 'x-drum-notebook': '1' }, body }));
 export const api = {
   schreibe: (pfad: string, inhalt: string, neu = false) => sende('schreibe', JSON.stringify({ pfad, inhalt, neu })),
   ordner: (pfad: string) => sende('ordner', JSON.stringify({ pfad })),
