@@ -3,19 +3,16 @@
   import { blaetter } from '../lib/blatt.ts';
   import Blatt from './Blatt.svelte';
   import { exportiere } from './export.ts';
-  import Grossansicht from './Grossansicht.svelte';
   import Notenbild from './Notenbild.svelte';
   import { sichtbar } from './sichtbar.ts';
   import Notensymbol from './Symbol.svelte';
   import { ladeBeat, zustand } from './zustand.svelte.ts';
 
-  let { pfad }: { pfad: string } = $props();
+  let { pfad, ongross }: { pfad: string; ongross: (seite: number) => void } = $props();
   let beat = $state.raw<Beat | null>(null);
   let fehler = $state('');
   let exportiert = $state(false);
   const seiten = $derived(beat?.song ? blaetter(beat, zustand.schriften) : []);
-  /** Angeklickte Seite, die gross offen ist. */
-  let gross = $state<number | null>(null);
   const lade = () => ladeBeat(pfad).then((b) => (beat = b), (e: Error) => (fehler = e.message));
   async function alsPdf() {
     exportiert = true;
@@ -34,10 +31,9 @@
     </div>
     <div class="blaetter">
       {#each seiten as blatt, i}
-        <button aria-label="Seite {i + 1} von {seiten.length} gross anzeigen" onclick={() => (gross = i)}><Blatt {blatt} /></button>
+        <button aria-label="Seite {i + 1} von {seiten.length} gross anzeigen" onclick={() => ongross(i)}><Blatt {blatt} /></button>
       {/each}
     </div>
-    {#if gross !== null}<Grossansicht titel={beat.titel} {seiten} start={gross} onzu={() => (gross = null)} />{/if}
   {:else}
     <Notenbild {beat} />
     {#if beat.notiz}<p class="notiz">{beat.notiz}</p>{/if}

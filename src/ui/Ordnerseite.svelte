@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { blaetter } from '../lib/blatt.ts';
   import { elternpfad, type Eintrag } from '../lib/pfade.ts';
   import { beatAnlegen, importiereDateien, importierePdf, loeschen, ordnerAnlegen, songAnlegen, umbenennen, verschieben } from './aktionen.ts';
   import BeatKarte from './BeatKarte.svelte';
+  import Grossansicht from './Grossansicht.svelte';
   import PdfKarte from './PdfKarte.svelte';
   import Platzhalter from './Platzhalter.svelte';
   import Startgrafik from './Startgrafik.svelte';
-  import { api, finde, link, LOKAL, tue, zustand } from './zustand.svelte.ts';
+  import { api, finde, ladeBeat, link, LOKAL, melde, tue, zustand } from './zustand.svelte.ts';
 
   let { pfad }: { pfad: string } = $props();
 
@@ -15,6 +17,25 @@
   const inhalt = $derived(kinder.filter((e) => e.art !== 'ordner'));
 
   const songs = $derived(/^songs?$/i.test(pfad.split('/')[0]));
+
+  /** Die Songs eines Kapitels, gross hintereinander. */
+  let spiel = $state.raw<null | { songs: { titel: string; seiten: ReturnType<typeof blaetter> }[]; start: { song: number; seite: number } }>(null);
+  $effect(() => { void pfad; spiel = null; });
+  const spielbar = (e: Eintrag) => e.art === 'beat' && !e.gesperrt;
+  async function spiele(kapitel: Eintrag[], ab?: string, seite = 0) {
+    const hier = pfad;
+    const geladen = await Promise.all(kapitel.filter(spielbar).map(async (e) => {
+      try {
+        const beat = await ladeBeat(e.pfad);
+        return beat.song ? [{ pfad: e.pfad, titel: beat.titel, seiten: blaetter(beat, zustand.schriften) }] : [];
+      } catch { return []; } // Was nicht lesbar ist, steht mit dem Grund schon auf der Kapitelseite.
+    }));
+    if (hier !== pfad) return;
+    const lieder = geladen.flat();
+    const song = ab ? lieder.findIndex((l) => l.pfad === ab) : 0;
+    if (!lieder[song]) return melde(ab ? 'Dieser Song lässt sich nicht laden' : 'In diesem Kapitel ist kein Song zum Durchspielen', true);
+    spiel = { songs: lieder, start: { song, seite: Math.min(seite, lieder[song].seiten.length - 1) } };
+  }
 
   let alles = $state(localStorage.getItem('unterkapitel') === 'ja');
   $effect(() => localStorage.setItem('unterkapitel', alles ? 'ja' : 'nein'));
@@ -55,7 +76,7 @@
   </span>
 {/snippet}
 
-{#snippet stueck(e: Eintrag, sortierbar: boolean)}
+{#snippet stueck(e: Eintrag, sortierbar: boolean, kapitel: Eintrag[])}
   <article class={{ ueber: sortierbar && ueber === e.pfad }}
     ondragover={(ev) => { if (sortierbar && gezogen && gezogen.art !== 'ordner') { ev.preventDefault(); ueber = e.pfad; } }}
     ondrop={(ev) => { if (sortierbar && gezogen && gezogen.art !== 'ordner') { ev.preventDefault(); void ablegen(e); } }}>
@@ -72,7 +93,7 @@
         </div>
       {/if}
     </header>
-    {#if e.gesperrt}<Platzhalter song={e.gesperrt} />{:else if e.art === 'beat'}<BeatKarte pfad={e.pfad} />{:else}<PdfKarte pfad={e.pfad} name={e.name} />{/if}
+    {#if e.gesperrt}<Platzhalter song={e.gesperrt} />{:else if e.art === 'beat'}<BeatKarte pfad={e.pfad} ongross={(seite) => spiele(kapitel, e.pfad, seite)} />{:else}<PdfKarte pfad={e.pfad} name={e.name} />{/if}
   </article>
 {/snippet}
 
@@ -81,7 +102,7 @@
 {#snippet kapitel(e: Eintrag)}
   <section>
     <h2 class="kapitel"><a href={link('ordner', e.pfad)}>{e.pfad.slice(pfad ? pfad.length + 1 : 0).split('/').join(' / ')}</a></h2>
-    {#each e.kinder!.filter((k) => k.art !== 'ordner') as k (k.pfad)}{@render stueck(k, false)}{/each}
+    {#each e.kinder!.filter((k) => k.art !== 'ordner') as k (k.pfad)}{@render stueck(k, false, e.kinder!)}{/each}
     {#each e.kinder!.filter((k) => k.art === 'ordner') as k (k.pfad)}{@render kapitel(k)}{/each}
   </section>
 {/snippet}
@@ -99,6 +120,7 @@
     ondrop={(e) => { if (mitDateien(e)) { e.preventDefault(); dateiDrueber = false; void importiereDateien(pfad, [...e.dataTransfer!.files]); } }}>
     <header class="titel">
       <h1>{selbst?.name ?? 'Alle Kapitel'}</h1>
+      {#if songs && inhalt.filter(spielbar).length > 1}<button class="spielen" onclick={() => spiele(inhalt)}>Durchspielen</button>{/if}
       {#if LOKAL && selbst}
         <div class="werkzeug nurlokal">
           <button class="leise" onclick={async () => oeffne(await umbenennen(selbst))}>Umbenennen</button>
@@ -157,7 +179,7 @@
       </div>
     {/if}
 
-    {#each inhalt as e (e.pfad)}{@render stueck(e, true)}{/each}
+    {#each inhalt as e (e.pfad)}{@render stueck(e, true, inhalt)}{/each}
     {#if alles}{#each unterordner as e (e.pfad)}{@render kapitel(e)}{/each}{/if}
     {#if !pfad && !alles && !inhalt.length}<Startgrafik anzahl={unterordner.length} />{/if}
     {#if !kinder.length}
@@ -165,6 +187,7 @@
     {/if}
   </div>
 {/if}
+{#if spiel}<Grossansicht {...spiel} onzu={() => (spiel = null)} />{/if}
 
 <style>
   .seite { min-height: 70vh; border-radius: 8px; }

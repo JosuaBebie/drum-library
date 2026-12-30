@@ -1,22 +1,25 @@
 <script lang="ts">
   import { flushSync } from 'svelte';
-  import { anordnung, LEISTE, LUECKE, type Blatt as Seite } from '../lib/blatt.ts';
+  import { anordnung, gruppiere, LEISTE, LUECKE, type Blatt as Seite } from '../lib/blatt.ts';
   import Blatt from './Blatt.svelte';
 
-  /** Blätter so gross wie möglich und ganz sichtbar, zum Blättern und Zoomen. */
-  let { titel, seiten, start, onzu }: { titel: string; seiten: Seite[]; start: number; onzu: () => void } = $props();
+  /** Blätter so gross wie möglich und ganz sichtbar, zum Blättern und Zoomen. Nach dem letzten Blatt folgt der nächste Song. */
+  let { songs, start, onzu }: { songs: { titel: string; seiten: Seite[] }[]; start: { song: number; seite: number }; onzu: () => void } = $props();
 
   const MAX = 5;
   let breite = $state(window.innerWidth);
   let hoehe = $state(window.innerHeight);
   let zoom = $state(1);
+  /** Über alle Songs gezählt. */
   // svelte-ignore state_referenced_locally
-  let seite = $state(start);
+  let seite = $state(songs.slice(0, start.song).reduce((n, s) => n + s.seiten.length, 0) + start.seite);
   let flaeche: HTMLElement;
 
-  const plan = $derived(anordnung(breite, hoehe, seiten.length));
-  const gruppen = $derived(Array.from({ length: Math.ceil(seiten.length / plan.spalten) }, (_, i) => seiten.slice(i * plan.spalten, (i + 1) * plan.spalten)));
-  const gruppe = $derived(Math.floor(seite / plan.spalten));
+  const plan = $derived(anordnung(breite, hoehe, Math.max(...songs.map((s) => s.seiten.length))));
+  const alle = $derived(songs.flatMap((s) => s.seiten.map((blatt, i) => ({ blatt, nr: i + 1, von: s.seiten.length, titel: s.titel }))));
+  const gruppen = $derived(gruppiere(songs.map((s) => s.seiten.length), plan.spalten));
+  const gruppe = $derived(gruppen.findIndex((g) => seite < g.bis));
+  const song = $derived(gruppen[gruppe].song);
 
   const geheZu = (g: number, behavior: ScrollBehavior) => {
     const ziel = flaeche.children[g] as HTMLElement | undefined;
@@ -27,7 +30,7 @@
   function blaettere(richtung: number) {
     const g = Math.min(gruppen.length - 1, Math.max(0, gruppe + richtung));
     if (g === gruppe) return;
-    seite = g * plan.spalten;
+    seite = gruppen[g].von;
     unterwegs = (flaeche.children[g] as HTMLElement).offsetLeft;
     geheZu(g, matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
   }
@@ -46,7 +49,39 @@
     unterwegs = null;
     const mitte = flaeche.scrollLeft + flaeche.clientWidth / 2;
     const g = [...flaeche.children].findLastIndex((k) => (k as HTMLElement).offsetLeft <= mitte);
-    if (g >= 0 && g !== gruppe) seite = g * plan.spalten;
+    if (g >= 0 && g !== gruppe) seite = gruppen[g].von;
+  }
+
+  let songliste = $state<HTMLElement>();
+  function springe(zu: number) {
+    songliste?.hidePopover();
+    zoome(1);
+    unterwegs = null;
+    const g = gruppen.findIndex((x) => x.song === zu);
+    seite = gruppen[g].von;
+    geheZu(g, 'instant');
+  }
+
+  /** Solange Noten offen sind, soll der Bildschirm nicht ausgehen. Beim Wechsel in eine andere App hebt der Browser das auf. */
+  function wachhalten() {
+    let sperre: WakeLockSentinel | null = null;
+    let fragt = false, zu = false;
+    const hole = async () => {
+      if (fragt || zu || document.hidden || (sperre && !sperre.released)) return;
+      fragt = true;
+      try { sperre = await navigator.wakeLock?.request('screen') ?? null; } catch { /* zum Beispiel im Stromsparmodus */ }
+      fragt = false;
+      if (zu) void sperre?.release();
+    };
+    void hole();
+    document.addEventListener('visibilitychange', hole);
+    document.addEventListener('pointerdown', hole);
+    return () => {
+      zu = true;
+      document.removeEventListener('visibilitychange', hole);
+      document.removeEventListener('pointerdown', hole);
+      void sperre?.release();
+    };
   }
 
   /** Der Punkt unter den Fingern oder dem Mauszeiger bleibt beim Zoomen, wo er ist. */
@@ -102,6 +137,7 @@
 
     let letztes = 0;
     hoere('wheel', (e: WheelEvent) => {
+      if (songliste?.contains(e.target as Node)) return;
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
         // Ein Mausrad liefert grosse Schritte, ein Trackpad viele kleine.
@@ -117,7 +153,7 @@
   }
 
   function taste(e: KeyboardEvent) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || songliste?.contains(e.target as Node)) return;
     const pfeile = zoom === 1;
     if (e.key === 'PageDown' || (pfeile && ['ArrowRight', 'ArrowDown'].includes(e.key))) blaettere(1);
     else if (e.key === 'PageUp' || (pfeile && ['ArrowLeft', 'ArrowUp'].includes(e.key))) blaettere(-1);
@@ -132,18 +168,25 @@
 {#snippet zeichen(pfad: string)}<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={pfad} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog class={[plan.leiste, { seiteGezoomt }]} style="--leiste-platz: {LEISTE}px; --luecke: {LUECKE}px; --b: {plan.breite * zoom}px" aria-label={titel} bind:clientWidth={breite} bind:clientHeight={hoehe}
-  {@attach (d) => (d as HTMLDialogElement).showModal()} {@attach gesten} onclose={onzu} onkeydown={taste}>
+<dialog class={[plan.leiste, { seiteGezoomt }]} style="--leiste-platz: {LEISTE}px; --luecke: {LUECKE}px; --b: {plan.breite * zoom}px" aria-label={songs[song].titel} bind:clientWidth={breite} bind:clientHeight={hoehe}
+  {@attach (d) => (d as HTMLDialogElement).showModal()} {@attach gesten} {@attach wachhalten} onclose={onzu} onkeydown={taste}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class={["flaeche", { ganz: zoom === 1 }]} bind:this={flaeche} onscroll={gescrollt} ondblclick={(e) => zoome(zoom > 1 ? 1 : 2, e.clientX, e.clientY)}>
-    {#each gruppen as blaetter, g}
+    {#each gruppen as gr, g}
       <div class="gruppe">
-        {#each blaetter as blatt, i}<div class="blatt" role="img" aria-label="Seite {g * plan.spalten + i + 1} von {seiten.length}"><Blatt {blatt} /></div>{/each}
+        {#each alle.slice(gr.von, gr.bis) as b}
+          <div class="blatt" role="img" aria-label="{b.titel}, Seite {b.nr} von {b.von}">
+            <!-- Nur was gleich drankommt, wird gezeichnet, sonst wird ein langes Programm träge. -->
+            {#if Math.abs(g - gruppe) <= 2}<Blatt blatt={b.blatt} />{/if}
+            {#if b.nr === b.von && songs[gr.song + 1]}<p class="naechster">Als Nächstes: {songs[gr.song + 1].titel}</p>{/if}
+          </div>
+        {/each}
       </div>
     {/each}
   </div>
   <div class="leiste">
     <button aria-label="Schliessen" title="Schliessen" onclick={(e) => e.currentTarget.closest('dialog')!.close()}>{@render zeichen('M6 6l12 12M18 6L6 18')}</button>
+    {#if songs.length > 1}<button aria-label="Songs" title="Songs" popovertarget="songliste">{@render zeichen('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01')}</button>{/if}
     <span></span>
     <button aria-label="Grösser" title="Grösser (+)" disabled={zoom >= MAX} onclick={() => zoome(zoom * 1.4)}>{@render zeichen('M12 5v14M5 12h14')}</button>
     <button aria-label="Kleiner" title="Kleiner (-)" disabled={zoom <= 1} onclick={() => zoome(zoom / 1.4)}>{@render zeichen('M5 12h14')}</button>
@@ -154,6 +197,11 @@
       <button aria-label="Weiterblättern" title="Weiterblättern" disabled={gruppe >= gruppen.length - 1} onclick={() => blaettere(1)}>{@render zeichen('M9 5l7 7-7 7')}</button>
     {/if}
   </div>
+  {#if songs.length > 1}
+    <ol id="songliste" popover bind:this={songliste}>
+      {#each songs as s, i}<li><button aria-current={i === song ? 'true' : undefined} onclick={() => springe(i)}><span>{i + 1}</span>{s.titel}</button></li>{/each}
+    </ol>
+  {/if}
 </dialog>
 
 <style>
@@ -170,7 +218,15 @@
   .ganz::-webkit-scrollbar { display: none; }
   .gruppe { flex: none; display: flex; justify-content: center; gap: var(--luecke); min-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
   /* margin statt align-items: center, sonst wäre beim Zoomen der obere Rand nicht erreichbar. */
-  .blatt { flex: none; width: var(--b); margin: auto 0; }
+  .blatt { position: relative; flex: none; width: var(--b); aspect-ratio: 595.28 / 841.89; margin: auto 0; background: #fff; }
+  /* Auf der Höhe der Seitenzahl, wächst mit dem Blatt. */
+  .naechster { position: absolute; right: 6%; bottom: 2.1%; max-width: 40%; margin: 0; overflow: hidden; color: #4a5a5d; font-size: calc(var(--b) * 0.0165); line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+  #songliste { position: fixed; inset: 8px calc(var(--leiste-platz) + 4px) auto auto; width: min(24rem, calc(100vw - var(--leiste-platz) - 20px)); max-height: calc(100dvh - 16px); margin: 0; padding: 0.4rem; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 8px; background: #fff; color: #123f45; box-shadow: 0 8px 30px #0008; list-style: none; }
+  .oben #songliste { inset: calc(var(--leiste-platz) + 4px) auto auto 8px; width: min(24rem, calc(100vw - 16px)); max-height: calc(100dvh - var(--leiste-platz) - 12px); }
+  #songliste button { display: flex; justify-content: flex-start; gap: 0.7rem; width: 100%; min-height: 44px; padding: 0.4rem 0.7rem; border-color: transparent; background: none; color: inherit; text-align: left; }
+  #songliste button:hover { background: #0b2a2e14; }
+  #songliste button[aria-current] { background: #d3e4e5; font-weight: 650; }
+  #songliste span { flex: none; min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
   .leiste { flex: none; display: flex; align-items: center; gap: 0.25rem; padding: 6px; }
   .seite .leiste { flex-direction: column; width: var(--leiste-platz); overflow-y: auto; scrollbar-width: none; }
   .oben .leiste { height: var(--leiste-platz); }

@@ -220,6 +220,9 @@ Gezählt wird, wie gespielt wird (`src/lib/ablauf.ts`): Wiederholungen, Klammern
 In der Bibliothek zeigt ein Song diese Blätter klein nebeneinander, ein Klick zeigt sie gross. `src/lib/blatt.ts` verteilt
 den Song auf Seiten, Vorschau und Export zeichnen beide genau das. Die Schrift für Titel und Interpret steht in den Einstellungen. Alles ist als Form gezeichnet,
 auch die Buchstaben; Text im PDF lässt sich darum nicht markieren.
+Ein Kapitel ist zugleich eine Setliste: Die Grossansicht läuft über das Songende hinaus zum nächsten Song des Kapitels. Jeder Song
+beginnt auf einem neuen Bildschirm, darum bleibt im Querformat manchmal eine Hälfte leer. Übersprungen werden Beats, PDFs, Unterkapitel und gesperrte
+Songs. Eigene Setlisten mit Verweisen gibt es bewusst noch nicht; nötig wären sie, sobald derselbe Song in mehreren Programmen steht.
 Im PDF liegt der Song zusätzlich als Anhang `drum-notebook.beat.json`.
 
 ## Einstellungen

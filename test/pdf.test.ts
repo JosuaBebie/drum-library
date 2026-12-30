@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { expect, it } from 'vitest';
 import { leseKey, neuerBeat, type Beat } from '../src/lib/modell.ts';
-import { A4, anordnung, blaetter, LEISTE, LUECKE, umbrich } from '../src/lib/blatt.ts';
+import { A4, anordnung, blaetter, gruppiere, LEISTE, LUECKE, umbrich } from '../src/lib/blatt.ts';
 import { SCHRIFT_IDS, SCHRIFTEN } from '../src/lib/schriften.ts';
 import { songPdf } from '../src/lib/pdfexport.ts';
 
@@ -86,4 +86,11 @@ it('zeigt Blätter so gross wie möglich, ganz sichtbar und im Querformat zu zwe
     expect(a.breite * verhaeltnis).toBeLessThanOrEqual(h - (a.leiste === 'oben' ? LEISTE : 0));
   }
   expect(anordnung(1180, 746, 1).spalten).toBe(1);
+});
+
+it('beim Durchspielen beginnt jeder Song auf einem neuen Bildschirm', () => {
+  expect(gruppiere([3, 1, 2], 2)).toEqual([
+    { song: 0, von: 0, bis: 2 }, { song: 0, von: 2, bis: 3 }, { song: 1, von: 3, bis: 4 }, { song: 2, von: 4, bis: 6 },
+  ]);
+  expect(gruppiere([2, 1], 1).map((g) => g.song)).toEqual([0, 0, 1]);
 });

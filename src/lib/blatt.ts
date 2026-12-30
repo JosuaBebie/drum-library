@@ -69,6 +69,25 @@ export function blaetter(beat: Beat, wahl: Einstellungen = STANDARD): Blatt[] {
   return seiten;
 }
 
+export interface Gruppe {
+  /** Welcher Song, von 0 an. */
+  song: number;
+  /** Erstes Blatt der Gruppe und das erste danach, über alle Songs gezählt. */
+  von: number;
+  bis: number;
+}
+/** Was beim Durchspielen miteinander auf den Bildschirm kommt. Ein Song beginnt immer in einer neuen Gruppe. */
+export function gruppiere(seitenProSong: number[], spalten: number): Gruppe[] {
+  const gruppen: Gruppe[] = [];
+  let anfang = 0;
+  seitenProSong.forEach((seiten, song) => {
+    const ende = anfang + seiten;
+    for (let von = anfang; von < ende; von += spalten) gruppen.push({ song, von, bis: Math.min(von + spalten, ende) });
+    anfang = ende;
+  });
+  return gruppen;
+}
+
 export interface Anordnung {
   /** So viele Blätter stehen nebeneinander. */
   spalten: 1 | 2;
