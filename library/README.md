@@ -10,3 +10,6 @@ An diesen Stücken arbeite ich. Ihre Noten sind wegen des Urheberrechts nicht ö
 | Songs | Pyro | Kings Of Leon | Nathan Followill | 115 | 99 |
 | Songs | Testsong | Drum Notebook | Test Drummer | 104 | 50 |
 | Beats / HiHat-Beats | Ain't Nobody - Chaka Khan |  |  |  | 4 |
+| Beats / HiHat-Beats | Digital Bath - Deftones (Intro) |  |  |  | 4 |
+| Beats / HiHat-Beats | In A Minute - Selah Sue |  |  |  | 12 |
+| Beats / Ride-Beats | Drum Solo - Aric Improta |  |  |  | 3 |

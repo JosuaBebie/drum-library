@@ -2,7 +2,8 @@
   "format": 1,
   "titel": "Reggae_Classic - Punctuated",
   "taktart": [4, 4],
-  "takte": 2,
+  "takte": 4,
+  "wiederholungen": [{"takt":3,"takte":2}],
   "notiz": "",
   "noten": [
     {"instrument":"hihat","takt":1,"start":"0"},
@@ -25,7 +26,6 @@
     {"instrument":"hihat","takt":1,"start":"13/16"},
     {"instrument":"hihat","takt":1,"start":"7/8"},
     {"instrument":"hihat","takt":1,"start":"15/16","akzent":"laut"},
-    {"instrument":"kick","takt":2,"start":"0"},
     {"instrument":"hihat","takt":2,"start":"0"},
     {"instrument":"hihat","takt":2,"start":"1/32"},
     {"instrument":"hihat","takt":2,"start":"3/32"},

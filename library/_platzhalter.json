@@ -37,5 +37,17 @@
   {
     "pfad": "Beats/HiHat-Beats/Ain't Nobody - Chaka Khan.beat.json",
     "takte": 4
+  },
+  {
+    "pfad": "Beats/HiHat-Beats/Digital Bath - Deftones (Intro).beat.json",
+    "takte": 4
+  },
+  {
+    "pfad": "Beats/HiHat-Beats/In A Minute - Selah Sue.beat.json",
+    "takte": 12
+  },
+  {
+    "pfad": "Beats/Ride-Beats/Drum Solo - Aric Improta.beat.json",
+    "takte": 3
   }
 ]
